@@ -36,7 +36,9 @@ class HttpResponse
     public function send(): void
     {
         // Encode before sending headers so an encoding failure cannot look successful.
-        $json = json_encode($this->body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $json = ($_SERVER['REQUEST_METHOD'] ?? null) === 'HEAD'
+            ? ''
+            : json_encode($this->body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         http_response_code($this->statusCode);
         foreach ($this->headers as $name => $value) {
             header("{$name}: {$value}", $name !== 'Vary');
@@ -50,9 +52,12 @@ class HttpResponse
      * @throws \JsonException
      * @throws \RuntimeException
      */
-    public function toPsrResponse(ResponseInterface $response, StreamInterface $stream): ResponseInterface
+    public function toPsrResponse(ResponseInterface $response, StreamInterface $stream, bool $head): ResponseInterface
     {
-        $stream->write(json_encode($this->body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        if (! $head) {
+            $stream->write(json_encode($this->body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        }
+
         $response = $response->withStatus($this->statusCode)->withBody($stream);
         foreach ($this->headers as $name => $value) {
             if ($name === 'Vary') {
