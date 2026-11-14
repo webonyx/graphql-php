@@ -5,6 +5,7 @@ namespace GraphQL\Server;
 use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Error\SyntaxError;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
@@ -306,6 +307,10 @@ class Helper
                 new ExecutionResult(null, [Error::createLocatedError($e)])
             );
         } catch (Error $e) {
+            if ($config->getGraphQLOverHttp() && ! $e instanceof SyntaxError) {
+                throw $e;
+            }
+
             $result = $promiseAdapter->createFulfilled(
                 new ExecutionResult(null, [$e])
             );

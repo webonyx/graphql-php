@@ -168,9 +168,43 @@ Negotiated responses include `Vary: Accept`.
 
 Applications using `executeRequest()` or `executePsrRequest()` to build their own responses remain responsible for response negotiation.
 
+In this mode, request failures use HTTP error status codes:
+
+| Failure                                            | Status |
+| -------------------------------------------------- | ------ |
+| Malformed JSON or GraphQL document                 | `400`  |
+| GET mutation or unsupported HTTP method            | `405`  |
+| No acceptable response media type                  | `406`  |
+| Missing request media type                         | `415`  |
+| Invalid parameters, validation, or variable values | `422`  |
+| Unexpected server failure before a result          | `500`  |
+
+Unsupported request media types also produce `415` when using PHP globals.
+The PSR-7 entry point still uses the legacy parser, which treats other media types
+as form-encoded input.
+
+Responses with `405` include `Allow`.
+Completed execution uses `200`, including execution errors that return partial data or `data: null`.
+The server uses `200` in place of the specification's [recommended `294` for partial success](https://http-spec.graphql.org/September2026/#sec-Partial-success) for compatibility with HTTP intermediaries.
+
+Responses use the negotiated media type.
+When a client accepts only `application/json`, successful responses use that media type and request-error responses use `application/graphql-response+json` per the specification's [legacy-client recommendation](https://http-spec.graphql.org/September2026/#sec-Body).
+
+The HTTP serializer preserves `data: null` after execution.
+When execution produces null data, custom executors must pass `true` for the `executed` argument of `ExecutionResult`.
+The standalone `ExecutionResult::toArray()` behavior remains unchanged.
+Custom error formatters and handlers still apply.
+If the handler removes all errors when the protocol requires them, the response includes a generic error.
+Unexpected exceptions and promise rejections while processing a request return `500` with a masked error by default.
+Failures while formatting or writing the response still belong to the hosting application.
+
 ## Query batching
 
 Standard Server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).
+
+With `graphqlOverHttp` enabled, a disabled or empty batch fails with `422`.
+Enabled batches use `application/json`.
+If the request does not accept that representation, it fails with `406` before any operation executes.
 
 One of the major benefits of Server over a sequence of **executeQuery()** calls is that [Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
 So for example following batch will require single DB request (if user field is deferred):
