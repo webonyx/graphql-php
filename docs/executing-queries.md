@@ -149,9 +149,10 @@ $config = ServerConfig::create()
 $server = new StandardServer($config);
 ```
 
-### GraphQL-over-HTTP response negotiation
+### GraphQL-over-HTTP
 
-Response negotiation is opt-in, so existing server behavior stays unchanged:
+Support for the [September 2026 GraphQL-over-HTTP specification](https://http-spec.graphql.org/September2026/)
+is opt-in, so existing server behavior stays unchanged:
 
 ```php
 $config = ServerConfig::create()
@@ -162,6 +163,7 @@ $config = ServerConfig::create()
 The equivalent array option is `'graphqlOverHttp' => true`.
 `handleRequest()` and `processPsrRequest()` negotiate `application/graphql-response+json` or `application/json` using the request's `Accept` header, including quality values and wildcards.
 Without an `Accept` header, the server uses `application/graphql-response+json`.
+An explicitly empty `Accept` header permits no media types and produces `406`.
 Media type parameters constrain which representation matches, so a range such as `application/json;profile=x` does not match the unprofiled JSON response.
 An unacceptable response media type produces `406` without executing the operation.
 Negotiated responses include `Vary: Accept`.
@@ -175,13 +177,9 @@ In this mode, request failures use HTTP error status codes:
 | Malformed JSON or GraphQL document                 | `400`  |
 | GET mutation or unsupported HTTP method            | `405`  |
 | No acceptable response media type                  | `406`  |
-| Missing request media type                         | `415`  |
+| Missing or unsupported request media type          | `415`  |
 | Invalid parameters, validation, or variable values | `422`  |
 | Unexpected server failure before a result          | `500`  |
-
-Unsupported request media types also produce `415` when using PHP globals.
-The PSR-7 entry point still uses the legacy parser, which treats other media types
-as form-encoded input.
 
 Responses with `405` include `Allow`.
 HEAD responses have no body, including error responses.
@@ -201,13 +199,68 @@ If the handler removes all errors when the protocol requires them, the response 
 Unexpected exceptions and promise rejections while processing a request return `500` with a masked error by default.
 Failures while formatting or writing the response still belong to the hosting application.
 
+The new mode accepts GET URL parameters and POST `application/json` bodies in UTF-8.
+The request must contain a string `query` unless the [persisted query extension](#persisted-queries) supplies the document.
+Optional `operationName`, `variables`, and `extensions` follow the specification's method-specific encoding and type rules.
+Unknown properties are ignored, and names are case-sensitive.
+POST bodies must be JSON objects unless [query batching](#query-batching) is enabled.
+
+PSR-7 server requests are decoded from their raw body, since `getParsedBody()` can lose the distinction between JSON objects and lists.
+Nested JSON objects remain `stdClass` values.
+GraphQL input coercion supports these, and custom scalar parsers should accept them as needed.
+
+Subscriptions and transport extensions such as `QUERY` are outside this implementation.
+
+The hosting application remains responsible for authentication, authorization, CORS, CSRF protection, and request size and time limits.
+In particular, legacy form encodings can be browser “simple requests”, so use a complete CSRF policy.
+
+#### Migrating an existing server
+
+You can upgrade the library before switching clients.
+Leave `graphqlOverHttp` disabled until clients can handle the following changes:
+
+| Existing use                                    | When you enable `graphqlOverHttp`                                                                                                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Form fields or raw `application/graphql` bodies | Send POST with `Content-Type: application/json` and a JSON object such as `{"query":"{ viewer { id } }"}`.                                                           |
+| Clients that assume HTTP `200`                  | Handle request failures with `4xx` or `5xx` and check `errors` even on `200`.                                                                                        |
+| Batched requests                                | Keep `queryBatching` enabled and include `application/json` in `Accept`.                                                                                             |
+| Persisted queries                               | Keep your `persistedQueryLoader` and use the exact parameter names below.                                                                                            |
+| Custom scalar parsers                           | Accept nested JSON objects as `stdClass` and lists as arrays. An empty list `[]` is invalid for an input object; send `{}` instead.                                  |
+| Frameworks that construct `OperationParams`     | Validate the original method, encoding and parameter types before conversion. `executeRequest()` still checks the PHP parameters but cannot reconstruct JSON shapes. |
+
+#### Persisted queries
+
+Setting a loader enables persisted queries as an extension for GET, POST and each entry in a POST batch.
+Batching remains an independent option.
+
+```php
+$config = ServerConfig::create()
+    ->setSchema($schema)
+    ->setGraphQLOverHttp(true)
+    ->setPersistedQueryLoader($loader)
+    ->setQueryBatching(true);
+```
+
+Clients can send `{"queryId":"viewer"}` or supply `documentId`, `id` or `extensions.persistedQuery.sha256Hash`.
+Each identifier must be a non-empty string and multiple identifiers must agree.
+Without a loader these fields do not select a document and the client must send `query`.
+
+The loader receives the identifier and `OperationParams` and returns the query string or a `DocumentNode`.
+If a client also sends a `query` string, the loader can inspect it through `$params->query`.
+Only the document returned by the loader executes, and GET still rejects mutations.
+The application must verify any supplied document against its identifier before storing it.
+The server does not register documents automatically.
+
 ## Query batching
 
 Standard Server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).
 
-With `graphqlOverHttp` enabled, a disabled or empty batch fails with `422`.
-Enabled batches use `application/json`.
-If the request does not accept that representation, it fails with `406` before any operation executes.
+With `graphqlOverHttp` enabled, set `queryBatching` to enable this extension and send a POST with a non-empty JSON array of request objects.
+If batching is disabled, the array is empty, or any entry has invalid request parameters, the server returns `422` without executing any operation.
+Enabled batches use `application/json`; if the request does not accept that representation, the server returns `406` before execution.
+Accepted batches return `200` with an array of results in request order.
+A GraphQL error in one operation does not cancel the others.
+The server also supports trusted, non-empty arrays of pre-parsed `OperationParams` when batching is enabled.
 
 One of the major benefits of Server over a sequence of **executeQuery()** calls is that [Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
 So for example following batch will require single DB request (if user field is deferred):

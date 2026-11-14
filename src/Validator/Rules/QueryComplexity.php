@@ -37,6 +37,8 @@ class QueryComplexity extends QuerySecurityRule
 
     protected int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
 
+    protected bool $requireObjectInputs = false;
+
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
 
@@ -332,7 +334,8 @@ class QueryComplexity extends QuerySecurityRule
             $this->context->getSchema(),
             $this->variableDefs,
             $this->getRawVariableValues(),
-            $this->maxCoercionErrors
+            $this->maxCoercionErrors,
+            $this->requireObjectInputs
         );
         if ($errors !== null && $errors !== []) {
             $this->variableCoercionFailed = true;
@@ -362,6 +365,11 @@ class QueryComplexity extends QuerySecurityRule
     public function setMaxCoercionErrors(int $maxCoercionErrors): void
     {
         $this->maxCoercionErrors = $maxCoercionErrors;
+    }
+
+    public function setRequireObjectInputs(bool $requireObjectInputs): void
+    {
+        $this->requireObjectInputs = $requireObjectInputs;
     }
 
     /**

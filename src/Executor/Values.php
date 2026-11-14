@@ -66,8 +66,13 @@ class Values
      *
      * @return array{array<int, Error>, null}|array{null, array<string, mixed>}
      */
-    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS): array
-    {
+    public static function getVariableValues(
+        Schema $schema,
+        NodeList $varDefNodes,
+        array $rawVariableValues,
+        int $maxErrors = self::DEFAULT_MAX_ERRORS,
+        bool $requireObjectInputs = false
+    ): array {
         $errorLimit = max($maxErrors, 0);
         $errors = [];
         $coercedValues = [];
@@ -114,7 +119,7 @@ class Values
                     } else {
                         // Otherwise, a non-null value was provided, coerce it to the expected type or report an error if coercion fails.
                         $errorsUntilAbort = min($errorLimit - count($errors), PHP_INT_MAX - 1) + 1;
-                        $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort);
+                        $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort, $requireObjectInputs);
 
                         $coercionErrors = $coerced['errors'];
                         if ($coercionErrors !== null) {

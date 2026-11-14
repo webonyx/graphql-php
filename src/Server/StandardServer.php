@@ -7,8 +7,8 @@ use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Server\Exception\BatchedQueriesAreNotSupported;
+use GraphQL\Server\Exception\CannotReadBody;
 use GraphQL\Server\Exception\GetMethodSupportsOnlyQueryOperation;
-use GraphQL\Server\Exception\HttpMethodNotSupported;
 use GraphQL\Utils\Utils;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -87,7 +87,7 @@ class StandardServer
             $response = $this->executeHttpRequest(
                 $_SERVER['HTTP_ACCEPT'] ?? null,
                 fn () => $parsedBody === null
-                    ? $this->helper->parseHttpRequest()
+                    ? $this->parseHttpRequest()
                     : $this->applyRequestMethod($parsedBody)
             );
             if ($response instanceof Promise) {
@@ -123,7 +123,7 @@ class StandardServer
         }
 
         if ($method !== 'GET') {
-            throw new HttpMethodNotSupported("HTTP Method \"{$method}\" is not supported");
+            throw HttpRequestError::unsupportedMethod($method);
         }
 
         if (is_array($body)) {
@@ -157,7 +157,9 @@ class StandardServer
     public function executeRequest($parsedBody = null)
     {
         if ($parsedBody === null) {
-            $parsedBody = $this->helper->parseHttpRequest();
+            $parsedBody = $this->config->getGraphQLOverHttp()
+                ? $this->parseHttpRequest()
+                : $this->helper->parseHttpRequest();
         }
 
         if (is_array($parsedBody)) {
@@ -243,16 +245,51 @@ class StandardServer
     /**
      * @throws RequestError
      *
-     * @return OperationParams|array<OperationParams>
+     * @return OperationParams|non-empty-list<OperationParams>
+     */
+    protected function parseHttpRequest()
+    {
+        $method = $_SERVER['REQUEST_METHOD'] ?? '';
+        $body = '';
+        if ($method === 'POST') {
+            $body = file_get_contents('php://input');
+            if ($body === false) {
+                throw new CannotReadBody('Cannot read request body.');
+            }
+        }
+
+        $parser = new HttpRequestParser($this->config->getPersistedQueryLoader() !== null);
+
+        return $parser->parse(
+            $method,
+            $_SERVER['CONTENT_TYPE'] ?? '',
+            $body,
+            $method === 'GET'
+                ? $parser->parseQueryString($_SERVER['QUERY_STRING'] ?? '')
+                : []
+        );
+    }
+
+    /**
+     * @throws RequestError
+     *
+     * @return OperationParams|non-empty-list<OperationParams>
      */
     protected function parseHttpPsrRequest(RequestInterface $request)
     {
+        $parser = new HttpRequestParser($this->config->getPersistedQueryLoader() !== null);
         $method = $request->getMethod();
-        if ($method !== 'GET' && $method !== 'POST') {
-            throw new HttpMethodNotSupported("HTTP Method \"{$method}\" is not supported");
-        }
 
-        return $this->helper->parsePsrRequest($request);
+        return $parser->parse(
+            $method,
+            $request->getHeaderLine('Content-Type'),
+            $method === 'POST'
+                ? $request->getBody()->__toString()
+                : '',
+            $method === 'GET'
+                ? $parser->parseQueryString($request->getUri()->getQuery())
+                : []
+        );
     }
 
     /**

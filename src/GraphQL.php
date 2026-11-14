@@ -41,6 +41,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  *   maxFieldComparisonWork?: int,
  *   maxFieldConflicts?: int,
  *   maxCoercionErrors?: int,
+ *   requireObjectInputs?: bool,
  *   maxLookAheadFields?: int,
  *   maxQueryComplexity?: int,
  * }
@@ -177,6 +178,7 @@ class GraphQL
                     $hasComplexitySubclass = $hasComplexitySubclass || $rule->getMaxQueryComplexity() !== QueryComplexity::DISABLED;
                     $rule->setRawVariableValues($variableValues);
                     $rule->setMaxCoercionErrors($executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS);
+                    $rule->setRequireObjectInputs($executionOptions['requireObjectInputs'] ?? false);
                 }
             }
 
