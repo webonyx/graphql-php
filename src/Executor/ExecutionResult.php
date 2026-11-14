@@ -52,6 +52,14 @@ class ExecutionResult implements \JsonSerializable
     public array $errors = [];
 
     /**
+     * Whether GraphQL operation execution occurred.
+     * Custom executors must mark results from a completed execution even when data is null.
+     *
+     * @api
+     */
+    public bool $executed = false;
+
+    /**
      * User-defined serializable array of extensions included in serialized result.
      *
      * @api
@@ -79,11 +87,12 @@ class ExecutionResult implements \JsonSerializable
      * @param list<Error> $errors
      * @param array<string, mixed> $extensions
      */
-    public function __construct(?array $data = null, array $errors = [], array $extensions = [])
+    public function __construct(?array $data = null, array $errors = [], array $extensions = [], bool $executed = false)
     {
         $this->data = $data;
         $this->errors = $errors;
         $this->extensions = $extensions;
+        $this->executed = $executed || $data !== null;
     }
 
     /**
