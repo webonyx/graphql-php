@@ -1886,6 +1886,14 @@ public $data;
 public $errors;
 
 /**
+ * Whether GraphQL operation execution occurred.
+ * Custom executors must mark results from a completed execution even when data is null.
+ *
+ * @api
+ */
+public $executed;
+
+/**
  * User-defined serializable array of extensions included in serialized result.
  *
  * @api

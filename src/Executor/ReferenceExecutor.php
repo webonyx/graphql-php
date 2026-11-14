@@ -291,7 +291,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $data = (array) $data;
         }
 
-        return new ExecutionResult($data, $this->exeContext->errors);
+        return new ExecutionResult($data, $this->exeContext->errors, [], true);
     }
 
     /**
