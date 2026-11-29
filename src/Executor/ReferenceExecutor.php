@@ -43,6 +43,29 @@ use GraphQL\Utils\Utils;
  */
 class ReferenceExecutor implements ExecutorImplementation
 {
+/**
+* When true, leaf values (scalars and enums) returned by resolvers are
+* trusted as-is and are not passed through LeafType::serialize().
+*
+* This skips the runtime validation/conversion performed by serializers,
+* which measurably adds up on large payloads (see issue #1493). It should
+* only be enabled when resolvers are strongly trusted to return values
+* that are already valid and correctly serialized for their leaf type,
+* mirroring disableLeafSerialization in graphql-jit.
+*
+* The check is a single static property read per leaf value, so the
+* fast path does not require duplicating the executor.
+*
+* @api
+*/
+public static bool $disableLeafSerialization = false;
+
+/** @api */
+public static function setDisableLeafSerialization(bool $disableLeafSerialization = true): void
+{
+    self::$disableLeafSerialization = $disableLeafSerialization;
+}
+
     protected static \stdClass $UNDEFINED;
 
     protected ExecutionContext $exeContext;
