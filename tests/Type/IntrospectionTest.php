@@ -2110,7 +2110,6 @@ final class IntrospectionTest extends TestCase
         self::assertStringNotContainsString('deprecationReason', $source);
     }
 
-    /** @see it('keeps deprecated args enabled by default') */
     public function testIncludeDeprecatedArgumentsByDefault(): void
     {
         $source = Introspection::getIntrospectionQuery();

@@ -47,8 +47,6 @@ use GraphQL\Utils\Utils;
  *   Include deprecated fields/args/enum values/input fields and related indicators
  *   (isDeprecated/deprecationReason) in the introspection query
  *   Default: true
- *
- *   @see https://graphql-ruby.org/api-doc/1.12.1/GraphQL/Introspection.html
  * - schemaDescription
  *   Include `description` on the schema?
  *   Default: false
@@ -58,6 +56,8 @@ use GraphQL\Utils\Utils;
  * - typeIsOneOf
  *   Include field `isOneOf` for types?
  *   Default: false
+ *
+ * @see https://graphql-ruby.org/api-doc/1.12.1/GraphQL/Introspection.html
  * @see \GraphQL\Tests\Type\IntrospectionTest
  */
 class Introspection
