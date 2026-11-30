@@ -34,6 +34,23 @@ $ast = Parser::parse($source, ['recursionLimit' => 0]);
 The limit is shared across all recursive entry points (`parseSelectionSet`, `parseValueLiteral`, `parseTypeReference`).
 When exceeded, the parser throws a `SyntaxError` before the PHP stack overflows.
 
+## Parser Token Limit
+
+Parser CPU and memory usage scales linearly with the number of tokens in a document.
+Parsing happens before validation, so even an invalid document can use a lot of resources.
+
+By default, the parser accepts documents of any size.
+Limit the number of tokens through the `maxTokens` parser option:
+
+```php
+use GraphQL\Language\Parser;
+
+$ast = Parser::parse($source, ['maxTokens' => 2000]);
+```
+
+When exceeded, the parser throws a `SyntaxError`.
+`GraphQL::executeQuery()` and `StandardServer` parse without options, so parse the document yourself and pass the resulting `DocumentNode`.
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
