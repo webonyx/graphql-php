@@ -15,7 +15,7 @@ For smaller contributions use this workflow:
 2. Add your features and or bug fixes.
 3. Add tests to ensure your changes work and will continue working.
 4. Check your changes using `composer check`.
-5. Add an entry to the [Changelog's Unreleased section](CHANGELOG.md#unreleased).
+5. Describe notable changes in the `## Changelog` section of the pull request description, not in [`CHANGELOG.md`](CHANGELOG.md).
 6. Send a pull request.
 
 ## Release a New Version
@@ -28,7 +28,7 @@ Before you release a new version, make sure to familiarize yourself with:
 
 To create a new release, follow these steps:
 
-1. Consider the entries in the [`CHANGELOG unreleased section`](CHANGELOG.md#unreleased), add missing entries if needed
+1. Copy the `## Changelog` sections of the pull requests merged since the last release, appending each pull request URL, add missing entries if needed
 2. Based on those entries and the previous version, define the next version number and add it to the [`CHANGELOG.md`](CHANGELOG.md)
 3. [Draft a new release](https://github.com/webonyx/graphql-php/releases/new)
 4. Add the version number as both tag and title
@@ -143,13 +143,27 @@ $mustBeArrayOfStringsToInts = identity(['foo' => 42]);
 
 ## Running Benchmarks
 
-We benchmark performance critical code with [PHPBench](https://github.com/phpbench/phpbench).
+We benchmark performance critical code in [benchmarks](benchmarks) with [Tally](https://github.com/phpstan/tally).
+Tally counts the instructions, cycles and memory of each benchmark under a CPU simulation, so the numbers do not depend on the speed of the machine.
+The expected numbers are committed in `#[Expected]` attributes, and CI fails when a benchmark gets slower.
 
-Check performance:
+Tally needs a newer PHP than this library, so it runs in Docker with its own Composer project in `benchmarks`.
+
+Count the benchmarks:
 
 ```sh
-composer bench
+make bench
 ```
+
+Counts can differ between machines.
+When a benchmark gets faster, or slower on purpose, accept the numbers of the CI run with [gh](https://cli.github.com) and commit them.
+The run ID is in the URL of the CI run:
+
+```sh
+make bench-accept RUN=<run-id>
+```
+
+Use `make bench-accept` instead of the accept command in the CI job summary, which assumes Tally runs outside Docker.
 
 ## Documentation
 
