@@ -143,13 +143,27 @@ $mustBeArrayOfStringsToInts = identity(['foo' => 42]);
 
 ## Running Benchmarks
 
-We benchmark performance critical code with [PHPBench](https://github.com/phpbench/phpbench).
+We benchmark performance critical code in [benchmarks](benchmarks) with [Tally](https://github.com/phpstan/tally).
+Tally counts the instructions, cycles and memory of each benchmark under a CPU simulation, so the numbers do not depend on the speed of the machine.
+The expected numbers are committed in `#[Expected]` attributes, and CI fails when a benchmark gets slower.
 
-Check performance:
+Tally needs a newer PHP than this library, so it runs in Docker with its own Composer project in `benchmarks`.
+
+Count the benchmarks:
 
 ```sh
-composer bench
+make bench
 ```
+
+Counts can differ between machines.
+When a benchmark gets faster, or slower on purpose, accept the numbers of the CI run with [gh](https://cli.github.com) and commit them.
+The run ID is in the URL of the CI run:
+
+```sh
+make bench-accept RUN=<run-id>
+```
+
+Use `make bench-accept` instead of the accept command in the CI job summary, which assumes Tally runs outside Docker.
 
 ## Documentation
 

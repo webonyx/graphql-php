@@ -477,7 +477,6 @@ final class VisitorTest extends ValidatorTestCase
         );
 
         self::assertEquals(
-            $visited,
             [
                 ['enter', 'Document', null],
                 ['enter', 'OperationDefinition', null],
@@ -493,7 +492,8 @@ final class VisitorTest extends ValidatorTestCase
                 ['enter', 'Field', null],
                 ['enter', 'Name', 'x'],
                 ['leave', 'Name', 'x'],
-            ]
+            ],
+            $visited
         );
     }
 
@@ -1101,6 +1101,31 @@ final class VisitorTest extends ValidatorTestCase
             ],
             $visited
         );
+    }
+
+    public function testResumesSkippingVisitorWithoutLeave(): void
+    {
+        $visited = [];
+
+        Visitor::visit(
+            Parser::parse('{ a { x }, b }'),
+            Visitor::visitInParallel([
+                [
+                    NodeKind::FIELD => static function (Node $node) use (&$visited): ?VisitorOperation {
+                        $visited[] = $node->name->value;
+
+                        return $node->name->value === 'a'
+                            ? Visitor::skipNode()
+                            : null;
+                    },
+                ],
+                [
+                    'leave' => static function (Node $node): void {},
+                ],
+            ])
+        );
+
+        self::assertSame(['a', 'b'], $visited);
     }
 
     public function testAllowsEarlyExitWhileVisiting2(): void
@@ -1907,5 +1932,82 @@ final class VisitorTest extends ValidatorTestCase
                 ],
             ]
         );
+    }
+
+    public function testVisitCallsGenericVisitorsForCustomKind(): void
+    {
+        $customNode = new class([]) extends Node {
+            public string $kind = 'CustomKind';
+        };
+
+        $visited = [];
+
+        self::visitFailingOnWarnings(
+            $customNode,
+            [
+                'enter' => static function (Node $node) use (&$visited): void {
+                    $visited[] = ['enter', $node->kind];
+                },
+                'leave' => static function (Node $node) use (&$visited): void {
+                    $visited[] = ['leave', $node->kind];
+                },
+            ]
+        );
+
+        self::assertSame(
+            [
+                ['enter', 'CustomKind'],
+                ['leave', 'CustomKind'],
+            ],
+            $visited
+        );
+    }
+
+    public function testVisitCallsKindSpecificVisitorForCustomKind(): void
+    {
+        $customNode = new class([]) extends Node {
+            public string $kind = 'CustomKind';
+        };
+
+        $visited = [];
+
+        self::visitFailingOnWarnings(
+            $customNode,
+            [
+                'CustomKind' => [
+                    'enter' => static function (Node $node) use (&$visited): void {
+                        $visited[] = ['enter', $node->kind];
+                    },
+                    'leave' => static function (Node $node) use (&$visited): void {
+                        $visited[] = ['leave', $node->kind];
+                    },
+                ],
+            ]
+        );
+
+        self::assertSame(
+            [
+                ['enter', 'CustomKind'],
+                ['leave', 'CustomKind'],
+            ],
+            $visited
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $visitor
+     *
+     * @throws \Exception
+     */
+    private static function visitFailingOnWarnings(Node $root, array $visitor): void
+    {
+        set_error_handler(static function (int $severity, string $message): bool {
+            throw new \ErrorException($message, 0, $severity);
+        });
+        try {
+            Visitor::visit($root, $visitor);
+        } finally {
+            restore_error_handler();
+        }
     }
 }
