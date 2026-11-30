@@ -533,6 +533,17 @@ public $operation;
  * @var array<string, mixed>
  */
 public $variableValues;
+
+/**
+ * The variables as the client provided them, before coercion.
+ *
+ * Null when the executor did not provide them.
+ *
+ * @api
+ *
+ * @var array<string, mixed>|null
+ */
+public $rawVariableValues;
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Methods

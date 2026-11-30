@@ -54,12 +54,16 @@ class ExecutionContext
 
     public PromiseAdapter $promiseAdapter;
 
+    /** @var array<string, mixed>|null */
+    public ?array $rawVariableValues;
+
     /**
      * @param array<string, FragmentDefinitionNode> $fragments
      * @param mixed $rootValue
      * @param mixed $contextValue
      * @param array<string, mixed> $variableValues
      * @param list<Error> $errors
+     * @param array<string, mixed>|null $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
      */
@@ -73,7 +77,8 @@ class ExecutionContext
         array $errors,
         callable $fieldResolver,
         callable $argsMapper,
-        PromiseAdapter $promiseAdapter
+        PromiseAdapter $promiseAdapter,
+        ?array $rawVariableValues = null // TODO make required in the next major version
     ) {
         $this->schema = $schema;
         $this->fragments = $fragments;
@@ -85,6 +90,7 @@ class ExecutionContext
         $this->fieldResolver = $fieldResolver;
         $this->argsMapper = $argsMapper;
         $this->promiseAdapter = $promiseAdapter;
+        $this->rawVariableValues = $rawVariableValues;
     }
 
     public function addError(Error $error): void
