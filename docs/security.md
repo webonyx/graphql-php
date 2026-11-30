@@ -49,7 +49,8 @@ $ast = Parser::parse($source, ['maxTokens' => 2000]);
 ```
 
 When exceeded, the parser throws a `SyntaxError`.
-`GraphQL::executeQuery()` and `StandardServer` parse without options, so parse the document yourself and pass the resulting `DocumentNode`.
+`GraphQL::executeQuery()` parses without options, so parse the document yourself and pass the resulting `DocumentNode`.
+`StandardServer` offers no way to set parser options.
 
 ## Query Complexity Analysis
 
