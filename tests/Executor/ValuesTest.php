@@ -58,7 +58,7 @@ final class ValuesTest extends TestCase
             }
             GRAPHQL);
         $operation = $document->definitions[0];
-        assert($operation instanceof OperationDefinitionNode);
+        self::assertInstanceOf(OperationDefinitionNode::class, $operation);
 
         [$errors, $values] = Values::getVariableValues($schema, $operation->variableDefinitions, []);
 

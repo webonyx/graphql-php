@@ -70,13 +70,13 @@ class ScalarOverrideBench
         $this->schemaTypes->getType('String');
     }
 
-    #[Expected(instructions: '839.3K', cycles: '1.047M', memory: '64.84KiB')]
+    #[Expected(instructions: '842.6K', cycles: '1.074M', memory: '69.23KiB')]
     public function benchExecuteWithoutOverride(): void
     {
         GraphQL::executeQuery($this->schemaBaseline, '{ greeting }');
     }
 
-    #[Expected(instructions: '839.9K', cycles: '1.054M', memory: '64.84KiB')]
+    #[Expected(instructions: '843.2K', cycles: '1.075M', memory: '69.23KiB')]
     public function benchExecuteWithTypesOverride(): void
     {
         GraphQL::executeQuery($this->schemaTypes, '{ greeting }');

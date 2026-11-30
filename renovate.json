@@ -25,6 +25,12 @@
       "rangeStrategy": "replace"
     },
     {
+      "description": "PHPUnit 12+ requires PHP 8.3, upgrade with the next major release",
+      "matchPackageNames": ["phpunit/phpunit"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "matchPackageNames": ["friendsofphp/php-cs-fixer", "mll-lab/php-cs-fixer-config"],
       "groupName": "php-cs-fixer packages",
       "groupSlug": "php-cs-fixer",
