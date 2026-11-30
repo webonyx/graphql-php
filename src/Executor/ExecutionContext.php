@@ -78,7 +78,7 @@ class ExecutionContext
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        ?array $rawVariableValues = null // TODO make non-optional in next major release
+        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
     ) {
         $this->schema = $schema;
         $this->fragments = $fragments;

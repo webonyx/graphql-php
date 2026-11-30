@@ -160,7 +160,7 @@ class ResolveInfo
         OperationDefinitionNode $operation,
         array $variableValues,
         array $unaliasedPath = [],
-        ?array $rawVariableValues = null // TODO make non-optional in next major release
+        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
