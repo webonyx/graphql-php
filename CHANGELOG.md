@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.41.0
+
+### Added
+
+- Allow omitting deprecated introspection arguments/fields for legacy servers https://github.com/webonyx/graphql-php/pull/1849
+
 ## v15.40.0
 
 ### Added
@@ -16,12 +22,6 @@ You can find and compare releases at the [GitHub release page](https://github.co
 ### Fixed
 
 - Keep custom field config in `SchemaExtender::extend()` https://github.com/webonyx/graphql-php/pull/1672
-
-## v15.40.0
-
-### Added
-
-- Allow omitting deprecated introspection arguments/fields for legacy servers https://github.com/webonyx/graphql-php/pull/1849
 
 ## v15.39.3
 
