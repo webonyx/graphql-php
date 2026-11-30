@@ -2,8 +2,6 @@
 
 namespace GraphQL\Language;
 
-use WeakReference;
-
 /**
  * Represents a range of characters represented by a lexical token
  * within a Source.
@@ -65,7 +63,7 @@ class Token
     /**
      * Tokens that are already included in an outer token's serialization pass.
      *
-     * @var array<int, WeakReference<Token>>
+     * @var array<int, \WeakReference<Token>>
      */
     protected static array $pendingTokens = [];
 
@@ -128,7 +126,7 @@ class Token
                 break;
             }
             $seen[$currentId] = true;
-            static::$pendingTokens[$currentId] = WeakReference::create($current);
+            static::$pendingTokens[$currentId] = \WeakReference::create($current);
             $prevTokens[] = $current;
             $current = $current->prev;
         }
@@ -145,7 +143,7 @@ class Token
                 break;
             }
             $seen[$currentId] = true;
-            static::$pendingTokens[$currentId] = WeakReference::create($current);
+            static::$pendingTokens[$currentId] = \WeakReference::create($current);
             $nextTokens[] = $current;
             $current = $current->next;
         }
