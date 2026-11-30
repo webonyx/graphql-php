@@ -437,6 +437,7 @@ class Visitor
                 $candidates = isset($skippedNodes[$nodeID])
                     ? $visitors
                     : $leaveFns;
+                unset($skippedNodes[$nodeID]);
 
                 foreach ($candidates as $i => $_) {
                     if ($skipping[$i] === null) {
@@ -460,8 +461,6 @@ class Visitor
                         $skipping[$i] = null;
                     }
                 }
-
-                unset($skippedNodes[$nodeID]);
 
                 return null;
             },
