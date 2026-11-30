@@ -1,0 +1,14 @@
+{
+  "require": {
+    "phpstan/phpstan": "2.3.7",
+    "phpstan/tally": "1.0.2",
+    "rector/rector": "^2"
+  },
+  "autoload": {
+    "psr-4": {
+      "GraphQL\\": "../src/",
+      "GraphQL\\Benchmarks\\": "src/",
+      "GraphQL\\Tests\\": "../tests/"
+    }
+  }
+}

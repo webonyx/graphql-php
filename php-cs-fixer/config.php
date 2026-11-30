@@ -2,7 +2,7 @@
 
 $finder = PhpCsFixer\Finder::create()
     ->notPath('vendor')
-    ->in(__DIR__)
+    ->in(dirname(__DIR__))
     ->name('*.php')
     ->ignoreDotFiles(true)
     ->ignoreVCS(true);
@@ -18,6 +18,7 @@ if (version_compare($phpVersion, '8.0', '<')) {
 
 if (version_compare($phpVersion, '8.1', '<')) {
     $finder->notPath([
+        'benchmarks',
         'src/Type/Definition/PhpEnumType.php',
         'tests/Type/PhpEnumType',
     ]);
@@ -40,4 +41,6 @@ return MLL\PhpCsFixerConfig\risky($finder, [
         'identical' => false,
         'less_and_greater' => false,
     ],
-])->setParallelConfig(PhpCsFixer\Runner\Parallel\ParallelConfigFactory::detect());
+])
+    ->setCacheFile(__DIR__ . '/.cache')
+    ->setParallelConfig(PhpCsFixer\Runner\Parallel\ParallelConfigFactory::detect());
