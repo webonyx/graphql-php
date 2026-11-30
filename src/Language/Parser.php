@@ -67,7 +67,7 @@ use GraphQL\Language\AST\VariableNode;
  *   allowLegacySDLImplementsInterfaces?: bool,
  *   experimentalFragmentVariables?: bool,
  *   recursionLimit?: int<0, max>,
- *   maxTokens?: int<1, max>|null
+ *   maxTokens?: int<1, max>|null,
  * }
  *
  * - **noLocation**:
@@ -103,8 +103,7 @@ use GraphQL\Language\AST\VariableNode;
  *   Defaults to 256. Set to 0 to disable the limit.
  *
  * - **maxTokens**:
- *   Parser CPU and memory usage scales linearly with the number of tokens in a document,
- *   and parsing happens before validation, so even an invalid document can use a lot of resources.
+ *   Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
  *   Set this option to limit the number of tokens a document may contain.
  *   Parsing then fails with a syntax error.
  *   There is no limit by default.
@@ -338,9 +337,9 @@ class Parser
 
     private int $recursionLimit;
 
-    private ?int $maxTokens;
-
     private int $tokenCount = 0;
+
+    private ?int $maxTokens;
 
     /**
      * @param Source|string $source
@@ -390,12 +389,13 @@ class Parser
     {
         $token = $this->lexer->advance();
 
-        if ($token->kind !== Token::EOF) {
-            ++$this->tokenCount;
+        if ($this->maxTokens === null || $token->kind === Token::EOF) {
+            return;
+        }
 
-            if ($this->maxTokens !== null && $this->tokenCount > $this->maxTokens) {
-                throw new SyntaxError($this->lexer->source, $token->start, "Document contains more than {$this->maxTokens} tokens. Parsing aborted.");
-            }
+        ++$this->tokenCount;
+        if ($this->tokenCount > $this->maxTokens) {
+            throw new SyntaxError($this->lexer->source, $token->start, "Document contains more than {$this->maxTokens} tokens. Parsing aborted.");
         }
     }
 
