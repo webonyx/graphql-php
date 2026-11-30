@@ -1108,7 +1108,7 @@ final class VisitorTest extends ValidatorTestCase
             Parser::parse('{ a { x }, b }'),
             Visitor::visitInParallel([
                 [
-                    NodeKind::FIELD => static function (FieldNode $node) use (&$visited): ?VisitorOperation {
+                    NodeKind::FIELD => static function (Node $node) use (&$visited): ?VisitorOperation {
                         $visited[] = $node->name->value;
 
                         return $node->name->value === 'a'
