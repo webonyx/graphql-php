@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.40.0
+
+### Added
+
+- Allow custom keys in `FieldDefinitionConfig` and `UnnamedFieldDefinitionConfig` https://github.com/webonyx/graphql-php/pull/1672
+
+### Fixed
+
+- Keep custom field config in `SchemaExtender::extend()` https://github.com/webonyx/graphql-php/pull/1672
+
 ## v15.39.3
 
 ### Fixed
