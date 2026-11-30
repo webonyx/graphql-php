@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.39.2
+
+### Fixed
+
+- Keep implementor fields in `QueryPlan` with `groupImplementorFields` when a fragment on an abstract type contains fragments on concrete types https://github.com/webonyx/graphql-php/pull/1983
+
 ## v15.39.1
 
 ### Changed
