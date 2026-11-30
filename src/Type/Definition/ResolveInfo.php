@@ -126,12 +126,25 @@ class ResolveInfo
     public array $variableValues = [];
 
     /**
+     * The variables as the client provided them, before coercion.
+     *
+     * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
+     * Null when the executor did not provide them.
+     *
+     * @api
+     *
+     * @var array<string, mixed>|null
+     */
+    public ?array $rawVariableValues = null;
+
+    /**
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
      * @param array<string, FragmentDefinitionNode> $fragments
      * @param mixed|null $rootValue
      * @param array<string, mixed> $variableValues
      * @param list<string|int> $unaliasedPath
+     * @param array<string, mixed>|null $rawVariableValues
      *
      * @phpstan-param Path $path
      * @phpstan-param Path $unaliasedPath
@@ -146,7 +159,8 @@ class ResolveInfo
         $rootValue,
         OperationDefinitionNode $operation,
         array $variableValues,
-        array $unaliasedPath = []
+        array $unaliasedPath = [],
+        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
@@ -160,6 +174,7 @@ class ResolveInfo
         $this->rootValue = $rootValue;
         $this->operation = $operation;
         $this->variableValues = $variableValues;
+        $this->rawVariableValues = $rawVariableValues;
     }
 
     /**

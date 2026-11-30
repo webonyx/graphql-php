@@ -3,10 +3,13 @@
 namespace GraphQL\Tests\Type;
 
 use GraphQL\Error\Error;
+use GraphQL\Executor\Executor;
 use GraphQL\GraphQL;
+use GraphQL\Language\Parser;
 use GraphQL\Tests\Type\TestClasses\CustomWithObject;
 use GraphQL\Tests\Type\TestClasses\MyCustomType;
 use GraphQL\Tests\Type\TestClasses\OtherCustom;
+use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\IntType;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ObjectType;
@@ -1359,5 +1362,44 @@ final class ResolveInfoTest extends TestCase
                 ],
             ],
         ], $result);
+    }
+
+    public function testResolverSeesVariablesAsProvidedByTheClient(): void
+    {
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'field' => [
+                        'type' => Type::string(),
+                        'args' => [
+                            'color' => ['type' => new EnumType([
+                                'name' => 'Color',
+                                'values' => ['RED' => ['value' => 'internal-red']],
+                            ])],
+                            'omitted' => ['type' => Type::string()],
+                        ],
+                        'resolve' => static function ($_, array $args, $__, ResolveInfo $info) use (&$seen): ?string {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute(
+            $schema,
+            Parser::parse('query ($color: Color, $omitted: String) { field(color: $color, omitted: $omitted) }'),
+            null,
+            null,
+            ['color' => 'RED']
+        );
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        self::assertSame(['color' => 'RED'], $seen->rawVariableValues);
+        self::assertSame(['color' => 'internal-red'], $seen->variableValues);
     }
 }

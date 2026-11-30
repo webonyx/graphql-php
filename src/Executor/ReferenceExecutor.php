@@ -229,7 +229,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $errors,
             $fieldResolver,
             $argsMapper,
-            $promiseAdapter
+            $promiseAdapter,
+            $rawVariableValues
         );
     }
 
@@ -640,7 +641,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->rootValue,
             $exeContext->operation,
             $exeContext->variableValues,
-            $unaliasedPath
+            $unaliasedPath,
+            $exeContext->rawVariableValues
         );
 
         $resolveFn = $fieldDef->resolveFn
