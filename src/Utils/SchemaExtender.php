@@ -519,7 +519,6 @@ class SchemaExtender
             $field = $oldFieldMap[$fieldName];
 
             $newFieldMap[$fieldName] = [
-                ...$field->config,
                 'name' => $fieldName,
                 'description' => $field->description,
                 'deprecationReason' => $field->deprecationReason,
@@ -528,7 +527,7 @@ class SchemaExtender
                 'resolve' => $field->resolveFn,
                 'argsMapper' => $field->argsMapper,
                 'astNode' => $field->astNode,
-            ];
+            ] + $field->config;
         }
 
         if (isset($this->typeExtensionsMap[$type->name])) {
