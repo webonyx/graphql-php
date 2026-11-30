@@ -382,50 +382,28 @@ class Visitor
      */
     public static function visitInParallel(array $visitors): array
     {
-        $visitorsCount = count($visitors);
-        $skipping = new \SplFixedArray($visitorsCount);
+        $skipping = new \SplFixedArray(count($visitors));
+        /** @var array<int, Node> $skippedNodes */
+        $skippedNodes = [];
 
-        // extractVisitFn() otherwise re-derives the same enter/leave callable
-        // via array lookups on every single node visited, for every visitor -
-        // O(nodes x visitors) calls - even though its result for a given
-        // (visitor, kind, isLeaving) triple never changes during one
-        // traversal. Cache it per visitor/kind on first encounter instead,
-        // using `false` as a "no callback" sentinel so a plain `??` lookup
-        // can tell "not cached yet" (missing key -> null) apart from
-        // "cached, nothing to call" (`false`). A Node's kind isn't required
-        // to be a NodeKind constant (custom Node subclasses are supported),
-        // so this works for arbitrary kinds, not just the built-in ones.
-        // Enter and leave are cached independently in their own dispatcher.
-        /** @var array<int, array<string, callable|false>> $enterFns Cache of extractVisitFn() results, keyed by visitor index then node kind; `false` means "no enter callback for this visitor/kind". */
-        $enterFns = [];
-        /** @var array<int, array<string, callable|false>> $leaveFns Cache of extractVisitFn() results, keyed by visitor index then node kind; `false` means "no leave callback for this visitor/kind". */
-        $leaveFns = [];
+        /** @var array<string, array<int, callable>> $enterFnsByKind */
+        $enterFnsByKind = [];
+        /** @var array<string, array<int, callable>> $leaveFnsByKind */
+        $leaveFnsByKind = [];
 
         return [
             /**
-             * Declares node, key, parent, path, and ancestors explicitly to
-             * match Visitor::visit()'s `$visitFn($node, $key, $parent,
-             * $path, $ancestors)` call.
-             *
              * @phpstan-param string|int|null $key
              * @phpstan-param Node|NodeList<Node>|null $parent
              * @phpstan-param array<int, int|string> $path
              * @phpstan-param array<int, Node|NodeList<Node>> $ancestors
              */
-            'enter' => static function (Node $node, $key, $parent, array $path, array $ancestors) use ($visitors, $skipping, $visitorsCount, &$enterFns) {
-                for ($i = 0; $i < $visitorsCount; ++$i) {
+            'enter' => static function (Node $node, $key = null, $parent = null, array $path = [], array $ancestors = []) use ($visitors, $skipping, &$skippedNodes, &$enterFnsByKind) {
+                $kind = $node->kind;
+                $enterFns = $enterFnsByKind[$kind] ??= self::extractVisitFns($visitors, $kind, false);
+
+                foreach ($enterFns as $i => $fn) {
                     if ($skipping[$i] !== null) {
-                        continue;
-                    }
-
-                    $kind = $node->kind;
-                    $fn = $enterFns[$i][$kind] ?? null;
-
-                    if ($fn === null) {
-                        $fn = $enterFns[$i][$kind] = self::extractVisitFn($visitors[$i], $kind, false) ?? false;
-                    }
-
-                    if ($fn === false) {
                         continue;
                     }
 
@@ -436,6 +414,7 @@ class Visitor
                     }
                     if ($result instanceof VisitorSkipNode) {
                         $skipping[$i] = $node;
+                        $skippedNodes[spl_object_id($node)] = $node;
                     } elseif ($result instanceof VisitorStop) {
                         $skipping[$i] = $result;
                     } else {
@@ -451,17 +430,19 @@ class Visitor
              * @phpstan-param array<int, int|string> $path
              * @phpstan-param array<int, Node|NodeList<Node>> $ancestors
              */
-            'leave' => static function (Node $node, $key, $parent, array $path, array $ancestors) use ($visitors, $skipping, $visitorsCount, &$leaveFns) {
-                for ($i = 0; $i < $visitorsCount; ++$i) {
+            'leave' => static function (Node $node, $key = null, $parent = null, array $path = [], array $ancestors = []) use ($visitors, $skipping, &$skippedNodes, &$leaveFnsByKind) {
+                $kind = $node->kind;
+                $leaveFns = $leaveFnsByKind[$kind] ??= self::extractVisitFns($visitors, $kind, true);
+                $nodeID = spl_object_id($node);
+                $candidates = isset($skippedNodes[$nodeID])
+                    ? $visitors
+                    : $leaveFns;
+
+                foreach ($candidates as $i => $_) {
                     if ($skipping[$i] === null) {
-                        $kind = $node->kind;
-                        $fn = $leaveFns[$i][$kind] ?? null;
+                        $fn = $leaveFns[$i] ?? null;
 
-                        if ($fn === null) {
-                            $fn = $leaveFns[$i][$kind] = self::extractVisitFn($visitors[$i], $kind, true) ?? false;
-                        }
-
-                        if ($fn !== false) {
+                        if ($fn !== null) {
                             $result = $fn($node, $key, $parent, $path, $ancestors);
 
                             if ($result === null) {
@@ -480,9 +461,29 @@ class Visitor
                     }
                 }
 
+                unset($skippedNodes[$nodeID]);
+
                 return null;
             },
         ];
+    }
+
+    /**
+     * @phpstan-param array<int, VisitorArray> $visitors
+     *
+     * @return array<int, callable>
+     */
+    private static function extractVisitFns(array $visitors, string $kind, bool $isLeaving): array
+    {
+        $visitFns = [];
+        foreach ($visitors as $i => $visitor) {
+            $visitFn = self::extractVisitFn($visitor, $kind, $isLeaving);
+            if ($visitFn !== null) {
+                $visitFns[$i] = $visitFn;
+            }
+        }
+
+        return $visitFns;
     }
 
     /**

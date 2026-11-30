@@ -1100,6 +1100,31 @@ final class VisitorTest extends ValidatorTestCase
         );
     }
 
+    public function testResumesSkippingVisitorWithoutLeave(): void
+    {
+        $visited = [];
+
+        Visitor::visit(
+            Parser::parse('{ a { x }, b }'),
+            Visitor::visitInParallel([
+                [
+                    NodeKind::FIELD => static function (FieldNode $node) use (&$visited): ?VisitorOperation {
+                        $visited[] = $node->name->value;
+
+                        return $node->name->value === 'a'
+                            ? Visitor::skipNode()
+                            : null;
+                    },
+                ],
+                [
+                    'leave' => static function (Node $node): void {},
+                ],
+            ])
+        );
+
+        self::assertSame(['a', 'b'], $visited);
+    }
+
     public function testAllowsEarlyExitWhileVisiting2(): void
     {
         $visited = [];

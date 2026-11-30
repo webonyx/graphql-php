@@ -27,31 +27,31 @@ class OverlappingFieldsCanBeMergedBench
         ]);
     }
 
-    #[Expected(instructions: '24.15M', cycles: '28.13M', memory: '152.3KiB')]
+    #[Expected(instructions: '14.61M', cycles: '18.51M', memory: '152.3KiB')]
     public function benchRepeatedFields100(): void
     {
         $this->validateRepeatedFields(100);
     }
 
-    #[Expected(instructions: '118.6M', cycles: '137.9M', memory: '547.6KiB')]
+    #[Expected(instructions: '70.55M', cycles: '89.63M', memory: '547.6KiB')]
     public function benchRepeatedFields500(): void
     {
         $this->validateRepeatedFields(500);
     }
 
-    #[Expected(instructions: '239.1M', cycles: '277.9M', memory: '1.018MiB')]
+    #[Expected(instructions: '142.8M', cycles: '181.6M', memory: '1.018MiB')]
     public function benchRepeatedFields1000(): void
     {
         $this->validateRepeatedFields(1000);
     }
 
-    #[Expected(instructions: '478.8M', cycles: '557.1M', memory: '1.977MiB')]
+    #[Expected(instructions: '286.1M', cycles: '362.7M', memory: '1.977MiB')]
     public function benchRepeatedFields2000(): void
     {
         $this->validateRepeatedFields(2000);
     }
 
-    #[Expected(instructions: '714.4M', cycles: '831.9M', memory: '3.019MiB')]
+    #[Expected(instructions: '432.0M', cycles: '548.8M', memory: '3.018MiB')]
     public function benchRepeatedFields3000(): void
     {
         $this->validateRepeatedFields(3000);

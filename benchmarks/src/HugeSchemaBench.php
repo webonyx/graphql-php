@@ -52,13 +52,13 @@ class HugeSchemaBench
         $this->createLazySchema();
     }
 
-    #[Expected(instructions: '104.8M', cycles: '126.4M', memory: '526.8KiB')]
+    #[Expected(instructions: '70.44M', cycles: '91.12M', memory: '526.8KiB')]
     public function benchSmallQuery(): void
     {
         GraphQL::executeQuery($this->schema, $this->smallQuery);
     }
 
-    #[Expected(instructions: '109.8M', cycles: '132.8M', memory: '526.8KiB')]
+    #[Expected(instructions: '75.39M', cycles: '97.95M', memory: '526.8KiB')]
     public function benchSmallQueryLazy(): void
     {
         $schema = $this->createLazySchema();
