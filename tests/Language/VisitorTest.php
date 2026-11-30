@@ -474,7 +474,6 @@ final class VisitorTest extends ValidatorTestCase
         );
 
         self::assertEquals(
-            $visited,
             [
                 ['enter', 'Document', null],
                 ['enter', 'OperationDefinition', null],
@@ -490,7 +489,8 @@ final class VisitorTest extends ValidatorTestCase
                 ['enter', 'Field', null],
                 ['enter', 'Name', 'x'],
                 ['leave', 'Name', 'x'],
-            ]
+            ],
+            $visited
         );
     }
 
