@@ -57,7 +57,7 @@ final class ValuesTest extends TestCase
               test(first: $first, second: $second)
             }
             GRAPHQL);
-        $operation = $document->definitions[0];
+        $operation = $document->definitions->get(0);
         self::assertInstanceOf(OperationDefinitionNode::class, $operation);
 
         [$errors, $values] = Values::getVariableValues($schema, $operation->variableDefinitions, []);
@@ -65,8 +65,8 @@ final class ValuesTest extends TestCase
         self::assertNull($values);
         self::assertNotNull($errors);
         self::assertCount(2, $errors);
-        self::assertSame([$operation->variableDefinitions[0]], $errors[0]->getNodes());
-        self::assertSame([$operation->variableDefinitions[1]], $errors[1]->getNodes());
+        self::assertSame([$operation->variableDefinitions->get(0)], $errors[0]->getNodes());
+        self::assertSame([$operation->variableDefinitions->get(1)], $errors[1]->getNodes());
         self::assertSame($safeError, $errors[0]->getPrevious());
         self::assertSame($unsafeError, $errors[1]->getPrevious());
         self::assertTrue($errors[0]->isClientSafe());
