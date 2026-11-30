@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.43.0
+
+### Added
+
+- Add `ResolveInfo::$rawVariableValues`, the variables as the client provided them, before coercion https://github.com/webonyx/graphql-php/pull/2021
+
 ## v15.42.0
 
 ### Added
