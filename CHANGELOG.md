@@ -7,7 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
-## Unreleased
+## v15.39.0
+
+### Added
+
+- Allow injecting pre-built type instances when building a schema from SDL https://github.com/webonyx/graphql-php/pull/1872
+
+## v15.38.5
+
+### Fixed
+
+- Report input object `parseValue()` exceptions as variable coercion errors, including operation variable defaults https://github.com/webonyx/graphql-php/pull/1991
+
+## v15.38.4
+
+### Fixed
+
+- Detect `REQUIRED_ARG_ADDED` in `BreakingChangesFinder::findArgChanges()` when the old field had no prior arguments https://github.com/webonyx/graphql-php/pull/1976
+
+## v15.38.3
+
+### Fixed
+
+- Report variable coercion errors from `QueryComplexity` through the validation context instead of throwing them out of `DocumentValidator::validate()` https://github.com/webonyx/graphql-php/pull/1969
+
+## v15.38.2
+
+### Fixed
+
+- Avoid undefined array key warning when visiting nodes with a custom kind https://github.com/webonyx/graphql-php/pull/1952
+
+## v15.38.1
+
+### Fixed
+
+- Throw `RequestError` instead of `TypeError` for scalar batch entries, such as `["x"]` or `{"query":"{ a }","0":"x"}` https://github.com/webonyx/graphql-php/pull/1993
+
+## v15.38.0
+
+### Added
+
+- Add `Printer::stripIgnoredCharacters()` to remove characters that do not change a document's meaning https://github.com/webonyx/graphql-php/pull/1985
+
+### Fixed
+
+- Reject invalid UTF-8 in documents https://github.com/webonyx/graphql-php/pull/1987
+
+## v15.37.3
+
+### Fixed
+
+- Strip tab-only leading and trailing lines from block string values https://github.com/webonyx/graphql-php/pull/1984
 
 ## v15.37.2
 
