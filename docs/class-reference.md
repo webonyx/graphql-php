@@ -537,6 +537,7 @@ public $variableValues;
 /**
  * The variables as the client provided them, before coercion.
  *
+ * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
  * Null when the executor did not provide them.
  *
  * @api

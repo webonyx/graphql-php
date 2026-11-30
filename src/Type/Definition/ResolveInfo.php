@@ -128,6 +128,7 @@ class ResolveInfo
     /**
      * The variables as the client provided them, before coercion.
      *
+     * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
      * Null when the executor did not provide them.
      *
      * @api
@@ -159,7 +160,7 @@ class ResolveInfo
         OperationDefinitionNode $operation,
         array $variableValues,
         array $unaliasedPath = [],
-        ?array $rawVariableValues = null // TODO make required in the next major version
+        ?array $rawVariableValues = null // TODO make non-optional in next major release
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
