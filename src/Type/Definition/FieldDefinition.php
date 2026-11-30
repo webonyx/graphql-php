@@ -28,7 +28,8 @@ use GraphQL\Utils\Utils;
  *     visible?: VisibilityFn|bool,
  *     deprecationReason?: string|null,
  *     astNode?: FieldDefinitionNode|null,
- *     complexity?: ComplexityFn|null
+ *     complexity?: ComplexityFn|null,
+ *     ...<string, mixed>,
  * }
  * @phpstan-type UnnamedFieldDefinitionConfig array{
  *     type: FieldType,
@@ -39,7 +40,8 @@ use GraphQL\Utils\Utils;
  *     visible?: VisibilityFn|bool,
  *     deprecationReason?: string|null,
  *     astNode?: FieldDefinitionNode|null,
- *     complexity?: ComplexityFn|null
+ *     complexity?: ComplexityFn|null,
+ *     ...<string, mixed>,
  * }
  * @phpstan-type FieldsConfig iterable<mixed>|callable(): iterable<mixed>
  */
