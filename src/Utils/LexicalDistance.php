@@ -120,8 +120,8 @@ class LexicalDistance
     private static function stringToArray(string $str): array
     {
         $array = [];
-        foreach (mb_str_split($str) as $char) {
-            $array[] = mb_ord($char);
+        foreach (mb_str_split($str, 1, 'UTF-8') as $char) {
+            $array[] = mb_ord($char, 'UTF-8');
         }
 
         return $array;

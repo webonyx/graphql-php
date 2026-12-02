@@ -241,7 +241,7 @@ class Utils
         /** @var array<string, int> $optionsByDistance */
         $optionsByDistance = [];
         $lexicalDistance = new LexicalDistance($input);
-        $threshold = mb_strlen($input) * 0.4 + 1;
+        $threshold = mb_strlen($input, 'UTF-8') * 0.4 + 1;
         foreach ($options as $option) {
             $distance = $lexicalDistance->measure($option, $threshold);
 

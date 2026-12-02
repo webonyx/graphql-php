@@ -114,7 +114,7 @@ class FormattedError
 
     private static function leftPad(int $length, string $str): string
     {
-        return self::spaces($length - mb_strlen($str)) . $str;
+        return self::spaces($length - mb_strlen($str, 'UTF-8')) . $str;
     }
 
     /**
