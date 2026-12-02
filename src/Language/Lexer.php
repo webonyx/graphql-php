@@ -43,6 +43,9 @@ class Lexer
      */
     private const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
 
+    /** Like self::STRING_STOP_BYTES, but without the line terminators a block string holds as is. */
+    private const BLOCK_STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+
     /** Ignored single-byte characters that never start or end a line, so runs of them can be skipped in bulk. */
     private const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
 
@@ -563,23 +566,41 @@ class Lexer
     {
         $start = $this->position;
 
-        // Skip leading quotes and read first string char:
-        [$char, $code, $bytes] = $this->moveStringCursor(3, 3)->readChar();
+        // Skip leading quotes
+        $this->moveStringCursor(3, 3);
 
-        $chunk = '';
+        $body = $this->source->body;
+        $bodyLength = strlen($body);
         $value = '';
 
-        while ($code !== null) {
-            // Closing Triple-Quote (""")
-            if ($code === 34) {
-                // Move 2 quotes
-                [, $nextCode] = $this->moveStringCursor(1, 1)->readChar();
-                [, $nextNextCode] = $this->moveStringCursor(1, 1)->readChar();
+        while (true) {
+            $byteStart = $this->byteStreamPosition;
+            $runLength = strcspn($body, self::BLOCK_STRING_STOP_BYTES, $byteStart);
 
-                if ($nextCode === 34 && $nextNextCode === 34) {
-                    $value .= $chunk;
+            if ($runLength > 0) {
+                $run = substr($body, $byteStart, $runLength);
+                $value .= $run;
+                $runCharacterCount = mb_strlen($run, 'UTF-8');
+                $this->moveStringCursor($runCharacterCount, $runLength);
 
-                    $this->moveStringCursor(1, 1);
+                $lastLineFeed = strrpos($run, "\n");
+                if ($lastLineFeed !== false) {
+                    $this->line += substr_count($run, "\n");
+                    $lastLine = substr($run, $lastLineFeed + 1);
+                    $this->lineStart = $this->position - mb_strlen($lastLine, 'UTF-8');
+                }
+            }
+
+            $bytePosition = $this->byteStreamPosition;
+            if ($bytePosition >= $bodyLength) {
+                throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
+            }
+
+            $stopByte = $body[$bytePosition];
+
+            if ($stopByte === '"') {
+                if (substr($body, $bytePosition, 3) === '"""') {
+                    $this->moveStringCursor(3, 3);
 
                     return new Token(
                         Token::BLOCK_STRING,
@@ -592,43 +613,21 @@ class Lexer
                     );
                 }
 
-                // move cursor back to before the first quote
-                $this->moveStringCursor(-2, -2);
-            }
-
-            $this->assertValidBlockStringCharacterCode($code, $this->position);
-            $this->moveStringCursor(1, $bytes);
-
-            [, $nextCode] = $this->readChar();
-            [, $nextNextCode] = $this->moveStringCursor(1, 1)->readChar();
-            [, $nextNextNextCode] = $this->moveStringCursor(1, 1)->readChar();
-
-            // Escape Triple-Quote (\""")
-            if (
-                $code === 92
-                && $nextCode === 34
-                && $nextNextCode === 34
-                && $nextNextNextCode === 34
-            ) {
+                $value .= '"';
                 $this->moveStringCursor(1, 1);
-                $value .= $chunk . '"""';
-                $chunk = '';
-            } else {
-                // move cursor back to before the first quote
-                $this->moveStringCursor(-2, -2);
-
-                if ($code === 10) { // new line
-                    ++$this->line;
-                    $this->lineStart = $this->position;
+            } elseif ($stopByte === '\\') {
+                if (substr($body, $bytePosition + 1, 3) === '"""') {
+                    $value .= '"""';
+                    $this->moveStringCursor(4, 4);
+                } else {
+                    $value .= '\\';
+                    $this->moveStringCursor(1, 1);
                 }
-
-                $chunk .= $char;
+            } else {
+                $char = Utils::printCharCode(ord($stopByte));
+                throw new SyntaxError($this->source, $this->position, "Invalid character within String: {$char}");
             }
-
-            [$char, $code, $bytes] = $this->readChar();
         }
-
-        throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
     }
 
     /**
@@ -639,19 +638,6 @@ class Lexer
     {
         // SourceCharacter
         if ($code < 0x0020 && $code !== 0x0009) {
-            $char = Utils::printCharCode($code);
-            throw new SyntaxError($this->source, $position, "Invalid character within String: {$char}");
-        }
-    }
-
-    /**
-     * @throws \JsonException
-     * @throws SyntaxError
-     */
-    private function assertValidBlockStringCharacterCode(int $code, int $position): void
-    {
-        // SourceCharacter
-        if ($code < 0x0020 && $code !== 0x0009 && $code !== 0x000A && $code !== 0x000D) {
             $char = Utils::printCharCode($code);
             throw new SyntaxError($this->source, $position, "Invalid character within String: {$char}");
         }
