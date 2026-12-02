@@ -117,4 +117,34 @@ final class SuggestionListTest extends TestCase
             Utils::suggestionList('1', ['12', '13', '14']),
         );
     }
+
+    public function testMeasuresThresholdInCharactersUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                ['abcxyz'],
+                Utils::suggestionList('abcdef', ['abcxyz']),
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testMeasuresDistanceInCharactersUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                [],
+                Utils::suggestionList('abcd', ['cdab']),
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
 }

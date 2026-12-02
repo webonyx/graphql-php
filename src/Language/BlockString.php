@@ -25,7 +25,7 @@ class BlockString
 
         if ($commonIndent > 0) {
             for ($i = 1; $i < $linesLength; ++$i) {
-                $lines[$i] = mb_substr($lines[$i], $commonIndent);
+                $lines[$i] = mb_substr($lines[$i], $commonIndent, null, 'UTF-8');
             }
         }
 
@@ -108,7 +108,7 @@ class BlockString
         $printAsMultipleLines = ! $minimize
             && (
                 ! $isSingleLine
-                || mb_strlen($value) > 70
+                || mb_strlen($value, 'UTF-8') > 70
                 || $forceTrailingNewline
                 || $hasTrailingTripleQuotes
             );
