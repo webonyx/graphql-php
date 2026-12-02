@@ -459,6 +459,10 @@ final class BlockStringTest extends TestCase
     public function testDedentsBlankLinesShorterThanCommonIndent(): void
     {
         self::assertSame("a\n\nb", BlockString::dedentBlockStringLines("\n    a\n  \n    b\n  "));
+    }
+
+    public function testRemovesTrailingEmptyLine(): void
+    {
         self::assertSame('a', BlockString::dedentBlockStringLines("\n    a\n"));
     }
 }
