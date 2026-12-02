@@ -583,10 +583,11 @@ class Lexer
                 $runCharacterCount = mb_strlen($run, 'UTF-8');
                 $this->moveStringCursor($runCharacterCount, $runLength);
 
-                $lastLineFeed = strrpos($run, "\n");
-                if ($lastLineFeed !== false) {
-                    $this->line += substr_count($run, "\n");
-                    $lastLine = substr($run, $lastLineFeed + 1);
+                $lineTerminatorCount = substr_count($run, "\n") + substr_count($run, "\r") - substr_count($run, "\r\n");
+                if ($lineTerminatorCount > 0) {
+                    $this->line += $lineTerminatorCount;
+                    $lastLineLength = strcspn(strrev($run), "\r\n");
+                    $lastLine = substr($run, $runLength - $lastLineLength);
                     $this->lineStart = $this->position - mb_strlen($lastLine, 'UTF-8');
                 }
             }
