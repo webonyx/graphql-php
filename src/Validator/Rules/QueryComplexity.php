@@ -176,7 +176,7 @@ class QueryComplexity extends QuerySecurityRule
                         return 0;
                     }
 
-                    // Over the limit already, so a complexity function must neither overflow nor undercount
+                    // Over the limit already, so skip a complexity function that could overflow or undercount
                     if ($childrenComplexity > $this->maxQueryComplexity) {
                         return $childrenComplexity;
                     }
