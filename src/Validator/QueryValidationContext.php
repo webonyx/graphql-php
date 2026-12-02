@@ -96,22 +96,16 @@ class QueryValidationContext implements ValidationContext
      */
     public function getRecursiveVariableUsages(OperationDefinitionNode $operation): array
     {
-        $usages = $this->recursiveVariableUsages[$operation] ?? null;
-
-        if ($usages === null) {
-            $usages = $this->getVariableUsages($operation);
-            $fragments = $this->getRecursivelyReferencedFragments($operation);
-
-            $allUsages = [$usages];
-            foreach ($fragments as $fragment) {
-                $allUsages[] = $this->getVariableUsages($fragment);
-            }
-
-            $usages = array_merge(...$allUsages);
-            $this->recursiveVariableUsages[$operation] = $usages;
+        if (isset($this->recursiveVariableUsages[$operation])) {
+            return $this->recursiveVariableUsages[$operation];
         }
 
-        return $usages;
+        $allUsages = [$this->getVariableUsages($operation)];
+        foreach ($this->getRecursivelyReferencedFragments($operation) as $fragment) {
+            $allUsages[] = $this->getVariableUsages($fragment);
+        }
+
+        return $this->recursiveVariableUsages[$operation] = array_merge(...$allUsages);
     }
 
     /**
@@ -123,66 +117,64 @@ class QueryValidationContext implements ValidationContext
      */
     private function getVariableUsages(HasSelectionSet $node): array
     {
-        if (! isset($this->variableUsages[$node])) {
-            $usages = [];
-            $typeInfo = new TypeInfo($this->schema);
-            Visitor::visit(
-                $node,
-                Visitor::visitWithTypeInfo(
-                    $typeInfo,
-                    [
-                        NodeKind::VARIABLE_DEFINITION => static fn () => Visitor::skipNode(),
-                        NodeKind::VARIABLE => static function (VariableNode $variable) use (&$usages, $typeInfo): void {
-                            $usages[] = [
-                                'node' => $variable,
-                                'type' => $typeInfo->getInputType(),
-                                'defaultValue' => $typeInfo->getDefaultValue(),
-                            ];
-                        },
-                    ]
-                )
-            );
-
-            return $this->variableUsages[$node] = $usages;
+        if (isset($this->variableUsages[$node])) {
+            return $this->variableUsages[$node];
         }
 
-        return $this->variableUsages[$node];
+        $usages = [];
+        $typeInfo = new TypeInfo($this->schema);
+        Visitor::visit(
+            $node,
+            Visitor::visitWithTypeInfo(
+                $typeInfo,
+                [
+                    NodeKind::VARIABLE_DEFINITION => static fn () => Visitor::skipNode(),
+                    NodeKind::VARIABLE => static function (VariableNode $variable) use (&$usages, $typeInfo): void {
+                        $usages[] = [
+                            'node' => $variable,
+                            'type' => $typeInfo->getInputType(),
+                            'defaultValue' => $typeInfo->getDefaultValue(),
+                        ];
+                    },
+                ]
+            )
+        );
+
+        return $this->variableUsages[$node] = $usages;
     }
 
     /** @return array<int, FragmentDefinitionNode> */
     public function getRecursivelyReferencedFragments(OperationDefinitionNode $operation): array
     {
-        $fragments = $this->recursivelyReferencedFragments[$operation] ?? null;
-
-        if ($fragments === null) {
-            $fragments = [];
-            $collectedNames = [];
-            $nodesToVisit = [$operation];
-            while ($nodesToVisit !== []) {
-                $node = array_pop($nodesToVisit);
-                $spreads = $this->getFragmentSpreads($node);
-                foreach ($spreads as $spread) {
-                    $fragName = $spread->name->value;
-
-                    if ($collectedNames[$fragName] ?? false) {
-                        continue;
-                    }
-
-                    $collectedNames[$fragName] = true;
-                    $fragment = $this->getFragment($fragName);
-                    if ($fragment === null) {
-                        continue;
-                    }
-
-                    $fragments[] = $fragment;
-                    $nodesToVisit[] = $fragment;
-                }
-            }
-
-            $this->recursivelyReferencedFragments[$operation] = $fragments;
+        if (isset($this->recursivelyReferencedFragments[$operation])) {
+            return $this->recursivelyReferencedFragments[$operation];
         }
 
-        return $fragments;
+        $fragments = [];
+        $collectedNames = [];
+        $nodesToVisit = [$operation];
+        while ($nodesToVisit !== []) {
+            $node = array_pop($nodesToVisit);
+            $spreads = $this->getFragmentSpreads($node);
+            foreach ($spreads as $spread) {
+                $fragName = $spread->name->value;
+
+                if ($collectedNames[$fragName] ?? false) {
+                    continue;
+                }
+
+                $collectedNames[$fragName] = true;
+                $fragment = $this->getFragment($fragName);
+                if ($fragment === null) {
+                    continue;
+                }
+
+                $fragments[] = $fragment;
+                $nodesToVisit[] = $fragment;
+            }
+        }
+
+        return $this->recursivelyReferencedFragments[$operation] = $fragments;
     }
 
     /**
@@ -192,32 +184,31 @@ class QueryValidationContext implements ValidationContext
      */
     public function getFragmentSpreads(HasSelectionSet $node): array
     {
-        $spreads = $this->fragmentSpreads[$node] ?? null;
-        if ($spreads === null) {
-            $spreads = [];
+        if (isset($this->fragmentSpreads[$node])) {
+            return $this->fragmentSpreads[$node];
+        }
 
-            $setsToVisit = [$node->getSelectionSet()];
-            while ($setsToVisit !== []) {
-                $set = array_pop($setsToVisit);
+        $spreads = [];
 
-                foreach ($set->selections as $selection) {
-                    if ($selection instanceof FragmentSpreadNode) {
-                        $spreads[] = $selection;
-                    } else {
-                        assert($selection instanceof FieldNode || $selection instanceof InlineFragmentNode);
+        $setsToVisit = [$node->getSelectionSet()];
+        while ($setsToVisit !== []) {
+            $set = array_pop($setsToVisit);
 
-                        $selectionSet = $selection->selectionSet;
-                        if ($selectionSet !== null) {
-                            $setsToVisit[] = $selectionSet;
-                        }
+            foreach ($set->selections as $selection) {
+                if ($selection instanceof FragmentSpreadNode) {
+                    $spreads[] = $selection;
+                } else {
+                    assert($selection instanceof FieldNode || $selection instanceof InlineFragmentNode);
+
+                    $selectionSet = $selection->selectionSet;
+                    if ($selectionSet !== null) {
+                        $setsToVisit[] = $selectionSet;
                     }
                 }
             }
-
-            $this->fragmentSpreads[$node] = $spreads;
         }
 
-        return $spreads;
+        return $this->fragmentSpreads[$node] = $spreads;
     }
 
     public function getFragment(string $name): ?FragmentDefinitionNode

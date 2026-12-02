@@ -206,14 +206,16 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     /** @return array<int, int> */
     public function getPositions(): array
     {
-        if (! isset($this->positions)) {
-            $this->positions = [];
+        if (isset($this->positions)) {
+            return $this->positions;
+        }
 
-            if (isset($this->nodes)) {
-                foreach ($this->nodes as $node) {
-                    if (isset($node->loc->start)) {
-                        $this->positions[] = $node->loc->start;
-                    }
+        $this->positions = [];
+
+        if (isset($this->nodes)) {
+            foreach ($this->nodes as $node) {
+                if (isset($node->loc->start)) {
+                    $this->positions[] = $node->loc->start;
                 }
             }
         }
@@ -238,21 +240,23 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      */
     public function getLocations(): array
     {
-        if (! isset($this->locations)) {
-            $positions = $this->getPositions();
-            $source = $this->getSource();
-            $nodes = $this->getNodes();
+        if (isset($this->locations)) {
+            return $this->locations;
+        }
 
-            $this->locations = [];
-            if ($source !== null && $positions !== []) {
-                foreach ($positions as $position) {
-                    $this->locations[] = $source->getLocation($position);
-                }
-            } elseif ($nodes !== null && $nodes !== []) {
-                foreach ($nodes as $node) {
-                    if (isset($node->loc->source)) {
-                        $this->locations[] = $node->loc->source->getLocation($node->loc->start);
-                    }
+        $positions = $this->getPositions();
+        $source = $this->getSource();
+        $nodes = $this->getNodes();
+
+        $this->locations = [];
+        if ($source !== null && $positions !== []) {
+            foreach ($positions as $position) {
+                $this->locations[] = $source->getLocation($position);
+            }
+        } elseif ($nodes !== null && $nodes !== []) {
+            foreach ($nodes as $node) {
+                if (isset($node->loc->source)) {
+                    $this->locations[] = $node->loc->source->getLocation($node->loc->start);
                 }
             }
         }
