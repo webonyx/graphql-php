@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.43.2
+
+### Fixed
+
+- Denial of Service via exponential complexity in `QueryComplexity` and `QueryDepth` validation through nested fragment spreads https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+- Bypass of the `QueryComplexity` limit through variable defaults of another operation in the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-g978-23cc-2hqm
+
+### Changed
+
+- `QueryComplexity` no longer calls a field's `complexity` function once its children exceed the maximum, and counts a negative result as 0 https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+
 ## v15.43.1
 
 ### Fixed
