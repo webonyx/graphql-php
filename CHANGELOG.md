@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.44.1
+
+### Fixed
+
+- Count a bare CR as a line terminator in block strings, so the line and column of later tokens are correct https://github.com/webonyx/graphql-php/pull/2026
+
+## v15.44.0
+
+### Fixed
+
+- Denial of Service via memory exhaustion from many validation errors, fixed by aborting validation after 100 errors by default, configurable through the `maxErrors` option of `DocumentValidator::validate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-x56v-c3qc-pvvr
+
+## v15.43.3
+
+### Changed
+
+- Speed up `Lexer::readBlockString()` by bulk-scanning ordinary bytes with `strcspn()` instead of reading one character at a time https://github.com/webonyx/graphql-php/pull/2025
+
+## v15.43.2
+
+### Fixed
+
+- Denial of Service via exponential complexity in `QueryComplexity` and `QueryDepth` validation through nested fragment spreads https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+- Bypass of the `QueryComplexity` limit through variable defaults of another operation in the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-g978-23cc-2hqm
+
+### Changed
+
+- `QueryComplexity` no longer calls a field's `complexity` function once its children exceed the maximum, and counts a negative result as 0 https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+
 ## v15.43.1
 
 ### Fixed

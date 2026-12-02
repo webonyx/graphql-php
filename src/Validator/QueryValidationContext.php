@@ -41,6 +41,10 @@ class QueryValidationContext implements ValidationContext
 
     private TypeInfo $typeInfo;
 
+    private int $maxErrors;
+
+    private bool $aborted = false;
+
     /** @var array<string, FragmentDefinitionNode> */
     private array $fragments;
 
@@ -56,11 +60,12 @@ class QueryValidationContext implements ValidationContext
     /** @var \SplObjectStorage<HasSelectionSet, array<int, VariableUsage>> */
     private \SplObjectStorage $recursiveVariableUsages;
 
-    public function __construct(Schema $schema, DocumentNode $ast, TypeInfo $typeInfo)
+    public function __construct(Schema $schema, DocumentNode $ast, TypeInfo $typeInfo, int $maxErrors)
     {
         $this->schema = $schema;
         $this->ast = $ast;
         $this->typeInfo = $typeInfo;
+        $this->maxErrors = $maxErrors;
 
         $this->fragmentSpreads = new \SplObjectStorage();
         $this->recursivelyReferencedFragments = new \SplObjectStorage();
@@ -68,8 +73,18 @@ class QueryValidationContext implements ValidationContext
         $this->recursiveVariableUsages = new \SplObjectStorage();
     }
 
+    /** @throws ValidationAborted */
     public function reportError(Error $error): void
     {
+        if (count($this->errors) >= $this->maxErrors) {
+            if (! $this->aborted) {
+                $this->errors[] = new Error('Too many validation errors, error limit reached. Validation aborted.');
+                $this->aborted = true;
+            }
+
+            throw new ValidationAborted();
+        }
+
         $this->errors[] = $error;
     }
 

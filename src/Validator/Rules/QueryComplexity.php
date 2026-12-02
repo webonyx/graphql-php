@@ -15,16 +15,11 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\SelectionNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\AST\VariableDefinitionNode;
-use GraphQL\Language\Visitor;
-use GraphQL\Language\VisitorOperation;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Introspection;
 use GraphQL\Validator\QueryValidationContext;
 
-/**
- * @phpstan-import-type ASTAndDefs from QuerySecurityRule
- */
 class QueryComplexity extends QuerySecurityRule
 {
     protected int $maxQueryComplexity;
@@ -37,12 +32,12 @@ class QueryComplexity extends QuerySecurityRule
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
 
-    /** @phpstan-var ASTAndDefs */
-    protected \ArrayObject $fieldNodeAndDefs;
-
     protected QueryValidationContext $context;
 
-    /** @var array<string, mixed>|null Lazily coerced variable values; reset per document. */
+    /** @var \SplObjectStorage<FieldNode, FieldDefinition|null> */
+    private \SplObjectStorage $fieldDefinitions;
+
+    /** @var array<string, mixed>|null Lazily coerced variable values; reset per operation. */
     private ?array $coercedVariableValues = null;
 
     /**
@@ -51,6 +46,9 @@ class QueryComplexity extends QuerySecurityRule
      * The errors have been reported to the context, so complexity analysis is abandoned.
      */
     private bool $variableCoercionFailed = false;
+
+    /** @var array<string, int> */
+    private array $fragmentComplexities = [];
 
     /** @throws \InvalidArgumentException */
     public function __construct(int $maxQueryComplexity)
@@ -63,26 +61,16 @@ class QueryComplexity extends QuerySecurityRule
         $this->queryComplexity = 0;
         $this->context = $context;
         $this->variableDefs = new NodeList([]);
-        $this->fieldNodeAndDefs = new \ArrayObject();
+        $this->fieldDefinitions = new \SplObjectStorage();
         $this->coercedVariableValues = null;
         $this->variableCoercionFailed = false;
+        $this->fragmentComplexities = [];
 
         return $this->invokeIfNeeded(
             $context,
             [
-                NodeKind::SELECTION_SET => function (SelectionSetNode $selectionSet) use ($context): void {
-                    $this->fieldNodeAndDefs = $this->collectFieldASTsAndDefs(
-                        $context,
-                        $context->getParentType(),
-                        $selectionSet,
-                        null,
-                        $this->fieldNodeAndDefs
-                    );
-                },
-                NodeKind::VARIABLE_DEFINITION => function (VariableDefinitionNode $def): VisitorOperation {
-                    $this->variableDefs[] = $def;
-
-                    return Visitor::skipNode();
+                NodeKind::FIELD => function (FieldNode $field) use ($context): void {
+                    $this->fieldDefinitions[$field] = $context->getFieldDef();
                 },
                 NodeKind::DOCUMENT => [
                     'leave' => function (DocumentNode $document) use ($context): void {
@@ -101,6 +89,9 @@ class QueryComplexity extends QuerySecurityRule
                                 continue;
                             }
 
+                            $this->variableDefs = $definition->variableDefinitions;
+                            $this->coercedVariableValues = null;
+                            $this->fragmentComplexities = [];
                             $this->queryComplexity = $this->fieldComplexity($definition->selectionSet);
 
                             // Without usable variable values the computed complexity is
@@ -140,7 +131,7 @@ class QueryComplexity extends QuerySecurityRule
                 return 0;
             }
 
-            $complexity += $this->nodeComplexity($selection);
+            $complexity = self::saturatingAdd($complexity, $this->nodeComplexity($selection));
         }
 
         return $complexity;
@@ -172,10 +163,17 @@ class QueryComplexity extends QuerySecurityRule
                         return 0;
                     }
 
-                    return ($fieldDef->complexityFn)($childrenComplexity, $fieldArguments);
+                    // Over the limit already, so skip a complexity function that could overflow or undercount
+                    if ($childrenComplexity > $this->maxQueryComplexity) {
+                        return $childrenComplexity;
+                    }
+
+                    $complexity = ($fieldDef->complexityFn)($childrenComplexity, $fieldArguments);
+
+                    return max(0, $complexity);
                 }
 
-                return $childrenComplexity + 1;
+                return self::saturatingAdd($childrenComplexity, 1);
 
             case $node instanceof InlineFragmentNode:
                 return $this->fieldComplexity($node->selectionSet);
@@ -184,22 +182,24 @@ class QueryComplexity extends QuerySecurityRule
                 $fragment = $this->getFragment($node);
 
                 if ($fragment !== null) {
-                    return $this->fieldComplexity($fragment->selectionSet);
+                    return $this->fragmentComplexities[$fragment->name->value]
+                        ??= $this->fieldComplexity($fragment->selectionSet);
                 }
         }
 
         return 0;
     }
 
+    private static function saturatingAdd(int $augend, int $addend): int
+    {
+        return $augend > PHP_INT_MAX - $addend
+            ? PHP_INT_MAX
+            : $augend + $addend;
+    }
+
     protected function fieldDefinition(FieldNode $field): ?FieldDefinition
     {
-        foreach ($this->fieldNodeAndDefs[$this->getFieldName($field)] ?? [] as [$node, $def]) {
-            if ($node === $field) {
-                return $def;
-            }
-        }
-
-        return null;
+        return $this->fieldDefinitions[$field] ?? null;
     }
 
     /**
@@ -253,7 +253,7 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /**
-     * Coerce variable values once per document and cache them.
+     * Coerce variable values once per operation and cache them.
      *
      * Returns `null` when coercion failed, in which case the coercion errors have been
      * reported to the validation context.
