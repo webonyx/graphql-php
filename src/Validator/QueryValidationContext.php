@@ -60,7 +60,7 @@ class QueryValidationContext implements ValidationContext
     /** @var \SplObjectStorage<HasSelectionSet, array<int, VariableUsage>> */
     private \SplObjectStorage $recursiveVariableUsages;
 
-    public function __construct(Schema $schema, DocumentNode $ast, TypeInfo $typeInfo, int $maxErrors = PHP_INT_MAX)
+    public function __construct(Schema $schema, DocumentNode $ast, TypeInfo $typeInfo, int $maxErrors)
     {
         $this->schema = $schema;
         $this->ast = $ast;

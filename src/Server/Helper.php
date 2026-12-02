@@ -304,8 +304,7 @@ class Helper
                 $op->variables,
                 $op->operation,
                 $config->getFieldResolver(),
-                $this->resolveValidationRules($config, $op, $doc, $operationType),
-                $config->getMaxValidationErrors()
+                $this->resolveValidationRules($config, $op, $doc, $operationType)
             );
         } catch (RequestError $e) {
             $result = $promiseAdapter->createFulfilled(

@@ -10,7 +10,6 @@ use GraphQL\Server\ServerConfig;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
-use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\UniqueEnumValueNames;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +32,6 @@ final class ServerConfigTest extends TestCase
         self::assertNull($config->getErrorsHandler());
         self::assertNull($config->getPromiseAdapter());
         self::assertNull($config->getValidationRules());
-        self::assertSame(DocumentValidator::DEFAULT_MAX_ERRORS, $config->getMaxValidationErrors());
         self::assertNull($config->getFieldResolver());
         self::assertNull($config->getPersistedQueryLoader());
         self::assertSame(DebugFlag::NONE, $config->getDebugFlag());
@@ -147,14 +145,6 @@ final class ServerConfigTest extends TestCase
         self::assertSame($rules, $config->getValidationRules());
     }
 
-    public function testAllowsSettingMaxValidationErrors(): void
-    {
-        $config = ServerConfig::create()
-            ->setMaxValidationErrors(5);
-
-        self::assertSame(5, $config->getMaxValidationErrors());
-    }
-
     public function testAllowsSettingDefaultFieldResolver(): void
     {
         $config = ServerConfig::create();
@@ -209,7 +199,6 @@ final class ServerConfigTest extends TestCase
             'errorFormatter' => static function (): void {},
             'promiseAdapter' => new SyncPromiseAdapter(),
             'validationRules' => static function (): void {},
-            'maxValidationErrors' => 5,
             'fieldResolver' => static function (): void {},
             'persistedQueryLoader' => static function (): void {},
             'debugFlag' => DebugFlag::INCLUDE_DEBUG_MESSAGE,
@@ -224,7 +213,6 @@ final class ServerConfigTest extends TestCase
         self::assertSame($arr['errorFormatter'], $config->getErrorFormatter());
         self::assertSame($arr['promiseAdapter'], $config->getPromiseAdapter());
         self::assertSame($arr['validationRules'], $config->getValidationRules());
-        self::assertSame($arr['maxValidationErrors'], $config->getMaxValidationErrors());
         self::assertSame($arr['fieldResolver'], $config->getFieldResolver());
         self::assertSame($arr['persistedQueryLoader'], $config->getPersistedQueryLoader());
         self::assertSame(DebugFlag::INCLUDE_DEBUG_MESSAGE, $config->getDebugFlag());

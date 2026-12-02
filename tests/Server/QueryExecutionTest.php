@@ -266,14 +266,6 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertTrue($called2); // @phpstan-ignore-line value is mutable
     }
 
-    public function testLimitsValidationErrors(): void
-    {
-        $this->config->setMaxValidationErrors(1);
-
-        $result = $this->executeQuery('{ a b c }');
-        self::assertCount(2, $result->errors);
-    }
-
     public function testAllowsSkippingValidation(): void
     {
         $this->config->setValidationRules([]);

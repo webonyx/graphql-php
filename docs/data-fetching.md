@@ -280,8 +280,7 @@ $promise = GraphQL::promiseToExecute(
     $variableValues = null,
     $operationName = null,
     $fieldResolver = null,
-    $validationRules = null,
-    $maxValidationErrors = 100
+    $validationRules = null
 );
 $promise->then(fn (ExecutionResult $result): array => $result->toArray());
 ```

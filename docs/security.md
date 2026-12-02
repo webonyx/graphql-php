@@ -56,7 +56,14 @@ When exceeded, the parser throws a `SyntaxError`.
 
 Each validation error uses memory, so a document with many invalid fields can exhaust it.
 By default, validation aborts after 100 errors and adds the error `Too many validation errors, error limit reached. Validation aborted.`.
-Change the limit through the `maxValidationErrors` argument of `GraphQL::executeQuery()`, the `maxValidationErrors` server option or the `maxErrors` argument of `DocumentValidator::validate()`.
+`GraphQL::executeQuery()` and `StandardServer` apply this default.
+To change the limit, validate the document yourself with the `maxErrors` option:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
+```
 
 ## Query Complexity Analysis
 

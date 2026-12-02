@@ -61,7 +61,7 @@ final class ValidationTest extends ValidatorTestCase
             Parser::parse(self::UNKNOWN_FIELDS_QUERY, ['noLocation' => true]),
             null,
             null,
-            3
+            ['maxErrors' => 3]
         );
 
         self::assertSame(
@@ -82,7 +82,7 @@ final class ValidationTest extends ValidatorTestCase
             Parser::parse(self::UNKNOWN_FIELDS_QUERY, ['noLocation' => true]),
             null,
             null,
-            2
+            ['maxErrors' => 2]
         );
 
         self::assertSame(
@@ -102,7 +102,7 @@ final class ValidationTest extends ValidatorTestCase
             Parser::parse(self::UNKNOWN_FIELDS_QUERY, ['noLocation' => true]),
             null,
             null,
-            -1
+            ['maxErrors' => -1]
         );
 
         self::assertSame(
@@ -126,7 +126,7 @@ final class ValidationTest extends ValidatorTestCase
             Parser::parse(self::UNKNOWN_FIELDS_QUERY, ['noLocation' => true]),
             [$customRule],
             null,
-            1
+            ['maxErrors' => 1]
         );
     }
 
@@ -146,7 +146,7 @@ final class ValidationTest extends ValidatorTestCase
             Parser::parse(self::UNKNOWN_FIELDS_QUERY),
             [$swallowingRule],
             null,
-            1
+            ['maxErrors' => 1]
         );
 
         self::assertSame(

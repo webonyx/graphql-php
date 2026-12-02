@@ -52,8 +52,6 @@ See [related documentation](executing-queries.md).
  *    A set of rules for query validation step. Default value is all available rules.
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
- * maxValidationErrors:
- *    Validation aborts with an additional error once it finds more errors than this, 100 by default.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -74,8 +72,7 @@ static function executeQuery(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null,
-    int $maxValidationErrors = 'GraphQL\\Validator\\DocumentValidator::DEFAULT_MAX_ERRORS'
+    ?array $validationRules = null
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -103,8 +100,7 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null,
-    int $maxValidationErrors = 'GraphQL\\Validator\\DocumentValidator::DEFAULT_MAX_ERRORS'
+    ?array $validationRules = null
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -2082,6 +2078,16 @@ Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
 Do not reuse a TypeInfo after validation aborted at the error limit.
 
+```php
+@phpstan-type ValidationOptions array{
+  maxErrors?: int,
+}
+```
+
+- **maxErrors**:
+  Validation aborts with an additional error once it finds more errors than this.
+  Defaults to 100.
+
 ### GraphQL\Validator\DocumentValidator Methods
 
 ```php
@@ -2089,7 +2095,7 @@ Do not reuse a TypeInfo after validation aborted at the error limit.
  * Validate a GraphQL query against a schema.
  *
  * @param array<ValidationRule>|null $rules Defaults to using all available rules
- * @param int $maxErrors Validation aborts with an additional error once it finds more errors than this, 100 by default
+ * @param ValidationOptions $options
  *
  * @throws \Exception
  *
@@ -2102,7 +2108,7 @@ static function validate(
     GraphQL\Language\AST\DocumentNode $ast,
     ?array $rules = null,
     ?GraphQL\Utils\TypeInfo $typeInfo = null,
-    int $maxErrors = 'self::DEFAULT_MAX_ERRORS'
+    array $options = []
 ): array
 ```
 
@@ -2597,15 +2603,6 @@ function setErrorsHandler(callable $handler): self
  * @api
  */
 function setValidationRules($validationRules): self
-```
-
-```php
-/**
- * Validation aborts with an additional error once it finds more errors than this.
- *
- * @api
- */
-function setMaxValidationErrors(int $maxValidationErrors): self
 ```
 
 ```php

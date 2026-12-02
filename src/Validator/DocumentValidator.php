@@ -68,6 +68,14 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  * Optionally a custom TypeInfo instance may be provided. If not provided, one
  * will be created from the provided schema.
  * Do not reuse a TypeInfo after validation aborted at the error limit.
+ *
+ * @phpstan-type ValidationOptions array{
+ *   maxErrors?: int,
+ * }
+ *
+ * - **maxErrors**:
+ *   Validation aborts with an additional error once it finds more errors than this.
+ *   Defaults to 100.
  */
 class DocumentValidator
 {
@@ -91,7 +99,7 @@ class DocumentValidator
      * Validate a GraphQL query against a schema.
      *
      * @param array<ValidationRule>|null $rules Defaults to using all available rules
-     * @param int $maxErrors Validation aborts with an additional error once it finds more errors than this, 100 by default
+     * @param ValidationOptions $options
      *
      * @throws \Exception
      *
@@ -104,7 +112,7 @@ class DocumentValidator
         DocumentNode $ast,
         ?array $rules = null,
         ?TypeInfo $typeInfo = null,
-        int $maxErrors = self::DEFAULT_MAX_ERRORS
+        array $options = []
     ): array {
         $rules ??= static::allRules();
 
@@ -114,7 +122,7 @@ class DocumentValidator
 
         $typeInfo ??= new TypeInfo($schema);
 
-        $context = new QueryValidationContext($schema, $ast, $typeInfo, $maxErrors);
+        $context = new QueryValidationContext($schema, $ast, $typeInfo, $options['maxErrors'] ?? self::DEFAULT_MAX_ERRORS);
 
         try {
             $visitors = [];

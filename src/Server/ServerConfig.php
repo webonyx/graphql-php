@@ -9,7 +9,6 @@ use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Type\Schema;
 use GraphQL\Utils\Utils;
-use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\ValidationRule;
 
 /**
@@ -67,9 +66,6 @@ class ServerConfig
                     break;
                 case 'validationRules':
                     $instance->setValidationRules($value);
-                    break;
-                case 'maxValidationErrors':
-                    $instance->setMaxValidationErrors($value);
                     break;
                 case 'queryBatching':
                     $instance->setQueryBatching($value);
@@ -133,8 +129,6 @@ class ServerConfig
      * @phpstan-var ValidationRulesOption
      */
     private $validationRules;
-
-    private int $maxValidationErrors = DocumentValidator::DEFAULT_MAX_ERRORS;
 
     /** @var callable|null */
     private $fieldResolver;
@@ -230,18 +224,6 @@ class ServerConfig
         }
 
         $this->validationRules = $validationRules;
-
-        return $this;
-    }
-
-    /**
-     * Validation aborts with an additional error once it finds more errors than this.
-     *
-     * @api
-     */
-    public function setMaxValidationErrors(int $maxValidationErrors): self
-    {
-        $this->maxValidationErrors = $maxValidationErrors;
 
         return $this;
     }
@@ -346,11 +328,6 @@ class ServerConfig
     public function getValidationRules()
     {
         return $this->validationRules;
-    }
-
-    public function getMaxValidationErrors(): int
-    {
-        return $this->maxValidationErrors;
     }
 
     public function getFieldResolver(): ?callable

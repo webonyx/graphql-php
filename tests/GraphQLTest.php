@@ -38,20 +38,4 @@ final class GraphQLTest extends TestCase
         $result = $promiseAdapter->wait($promise);
         self::assertSame(['data' => ['sayHi' => 'Hi John!']], $result->toArray());
     }
-
-    public function testExecuteQueryLimitsValidationErrors(): void
-    {
-        $schema = new Schema([
-            'query' => new ObjectType([
-                'name' => 'Query',
-                'fields' => [
-                    'ok' => Type::string(),
-                ],
-            ]),
-        ]);
-
-        $result = GraphQL::executeQuery($schema, '{ a b c }', null, null, null, null, null, null, 1);
-
-        self::assertCount(2, $result->errors);
-    }
 }
