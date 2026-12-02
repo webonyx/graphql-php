@@ -580,24 +580,26 @@ class Lexer
             if ($runLength > 0) {
                 $run = substr($body, $byteStart, $runLength);
                 $value .= $run;
-                $this->moveStringCursor(mb_strlen($run, 'UTF-8'), $runLength);
+                $runCharacterCount = mb_strlen($run, 'UTF-8');
+                $this->moveStringCursor($runCharacterCount, $runLength);
 
                 $lastLineFeed = strrpos($run, "\n");
                 if ($lastLineFeed !== false) {
                     $this->line += substr_count($run, "\n");
-                    $this->lineStart = $this->position - mb_strlen(substr($run, $lastLineFeed + 1), 'UTF-8');
+                    $lastLine = substr($run, $lastLineFeed + 1);
+                    $this->lineStart = $this->position - mb_strlen($lastLine, 'UTF-8');
                 }
             }
 
-            $bytePos = $this->byteStreamPosition;
-            if ($bytePos >= $bodyLength) {
+            $bytePosition = $this->byteStreamPosition;
+            if ($bytePosition >= $bodyLength) {
                 throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
             }
 
-            $code = ord($body[$bytePos]);
+            $stopByte = $body[$bytePosition];
 
-            if ($code === 34) { // "
-                if (substr($body, $bytePos, 3) === '"""') {
+            if ($stopByte === '"') {
+                if (substr($body, $bytePosition, 3) === '"""') {
                     $this->moveStringCursor(3, 3);
 
                     return new Token(
@@ -613,8 +615,8 @@ class Lexer
 
                 $value .= '"';
                 $this->moveStringCursor(1, 1);
-            } elseif ($code === 92) { // \
-                if (substr($body, $bytePos + 1, 3) === '"""') {
+            } elseif ($stopByte === '\\') {
+                if (substr($body, $bytePosition + 1, 3) === '"""') {
                     $value .= '"""';
                     $this->moveStringCursor(4, 4);
                 } else {
@@ -622,7 +624,7 @@ class Lexer
                     $this->moveStringCursor(1, 1);
                 }
             } else {
-                $char = Utils::printCharCode($code);
+                $char = Utils::printCharCode(ord($stopByte));
                 throw new SyntaxError($this->source, $this->position, "Invalid character within String: {$char}");
             }
         }
