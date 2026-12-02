@@ -20,12 +20,12 @@ class BlockString
         $lines = Utils::splitLines($rawString);
 
         // Remove common indentation from all lines but first.
-        $commonIndent = self::getIndentation($rawString);
+        $commonIndent = self::commonIndentation($lines);
         $linesLength = count($lines);
 
         if ($commonIndent > 0) {
             for ($i = 1; $i < $linesLength; ++$i) {
-                $lines[$i] = mb_substr($lines[$i], $commonIndent);
+                $lines[$i] = substr($lines[$i], $commonIndent);
             }
         }
 
@@ -46,51 +46,37 @@ class BlockString
 
     private static function isBlank(string $str): bool
     {
-        $strLength = mb_strlen($str);
-        for ($i = 0; $i < $strLength; ++$i) {
-            if ($str[$i] !== ' ' && $str[$i] !== "\t") {
-                return false;
-            }
-        }
+        return self::leadingWhitespace($str) === strlen($str);
+    }
 
-        return true;
+    /** Whitespace is ASCII, so counting bytes equals counting characters. */
+    private static function leadingWhitespace(string $str): int
+    {
+        return strspn($str, " \t");
     }
 
     public static function getIndentation(string $value): int
     {
-        $isFirstLine = true;
-        $isEmptyLine = true;
-        $indent = 0;
+        return self::commonIndentation(Utils::splitLines($value));
+    }
+
+    /** @param list<string> $lines */
+    private static function commonIndentation(array $lines): int
+    {
         $commonIndent = null;
-        $valueLength = mb_strlen($value);
 
-        for ($i = 0; $i < $valueLength; ++$i) {
-            switch (Utils::charCodeAt($value, $i)) {
-                case 13: //  \r
-                    if (Utils::charCodeAt($value, $i + 1) === 10) {
-                        ++$i; // skip \r\n as one symbol
-                    }
-                    // falls through
-                    // no break
-                case 10: //  \n
-                    $isFirstLine = false;
-                    $isEmptyLine = true;
-                    $indent = 0;
-                    break;
-                case 9: //   \t
-                case 32: //  <space>
-                    ++$indent;
-                    break;
-                default:
-                    if (
-                        $isEmptyLine
-                        && ! $isFirstLine
-                        && ($commonIndent === null || $indent < $commonIndent)
-                    ) {
-                        $commonIndent = $indent;
-                    }
+        foreach ($lines as $i => $line) {
+            if ($i === 0) {
+                continue;
+            }
 
-                    $isEmptyLine = false;
+            $indent = self::leadingWhitespace($line);
+            if ($indent === strlen($line)) {
+                continue;
+            }
+
+            if ($commonIndent === null || $indent < $commonIndent) {
+                $commonIndent = $indent;
             }
         }
 

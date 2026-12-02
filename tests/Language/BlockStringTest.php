@@ -442,4 +442,29 @@ final class BlockStringTest extends TestCase
         self::assertSame('""""""', BlockString::print($str));
         self::assertSame('""""""', BlockString::print($str, true));
     }
+
+    public function testDedentsMultiByteLines(): void
+    {
+        self::assertSame(
+            "ä\n é\nü",
+            BlockString::dedentBlockStringLines("\r\n  ä\r   é\n\t ü\n  \n")
+        );
+    }
+
+    public function testDedentsLongBlockStringInLinearTime(): void
+    {
+        $value = str_repeat('A', 320000);
+        $start = hrtime(true);
+
+        self::assertSame($value, BlockString::dedentBlockStringLines($value));
+        self::assertLessThan(1e9, hrtime(true) - $start);
+    }
+
+    public function testGetsIndentationOfLongBlockStringInLinearTime(): void
+    {
+        $start = hrtime(true);
+
+        self::assertSame(1, BlockString::getIndentation(str_repeat("\n é", 100000)));
+        self::assertLessThan(1e9, hrtime(true) - $start);
+    }
 }
