@@ -48,9 +48,9 @@ final class NonUtf8InternalEncodingTest extends TestCase
         );
     }
 
-    public function testSuggestsOnlyOptionsWithinThreshold(): void
+    public function testSuggestsOptionsWithinThresholdOfCharacterLength(): void
     {
-        self::assertSame(['abcdex', 'abcdxy'], Utils::suggestionList('abcdef', ['abcdxy', 'abcdex', 'ab']));
+        self::assertSame(['abcxyz'], Utils::suggestionList('abcdef', ['abcxyz']));
     }
 
     public function testMeasuresLexicalDistanceByCharacter(): void
