@@ -22,9 +22,6 @@ use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Introspection;
 use GraphQL\Validator\QueryValidationContext;
 
-/**
- * @phpstan-import-type ASTAndDefs from QuerySecurityRule
- */
 class QueryComplexity extends QuerySecurityRule
 {
     protected int $maxQueryComplexity;
@@ -36,13 +33,6 @@ class QueryComplexity extends QuerySecurityRule
 
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
-
-    /**
-     * @deprecated no longer filled, use fieldDefinition()
-     *
-     * @phpstan-var ASTAndDefs
-     */
-    protected \ArrayObject $fieldNodeAndDefs;
 
     protected QueryValidationContext $context;
 
@@ -73,7 +63,6 @@ class QueryComplexity extends QuerySecurityRule
         $this->queryComplexity = 0;
         $this->context = $context;
         $this->variableDefs = new NodeList([]);
-        $this->fieldNodeAndDefs = new \ArrayObject();
         $this->fieldDefinitions = new \SplObjectStorage();
         $this->coercedVariableValues = null;
         $this->variableCoercionFailed = false;
