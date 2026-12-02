@@ -25,7 +25,7 @@ class BlockString
 
         if ($commonIndent > 0) {
             for ($i = 1; $i < $linesLength; ++$i) {
-                $lines[$i] = substr($lines[$i], $commonIndent);
+                $lines[$i] = mb_substr($lines[$i], $commonIndent);
             }
         }
 

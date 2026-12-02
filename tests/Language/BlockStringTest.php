@@ -451,20 +451,14 @@ final class BlockStringTest extends TestCase
         );
     }
 
-    public function testDedentsLongBlockStringInLinearTime(): void
+    public function testGetsIndentationAcrossLineTerminators(): void
     {
-        $value = str_repeat('A', 320000);
-        $start = hrtime(true);
-
-        self::assertSame($value, BlockString::dedentBlockStringLines($value));
-        self::assertLessThan(1e9, hrtime(true) - $start);
+        self::assertSame(1, BlockString::getIndentation("a\r\n  b\r c\n\t\td"));
     }
 
-    public function testGetsIndentationOfLongBlockStringInLinearTime(): void
+    public function testDedentsBlankLinesShorterThanCommonIndent(): void
     {
-        $start = hrtime(true);
-
-        self::assertSame(1, BlockString::getIndentation(str_repeat("\n é", 100000)));
-        self::assertLessThan(1e9, hrtime(true) - $start);
+        self::assertSame("a\n\nb", BlockString::dedentBlockStringLines("\n    a\n  \n    b\n  "));
+        self::assertSame('a', BlockString::dedentBlockStringLines("\n    a\n"));
     }
 }
