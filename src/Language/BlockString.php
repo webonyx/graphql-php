@@ -46,52 +46,26 @@ class BlockString
 
     private static function isBlank(string $str): bool
     {
-        $strLength = mb_strlen($str);
-        for ($i = 0; $i < $strLength; ++$i) {
-            if ($str[$i] !== ' ' && $str[$i] !== "\t") {
-                return false;
-            }
-        }
-
-        return true;
+        return strspn($str, " \t") === strlen($str);
     }
 
+    /** Indentation is ASCII, so counting bytes equals counting characters. */
     public static function getIndentation(string $value): int
     {
-        $isFirstLine = true;
-        $isEmptyLine = true;
-        $indent = 0;
         $commonIndent = null;
-        $valueLength = mb_strlen($value);
+        $valueLength = strlen($value);
+        $offset = strcspn($value, "\r\n");
 
-        for ($i = 0; $i < $valueLength; ++$i) {
-            switch (Utils::charCodeAt($value, $i)) {
-                case 13: //  \r
-                    if (Utils::charCodeAt($value, $i + 1) === 10) {
-                        ++$i; // skip \r\n as one symbol
-                    }
-                    // falls through
-                    // no break
-                case 10: //  \n
-                    $isFirstLine = false;
-                    $isEmptyLine = true;
-                    $indent = 0;
-                    break;
-                case 9: //   \t
-                case 32: //  <space>
-                    ++$indent;
-                    break;
-                default:
-                    if (
-                        $isEmptyLine
-                        && ! $isFirstLine
-                        && ($commonIndent === null || $indent < $commonIndent)
-                    ) {
-                        $commonIndent = $indent;
-                    }
+        while ($offset < $valueLength) {
+            ++$offset;
 
-                    $isEmptyLine = false;
+            $indent = strspn($value, " \t", $offset);
+            $lineLength = strcspn($value, "\r\n", $offset);
+            if ($indent < $lineLength && ($commonIndent === null || $indent < $commonIndent)) {
+                $commonIndent = $indent;
             }
+
+            $offset += $lineLength;
         }
 
         return $commonIndent ?? 0;

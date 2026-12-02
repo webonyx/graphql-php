@@ -38,6 +38,7 @@ The following elements are part of the stable public API:
 
 ## Code and Testing Expectations
 
+- Before designing a fix or feature, read how graphql-js handles it and follow it where it fits PHP; check other implementations when graphql-js has no answer.
 - Preserve backward compatibility for public APIs unless explicitly requested.
 - Add or update tests when behavior changes.
 - Keep changes focused and minimal.
@@ -55,6 +56,8 @@ After merging a PR and releasing:
 4. Commit and push the CHANGELOG update to master
 5. Create the release: `gh release create vX.Y.Z --repo=webonyx/graphql-php --title="vX.Y.Z" --notes="<content of the new CHANGELOG section>"`
 6. Comment on the PR thanking the author and linking the release: `gh pr comment <number> --repo=webonyx/graphql-php --body="Thanks @<author>! Released as [vX.Y.Z](<url>)."`
+
+For a PR in a private security advisory fork (`webonyx/graphql-php-ghsa-*`), rebase it onto master and push it with `git push origin HEAD:master` instead of step 1, end its entries with the advisory URL, wait for master's CI to pass before step 5, and instead of step 6 close the fork's PR and publish the advisory with the patched version.
 
 Version bump rules (semver):
 - New feature → minor bump (v15.31.x → v15.32.0)

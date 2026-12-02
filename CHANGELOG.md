@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.43.1
+
+### Fixed
+
+- Denial of Service via quadratic complexity in block string parsing https://github.com/webonyx/graphql-php/security/advisories/GHSA-3q8h-w9h9-m9mh
+
 ## v15.43.0
 
 ### Added
