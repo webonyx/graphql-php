@@ -52,6 +52,19 @@ When exceeded, the parser throws a `SyntaxError`.
 `GraphQL::executeQuery()` parses without options, so parse the document yourself and pass the resulting `DocumentNode`.
 `StandardServer` offers no way to set parser options.
 
+## Validation Error Limit
+
+Each validation error uses memory, so a document with many invalid fields can exhaust it.
+By default, validation aborts after 100 errors and adds the error `Too many validation errors, error limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply this default.
+To change the limit, validate the document yourself with the `maxErrors` option:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
+```
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
@@ -99,6 +112,10 @@ $type = new ObjectType([
     ]
 ]);
 ```
+
+The rule does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
+The rule counts a negative result as 0.
+The function must return an `int` for every `$childrenComplexity` up to the maximum and every argument a client can send, for example by limiting `limit` to a range where the product does not overflow.
 
 ## Limiting Query Depth
 

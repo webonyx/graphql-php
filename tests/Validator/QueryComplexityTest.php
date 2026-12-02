@@ -6,7 +6,10 @@ use GraphQL\Error\Error;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
+use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\CustomValidationRule;
 use GraphQL\Validator\Rules\QueryComplexity;
@@ -47,6 +50,19 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->assertDocumentValidators($query, 2, 3);
     }
 
+    /** @dataProvider inlineFragmentComplexityFunctionProvider */
+    public function testAppliesComplexityFunctionInsideInlineFragment(string $query): void
+    {
+        $this->assertDocumentValidator($query, 11, [self::createFormattedError(11, 12)]);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function inlineFragmentComplexityFunctionProvider(): iterable
+    {
+        yield 'without type condition' => ['query { human { ... { dogs { name } } } }'];
+        yield 'with type condition' => ['query { human { ... on Human { dogs { name } } } }'];
+    }
+
     public function testTypelessInlineFragmentQueries(): void
     {
         $query = 'query MyQuery { human { ... { firstName } } }';
@@ -72,6 +88,41 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     {
         yield ['fragment humanFragment on QueryRoot { human { dogs { name } } } query { ...humanFragment }'];
         yield ['query { ...humanFragment } fragment humanFragment on QueryRoot { human { dogs { name } } }'];
+    }
+
+    /** @dataProvider fragmentFanOutProvider */
+    public function testComputesFragmentSpreadOnce(string $query, int $complexity): void
+    {
+        $this->assertDocumentValidator($query, 1000, [self::createFormattedError(1000, $complexity)]);
+    }
+
+    /** @return iterable<array{string, int}> */
+    public static function fragmentFanOutProvider(): iterable
+    {
+        yield 'exact' => ['query { ...F12 } ' . self::fragmentFanOut(12, 'QueryRoot', 'human { firstName }'), 33554432];
+        yield 'saturates instead of overflowing' => ['query { ...F40 } ' . self::fragmentFanOut(40, 'QueryRoot', 'human { firstName }'), PHP_INT_MAX];
+        yield 'skips complexity function above the limit' => ['query { human { dogs { ...F12 } } } ' . self::fragmentFanOut(12, 'Dog', 'name'), 16777217];
+        yield 'skips overflowing complexity function' => ['query { human { dogs { ...F40 } } } ' . self::fragmentFanOut(40, 'Dog', 'name'), PHP_INT_MAX];
+    }
+
+    public function testCountsNegativeComplexityAsZero(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'credit' => [
+                        'type' => Type::string(),
+                        'complexity' => static fn (): int => -100,
+                    ],
+                    'cost' => Type::string(),
+                ],
+            ]),
+        ]);
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ credit a: cost b: cost }'), [new QueryComplexity(1)]);
+
+        self::assertSame([QueryComplexity::maxQueryComplexityErrorMessage(1, 2)], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
     }
 
     public function testAliasesQueries(): void
@@ -118,6 +169,37 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $query = 'query MyQuery($withDogs: Boolean!) { human { dogs(name: "Root") @include(if:$withDogs) { name } } }';
 
         $this->getRule()->setRawVariableValues(['withDogs' => true]);
+
+        $this->assertDocumentValidators($query, 3, 4);
+    }
+
+    public function testCoercesVariablesOfEachOperationSeparately(): void
+    {
+        $query = 'query A($withDogs: Boolean! = true) { human { dogs(name: "Root") @include(if: $withDogs) { name } } }'
+            . ' query B($withDogs: Boolean! = false) { human { firstName @include(if: $withDogs) } }';
+
+        $this->getRule()->setRawVariableValues([]);
+
+        $this->assertDocumentValidators($query, 3, 4);
+    }
+
+    public function testCoercesVariablesOfEachOperationSeparatelyForComplexityArguments(): void
+    {
+        $query = 'query A($dogName: String) { human { dogs(name: $dogName) { name } } }'
+            . ' query B($dogName: String = "Root") { human { dogs(name: $dogName) { name } } }';
+
+        $this->getRule()->setRawVariableValues([]);
+
+        $this->assertDocumentValidators($query, 12, 13);
+    }
+
+    public function testCoercesVariablesOfEachOperationSeparatelyInSharedFragments(): void
+    {
+        $query = 'query B($withDogs: Boolean! = false) { ...F }'
+            . ' query A($withDogs: Boolean! = true) { ...F }'
+            . ' fragment F on QueryRoot { human { dogs(name: "Root") @include(if: $withDogs) { name } } }';
+
+        $this->getRule()->setRawVariableValues([]);
 
         $this->assertDocumentValidators($query, 3, 4);
     }
@@ -370,6 +452,12 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
     public static function variableCoercionFailureProvider(): iterable
     {
+        yield 'missing required variable on a field whose children exceed the limit' => [
+            'query MyQuery($dogName: String!) { human { dogs(name: $dogName) { name master { firstName } } } }',
+            [],
+            'Variable "$dogName" of required type "String!" was not provided.',
+        ];
+
         yield 'missing required variable used by @include' => [
             'query MyQuery($withDogs: Boolean!) { human { dogs(name: "Root") @include(if: $withDogs) { name } } }',
             [],

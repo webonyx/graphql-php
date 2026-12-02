@@ -67,9 +67,20 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  *
  * Optionally a custom TypeInfo instance may be provided. If not provided, one
  * will be created from the provided schema.
+ * Do not reuse a TypeInfo after validation aborted at the error limit.
+ *
+ * @phpstan-type ValidationOptions array{
+ *   maxErrors?: int,
+ * }
+ *
+ * - **maxErrors**:
+ *   Validation aborts with an additional error once it finds more errors than this.
+ *   Defaults to 100.
  */
 class DocumentValidator
 {
+    public const DEFAULT_MAX_ERRORS = 100;
+
     /** @var array<string, ValidationRule> */
     private static array $rules = [];
 
@@ -88,6 +99,7 @@ class DocumentValidator
      * Validate a GraphQL query against a schema.
      *
      * @param array<ValidationRule>|null $rules Defaults to using all available rules
+     * @param ValidationOptions $options
      *
      * @throws \Exception
      *
@@ -99,7 +111,8 @@ class DocumentValidator
         Schema $schema,
         DocumentNode $ast,
         ?array $rules = null,
-        ?TypeInfo $typeInfo = null
+        ?TypeInfo $typeInfo = null,
+        array $options = []
     ): array {
         $rules ??= static::allRules();
 
@@ -109,20 +122,24 @@ class DocumentValidator
 
         $typeInfo ??= new TypeInfo($schema);
 
-        $context = new QueryValidationContext($schema, $ast, $typeInfo);
+        $context = new QueryValidationContext($schema, $ast, $typeInfo, $options['maxErrors'] ?? self::DEFAULT_MAX_ERRORS);
 
-        $visitors = [];
-        foreach ($rules as $rule) {
-            $visitors[] = $rule->getVisitor($context);
+        try {
+            $visitors = [];
+            foreach ($rules as $rule) {
+                $visitors[] = $rule->getVisitor($context);
+            }
+
+            Visitor::visit(
+                $ast,
+                Visitor::visitWithTypeInfo(
+                    $typeInfo,
+                    Visitor::visitInParallel($visitors)
+                )
+            );
+        } catch (ValidationAborted $e) {
+            // The context already holds the abort error.
         }
-
-        Visitor::visit(
-            $ast,
-            Visitor::visitWithTypeInfo(
-                $typeInfo,
-                Visitor::visitInParallel($visitors)
-            )
-        );
 
         return $context->getErrors();
     }

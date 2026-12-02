@@ -2076,6 +2076,17 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
+Do not reuse a TypeInfo after validation aborted at the error limit.
+
+```php
+@phpstan-type ValidationOptions array{
+  maxErrors?: int,
+}
+```
+
+- **maxErrors**:
+  Validation aborts with an additional error once it finds more errors than this.
+  Defaults to 100.
 
 ### GraphQL\Validator\DocumentValidator Methods
 
@@ -2084,6 +2095,7 @@ will be created from the provided schema.
  * Validate a GraphQL query against a schema.
  *
  * @param array<ValidationRule>|null $rules Defaults to using all available rules
+ * @param ValidationOptions $options
  *
  * @throws \Exception
  *
@@ -2095,7 +2107,8 @@ static function validate(
     GraphQL\Type\Schema $schema,
     GraphQL\Language\AST\DocumentNode $ast,
     ?array $rules = null,
-    ?GraphQL\Utils\TypeInfo $typeInfo = null
+    ?GraphQL\Utils\TypeInfo $typeInfo = null,
+    array $options = []
 ): array
 ```
 
