@@ -52,6 +52,9 @@ class QueryComplexity extends QuerySecurityRule
      */
     private bool $variableCoercionFailed = false;
 
+    /** @var array<string, int> */
+    private array $fragmentComplexities = [];
+
     /** @throws \InvalidArgumentException */
     public function __construct(int $maxQueryComplexity)
     {
@@ -66,6 +69,7 @@ class QueryComplexity extends QuerySecurityRule
         $this->fieldNodeAndDefs = new \ArrayObject();
         $this->coercedVariableValues = null;
         $this->variableCoercionFailed = false;
+        $this->fragmentComplexities = [];
 
         return $this->invokeIfNeeded(
             $context,
@@ -140,7 +144,7 @@ class QueryComplexity extends QuerySecurityRule
                 return 0;
             }
 
-            $complexity += $this->nodeComplexity($selection);
+            $complexity = self::saturatingAdd($complexity, $this->nodeComplexity($selection));
         }
 
         return $complexity;
@@ -175,7 +179,7 @@ class QueryComplexity extends QuerySecurityRule
                     return ($fieldDef->complexityFn)($childrenComplexity, $fieldArguments);
                 }
 
-                return $childrenComplexity + 1;
+                return self::saturatingAdd($childrenComplexity, 1);
 
             case $node instanceof InlineFragmentNode:
                 return $this->fieldComplexity($node->selectionSet);
@@ -184,11 +188,19 @@ class QueryComplexity extends QuerySecurityRule
                 $fragment = $this->getFragment($node);
 
                 if ($fragment !== null) {
-                    return $this->fieldComplexity($fragment->selectionSet);
+                    return $this->fragmentComplexities[$fragment->name->value]
+                        ??= $this->fieldComplexity($fragment->selectionSet);
                 }
         }
 
         return 0;
+    }
+
+    private static function saturatingAdd(int $augend, int $addend): int
+    {
+        return $augend > PHP_INT_MAX - $addend
+            ? PHP_INT_MAX
+            : $augend + $addend;
     }
 
     protected function fieldDefinition(FieldNode $field): ?FieldDefinition

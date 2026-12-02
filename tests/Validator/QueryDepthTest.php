@@ -99,6 +99,11 @@ final class QueryDepthTest extends QuerySecurityTestCase
         $this->assertDocumentValidator($query, 7, [self::createFormattedError(7, 8)]);
     }
 
+    public function testComputesFragmentSpreadOnce(): void
+    {
+        $this->assertMaxValue(self::fragmentFanOutQuery(40, 'human { dogs { master { firstName } } }'), 2);
+    }
+
     /** @return iterable<array{0: int, 1?: int, 2?: array<int, array<string, mixed>>}> */
     public static function queryDataProvider(): iterable
     {

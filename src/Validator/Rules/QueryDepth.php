@@ -18,6 +18,11 @@ class QueryDepth extends QuerySecurityRule
     /** @var array<string, bool> Fragment names which are already calculated in recursion */
     protected array $calculatedFragments = [];
 
+    /** @var array<string, int> Max depth of fragments relative to their spread, -1 without nested selections */
+    private array $fragmentDepths = [];
+
+    private bool $fragmentCycleFound = false;
+
     protected int $maxQueryDepth;
 
     /** @throws \InvalidArgumentException */
@@ -34,6 +39,12 @@ class QueryDepth extends QuerySecurityRule
                 NodeKind::OPERATION_DEFINITION => [
                     'leave' => function (OperationDefinitionNode $operationDefinition) use ($context): void {
                         $maxDepth = $this->fieldDepth($operationDefinition);
+                        if ($this->fragmentCycleFound) {
+                            $maxDepth = max($maxDepth, $this->maxQueryDepth + 1);
+                        }
+
+                        $this->fragmentDepths = [];
+                        $this->fragmentCycleFound = false;
 
                         if ($maxDepth <= $this->maxQueryDepth) {
                             return;
@@ -85,20 +96,31 @@ class QueryDepth extends QuerySecurityRule
                 $fragment = $this->getFragment($node);
 
                 if ($fragment !== null) {
-                    $name = $fragment->name->value;
-                    if (isset($this->calculatedFragments[$name])) {
-                        return $this->maxQueryDepth + 1;
-                    }
-
-                    $this->calculatedFragments[$name] = true;
-                    $maxDepth = $this->fieldDepth($fragment, $depth, $maxDepth);
-                    unset($this->calculatedFragments[$name]);
+                    $maxDepth = max($maxDepth, $depth + $this->fragmentDepth($fragment));
                 }
 
                 break;
         }
 
         return $maxDepth;
+    }
+
+    private function fragmentDepth(FragmentDefinitionNode $fragment): int
+    {
+        $name = $fragment->name->value;
+        if (isset($this->calculatedFragments[$name])) {
+            $this->fragmentCycleFound = true;
+
+            return -1;
+        }
+
+        if (! isset($this->fragmentDepths[$name])) {
+            $this->calculatedFragments[$name] = true;
+            $this->fragmentDepths[$name] = $this->fieldDepth($fragment, 0, -1);
+            unset($this->calculatedFragments[$name]);
+        }
+
+        return $this->fragmentDepths[$name];
     }
 
     public function getMaxQueryDepth(): int

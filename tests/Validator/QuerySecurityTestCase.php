@@ -93,6 +93,17 @@ abstract class QuerySecurityTestCase extends TestCase
 
     abstract protected static function getErrorMessage(int $max, int $count): string;
 
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v */
+    protected static function fragmentFanOutQuery(int $levels, string $leafSelection): string
+    {
+        $query = "query { ...F{$levels} }\nfragment F0 on QueryRoot { {$leafSelection} }\n";
+        for ($i = 1; $i <= $levels; ++$i) {
+            $query .= "fragment F{$i} on QueryRoot {" . str_repeat(' ...F' . ($i - 1), 4) . " }\n";
+        }
+
+        return $query;
+    }
+
     /**
      * @throws \Exception
      * @throws \JsonException

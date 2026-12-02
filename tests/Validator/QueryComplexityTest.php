@@ -74,6 +74,21 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         yield ['query { ...humanFragment } fragment humanFragment on QueryRoot { human { dogs { name } } }'];
     }
 
+    /** @dataProvider fragmentFanOutProvider */
+    public function testComputesFragmentSpreadOnce(int $levels, int $complexity): void
+    {
+        $query = self::fragmentFanOutQuery($levels, 'human { firstName }');
+
+        $this->assertDocumentValidator($query, 1000, [self::createFormattedError(1000, $complexity)]);
+    }
+
+    /** @return iterable<array{int, int}> */
+    public static function fragmentFanOutProvider(): iterable
+    {
+        yield 'exact' => [12, 33554432];
+        yield 'saturates instead of overflowing' => [40, PHP_INT_MAX];
+    }
+
     public function testAliasesQueries(): void
     {
         $query = 'query MyQuery { thomas: human(name: "Thomas") { firstName } jeremy: human(name: "Jeremy") { firstName } }';
