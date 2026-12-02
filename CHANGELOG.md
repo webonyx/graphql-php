@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.43.3
+
+### Changed
+
+- Speed up `Lexer::readBlockString()` by bulk-scanning ordinary bytes with `strcspn()` instead of reading one character at a time https://github.com/webonyx/graphql-php/pull/2025
+
 ## v15.43.2
 
 ### Fixed
