@@ -489,6 +489,22 @@ final class LexerTest extends TestCase
         );
     }
 
+    public function testCountsCarriageReturnAsLineTerminatorInBlockString(): void
+    {
+        $lexer = new Lexer(new Source("\"\"\"a\rb\r\nc\r\"\"\" next"));
+        $lexer->advance();
+
+        self::assertArraySubset(
+            [
+                'kind' => Token::NAME,
+                'start' => 14,
+                'line' => 4,
+                'column' => 5,
+            ],
+            (array) $lexer->advance()
+        );
+    }
+
     /** @return iterable<array{string, string, SourceLocation}> */
     public static function reportsUsefulStringErrors(): iterable
     {
