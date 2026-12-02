@@ -372,34 +372,30 @@ class Schema
     /** @return array<string, ScalarType> */
     private function getScalarOverrides(): array
     {
-        return $this->scalarOverrides ??= $this->computeScalarOverrides();
-    }
+        if ($this->scalarOverrides === null) {
+            // When overrides are given explicitly, the scan of types is unnecessary.
+            // This keeps a lazily provided types callable unresolved, see https://github.com/nuwave/lighthouse/issues/2771.
+            $explicitScalarOverrides = $this->config->scalarOverrides;
+            if ($explicitScalarOverrides !== null) {
+                return $this->scalarOverrides = $explicitScalarOverrides;
+            }
 
-    /** @return array<string, ScalarType> */
-    private function computeScalarOverrides(): array
-    {
-        // When overrides are given explicitly, the scan of types is unnecessary.
-        // This keeps a lazily provided types callable unresolved, see https://github.com/nuwave/lighthouse/issues/2771.
-        $explicitScalarOverrides = $this->config->scalarOverrides;
-        if ($explicitScalarOverrides !== null) {
-            return $explicitScalarOverrides;
-        }
+            $this->scalarOverrides = [];
 
-        $scalarOverrides = [];
-
-        $builtInScalars = Type::builtInScalars();
-        foreach ($this->materializeTypes() as $typeOrLazyType) {
-            /** @var Type|callable(): Type $typeOrLazyType */
-            $type = self::resolveType($typeOrLazyType);
-            if ($type instanceof ScalarType
-                && isset($builtInScalars[$type->name])
-                && $type !== $builtInScalars[$type->name]
-            ) {
-                $scalarOverrides[$type->name] = $type;
+            $builtInScalars = Type::builtInScalars();
+            foreach ($this->materializeTypes() as $typeOrLazyType) {
+                /** @var Type|callable(): Type $typeOrLazyType */
+                $type = self::resolveType($typeOrLazyType);
+                if ($type instanceof ScalarType
+                    && isset($builtInScalars[$type->name])
+                    && $type !== $builtInScalars[$type->name]
+                ) {
+                    $this->scalarOverrides[$type->name] = $type;
+                }
             }
         }
 
-        return $scalarOverrides;
+        return $this->scalarOverrides;
     }
 
     /**
@@ -486,57 +482,49 @@ class Schema
      */
     private function collectImplementations(): array
     {
-        return $this->implementationsMap ??= $this->computeImplementations();
-    }
+        if (! isset($this->implementationsMap)) {
+            $this->implementationsMap = [];
 
-    /**
-     * @throws InvariantViolation
-     *
-     * @return array<string, InterfaceImplementations>
-     */
-    private function computeImplementations(): array
-    {
-        $implementationsMap = [];
-
-        /**
-         * @var array<
-         *     string,
-         *     array{
-         *         objects: array<int, ObjectType>,
-         *         interfaces: array<int, InterfaceType>,
-         *     }
-         * > $foundImplementations
-         */
-        $foundImplementations = [];
-        foreach ($this->getTypeMap() as $type) {
-            if ($type instanceof InterfaceType) {
-                if (! isset($foundImplementations[$type->name])) {
-                    $foundImplementations[$type->name] = ['objects' => [], 'interfaces' => []];
-                }
-
-                foreach ($type->getInterfaces() as $iface) {
-                    if (! isset($foundImplementations[$iface->name])) {
-                        $foundImplementations[$iface->name] = ['objects' => [], 'interfaces' => []];
+            /**
+             * @var array<
+             *     string,
+             *     array{
+             *         objects: array<int, ObjectType>,
+             *         interfaces: array<int, InterfaceType>,
+             *     }
+             * > $foundImplementations
+             */
+            $foundImplementations = [];
+            foreach ($this->getTypeMap() as $type) {
+                if ($type instanceof InterfaceType) {
+                    if (! isset($foundImplementations[$type->name])) {
+                        $foundImplementations[$type->name] = ['objects' => [], 'interfaces' => []];
                     }
 
-                    $foundImplementations[$iface->name]['interfaces'][] = $type;
-                }
-            } elseif ($type instanceof ObjectType) {
-                foreach ($type->getInterfaces() as $iface) {
-                    if (! isset($foundImplementations[$iface->name])) {
-                        $foundImplementations[$iface->name] = ['objects' => [], 'interfaces' => []];
-                    }
+                    foreach ($type->getInterfaces() as $iface) {
+                        if (! isset($foundImplementations[$iface->name])) {
+                            $foundImplementations[$iface->name] = ['objects' => [], 'interfaces' => []];
+                        }
 
-                    $foundImplementations[$iface->name]['objects'][] = $type;
+                        $foundImplementations[$iface->name]['interfaces'][] = $type;
+                    }
+                } elseif ($type instanceof ObjectType) {
+                    foreach ($type->getInterfaces() as $iface) {
+                        if (! isset($foundImplementations[$iface->name])) {
+                            $foundImplementations[$iface->name] = ['objects' => [], 'interfaces' => []];
+                        }
+
+                        $foundImplementations[$iface->name]['objects'][] = $type;
+                    }
                 }
+            }
+
+            foreach ($foundImplementations as $name => $implementations) {
+                $this->implementationsMap[$name] = new InterfaceImplementations($implementations['objects'], $implementations['interfaces']);
             }
         }
 
-        foreach ($foundImplementations as $name => $implementations) {
-            $implementationsMap[$name] = new InterfaceImplementations($implementations['objects'], $implementations['interfaces']);
-        }
-
-        return $implementationsMap;
+        return $this->implementationsMap;
     }
 
     /**

@@ -94,42 +94,34 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      */
     public function getValues(): array
     {
-        return $this->values ??= $this->computeValues();
-    }
+        if (! isset($this->values)) {
+            $this->values = [];
 
-    /**
-     * @throws InvariantViolation
-     *
-     * @return array<int, EnumValueDefinition>
-     */
-    protected function computeValues(): array
-    {
-        $valueDefinitions = [];
-
-        $values = $this->config['values'];
-        if (is_callable($values)) {
-            $values = $values();
-        }
-
-        // We are just assuming the config option is set correctly here, validation happens in assertValid()
-        foreach ($values as $name => $value) {
-            if (is_string($name)) {
-                if (is_array($value)) {
-                    $value += ['name' => $name, 'value' => $name];
-                } else {
-                    $value = ['name' => $name, 'value' => $value];
-                }
-            } elseif (is_string($value)) {
-                $value = ['name' => $value, 'value' => $value];
-            } else {
-                throw new InvariantViolation("{$this->name} values must be an array with value names as keys or values.");
+            $values = $this->config['values'];
+            if (is_callable($values)) {
+                $values = $values();
             }
 
-            // @phpstan-ignore-next-line assume the config matches
-            $valueDefinitions[] = new EnumValueDefinition($value);
+            // We are just assuming the config option is set correctly here, validation happens in assertValid()
+            foreach ($values as $name => $value) {
+                if (is_string($name)) {
+                    if (is_array($value)) {
+                        $value += ['name' => $name, 'value' => $name];
+                    } else {
+                        $value = ['name' => $name, 'value' => $value];
+                    }
+                } elseif (is_string($value)) {
+                    $value = ['name' => $value, 'value' => $value];
+                } else {
+                    throw new InvariantViolation("{$this->name} values must be an array with value names as keys or values.");
+                }
+
+                // @phpstan-ignore-next-line assume the config matches
+                $this->values[] = new EnumValueDefinition($value);
+            }
         }
 
-        return $valueDefinitions;
+        return $this->values;
     }
 
     /**
@@ -164,24 +156,15 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      */
     private function getValueLookup(): MixedStore
     {
-        return $this->valueLookup ??= $this->computeValueLookup();
-    }
+        if (! isset($this->valueLookup)) {
+            $this->valueLookup = new MixedStore();
 
-    /**
-     * @throws \InvalidArgumentException
-     * @throws InvariantViolation
-     *
-     * @return MixedStore<EnumValueDefinition>
-     */
-    private function computeValueLookup(): MixedStore
-    {
-        $valueLookup = new MixedStore();
-
-        foreach ($this->getValues() as $value) {
-            $valueLookup->offsetSet($value->value, $value);
+            foreach ($this->getValues() as $value) {
+                $this->valueLookup->offsetSet($value->value, $value);
+            }
         }
 
-        return $valueLookup;
+        return $this->valueLookup;
     }
 
     /**
