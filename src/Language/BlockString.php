@@ -20,7 +20,7 @@ class BlockString
         $lines = Utils::splitLines($rawString);
 
         // Remove common indentation from all lines but first.
-        $commonIndent = self::commonIndentation($lines);
+        $commonIndent = self::getIndentation($rawString);
         $linesLength = count($lines);
 
         if ($commonIndent > 0) {
@@ -46,38 +46,26 @@ class BlockString
 
     private static function isBlank(string $str): bool
     {
-        return self::leadingWhitespace($str) === strlen($str);
+        return strspn($str, " \t") === strlen($str);
     }
 
-    /** Whitespace is ASCII, so counting bytes equals counting characters. */
-    private static function leadingWhitespace(string $str): int
-    {
-        return strspn($str, " \t");
-    }
-
+    /** Indentation is ASCII, so counting bytes equals counting characters. */
     public static function getIndentation(string $value): int
     {
-        return self::commonIndentation(Utils::splitLines($value));
-    }
-
-    /** @param list<string> $lines */
-    private static function commonIndentation(array $lines): int
-    {
         $commonIndent = null;
+        $valueLength = strlen($value);
+        $offset = strcspn($value, "\r\n");
 
-        foreach ($lines as $i => $line) {
-            if ($i === 0) {
-                continue;
-            }
+        while ($offset < $valueLength) {
+            $offset += substr_compare($value, "\r\n", $offset, 2) === 0 ? 2 : 1;
 
-            $indent = self::leadingWhitespace($line);
-            if ($indent === strlen($line)) {
-                continue;
-            }
-
-            if ($commonIndent === null || $indent < $commonIndent) {
+            $indent = strspn($value, " \t", $offset);
+            $lineLength = strcspn($value, "\r\n", $offset);
+            if ($indent < $lineLength && ($commonIndent === null || $indent < $commonIndent)) {
                 $commonIndent = $indent;
             }
+
+            $offset += $lineLength;
         }
 
         return $commonIndent ?? 0;
