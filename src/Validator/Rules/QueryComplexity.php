@@ -42,6 +42,9 @@ class QueryComplexity extends QuerySecurityRule
 
     protected QueryValidationContext $context;
 
+    /** @var \SplObjectStorage<FieldNode, FieldDefinition|null> */
+    private \SplObjectStorage $fieldDefinitions;
+
     /** @var array<string, mixed>|null Lazily coerced variable values; reset per document. */
     private ?array $coercedVariableValues = null;
 
@@ -67,6 +70,7 @@ class QueryComplexity extends QuerySecurityRule
         $this->context = $context;
         $this->variableDefs = new NodeList([]);
         $this->fieldNodeAndDefs = new \ArrayObject();
+        $this->fieldDefinitions = new \SplObjectStorage();
         $this->coercedVariableValues = null;
         $this->variableCoercionFailed = false;
         $this->fragmentComplexities = [];
@@ -74,14 +78,8 @@ class QueryComplexity extends QuerySecurityRule
         return $this->invokeIfNeeded(
             $context,
             [
-                NodeKind::SELECTION_SET => function (SelectionSetNode $selectionSet) use ($context): void {
-                    $this->fieldNodeAndDefs = $this->collectFieldASTsAndDefs(
-                        $context,
-                        $context->getParentType(),
-                        $selectionSet,
-                        null,
-                        $this->fieldNodeAndDefs
-                    );
+                NodeKind::FIELD => function (FieldNode $field) use ($context): void {
+                    $this->fieldDefinitions[$field] = $context->getFieldDef();
                 },
                 NodeKind::VARIABLE_DEFINITION => function (VariableDefinitionNode $def): VisitorOperation {
                     $this->variableDefs[] = $def;
@@ -210,13 +208,7 @@ class QueryComplexity extends QuerySecurityRule
 
     protected function fieldDefinition(FieldNode $field): ?FieldDefinition
     {
-        foreach ($this->fieldNodeAndDefs[$this->getFieldName($field)] ?? [] as [$node, $def]) {
-            if ($node === $field) {
-                return $def;
-            }
-        }
-
-        return null;
+        return $this->fieldDefinitions[$field] ?? null;
     }
 
     /**
