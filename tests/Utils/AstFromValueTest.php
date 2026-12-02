@@ -10,6 +10,7 @@ use GraphQL\Language\AST\FloatValueNode;
 use GraphQL\Language\AST\IntValueNode;
 use GraphQL\Language\AST\ListValueNode;
 use GraphQL\Language\AST\NameNode;
+use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeList;
 use GraphQL\Language\AST\NullValueNode;
 use GraphQL\Language\AST\ObjectFieldNode;
@@ -75,6 +76,42 @@ final class AstFromValueTest extends TestCase
         self::assertEquals(new IntValueNode(['value' => '10000']), AST::astFromValue(1e4, Type::float()));
         self::assertEquals(new FloatValueNode(['value' => '1.0E+40']), AST::astFromValue(1e40, Type::float()));
         self::assertEquals(new IntValueNode(['value' => '0']), AST::astFromValue(0e40, Type::float()));
+    }
+
+    /** @dataProvider floatsWithMoreSignificantDigitsThanPrecision */
+    public function testConvertsFloatValuesToRoundTripLiteralsRegardlessOfPrecision(Node $expected, float $value): void
+    {
+        $precision = ini_get('precision');
+        ini_set('precision', '5');
+
+        try {
+            self::assertEquals($expected, AST::astFromValue($value, Type::float()));
+        } finally {
+            ini_set('precision', $precision);
+        }
+    }
+
+    /** @return iterable<array{IntValueNode|FloatValueNode, float}> */
+    public static function floatsWithMoreSignificantDigitsThanPrecision(): iterable
+    {
+        yield 'fraction' => [new FloatValueNode(['value' => '1.23456789']), 1.23456789];
+        yield 'binary rounding artifact' => [new FloatValueNode(['value' => '0.30000000000000004']), 0.1 + 0.2];
+        yield 'small exponent' => [new FloatValueNode(['value' => '1.0E-7']), 1e-7];
+        yield 'integral with more digits than precision' => [new IntValueNode(['value' => '123456']), 123456.0];
+    }
+
+    /** @requires PHP >= 8.0 */
+    public function testConvertsFloatValuesToLiteralsRegardlessOfNumericLocale(): void
+    {
+        if (setlocale(LC_NUMERIC, 'de_DE.UTF-8') === false) {
+            self::markTestSkipped('Requires the locale de_DE.UTF-8.');
+        }
+
+        try {
+            self::assertEquals(new FloatValueNode(['value' => '1.5']), AST::astFromValue(1.5, Type::float()));
+        } finally {
+            setlocale(LC_NUMERIC, 'C');
+        }
     }
 
     /** @see it('converts String values to String ASTs') */

@@ -195,6 +195,28 @@ final class RequestParsingTest extends TestCase
         }
     }
 
+    public function testParsesPsrGetRequestUnderNonUtf8DefaultCharset(): void
+    {
+        $defaultCharset = ini_get('default_charset');
+        ini_set('default_charset', 'UTF-16');
+        set_error_handler(static function (int $severity, string $message): bool {
+            throw new \ErrorException($message, 0, $severity);
+        });
+
+        try {
+            $parsedBody = (new Helper())->parsePsrRequest(
+                new Request('GET', (new Uri())->withQuery('query=%7B&eacute;%7D&amp;operationName=op'))
+            );
+        } finally {
+            restore_error_handler();
+            ini_set('default_charset', $defaultCharset);
+        }
+
+        self::assertInstanceOf(OperationParams::class, $parsedBody);
+        self::assertSame('{é}', $parsedBody->query);
+        self::assertSame('op', $parsedBody->operation);
+    }
+
     /**
      * @param array<string, mixed> $getValue
      *

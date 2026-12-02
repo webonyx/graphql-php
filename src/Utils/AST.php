@@ -44,6 +44,8 @@ use GraphQL\Type\Schema;
  */
 class AST
 {
+    private const ROUND_TRIP_SIGNIFICANT_DIGITS = 17;
+
     /**
      * Convert representation of AST as an associative array to instance of GraphQL\Language\AST\Node.
      *
@@ -253,10 +255,19 @@ class AST
         if (is_float($serialized)) {
             /** @phpstan-ignore equal.notAllowed (int cast with == used for performance reasons) */
             if ((int) $serialized == $serialized) {
-                return new IntValueNode(['value' => (string) $serialized]);
+                return new IntValueNode(['value' => (string) (int) $serialized]);
             }
 
-            return new FloatValueNode(['value' => (string) $serialized]);
+            // TODO use only H once PHP 7.4 support is dropped
+            $generalFormat = PHP_VERSION_ID >= 80000 ? 'H' : 'G';
+            for ($significantDigits = 1; $significantDigits < self::ROUND_TRIP_SIGNIFICANT_DIGITS; ++$significantDigits) {
+                $literal = sprintf("%.{$significantDigits}{$generalFormat}", $serialized);
+                if ((float) $literal === $serialized) {
+                    return new FloatValueNode(['value' => $literal]);
+                }
+            }
+
+            return new FloatValueNode(['value' => sprintf('%.' . self::ROUND_TRIP_SIGNIFICANT_DIGITS . $generalFormat, $serialized)]);
         }
 
         if (is_string($serialized)) {
