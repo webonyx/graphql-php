@@ -170,6 +170,11 @@ class QueryComplexity extends QuerySecurityRule
 
                 $fieldDef = $this->fieldDefinition($node);
                 if ($fieldDef instanceof FieldDefinition && $fieldDef->complexityFn !== null) {
+                    // Prevents overflow and undercounting in complexity functions, the query is rejected anyway
+                    if ($childrenComplexity > $this->maxQueryComplexity) {
+                        return $childrenComplexity;
+                    }
+
                     $fieldArguments = $this->buildFieldArguments($node);
 
                     if ($this->variableCoercionFailed) {

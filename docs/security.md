@@ -100,6 +100,9 @@ $type = new ObjectType([
 ]);
 ```
 
+The rule does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
+The function must return an `int` for every `$childrenComplexity` up to the maximum and every argument a client can send, for example by limiting `limit` to a range where the product does not overflow.
+
 ## Limiting Query Depth
 
 This is a port of [Limiting Query Depth in Sangria](https://sangria-graphql.github.io/learn#limiting-query-depth).

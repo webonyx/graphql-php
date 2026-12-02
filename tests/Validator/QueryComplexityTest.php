@@ -75,18 +75,18 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /** @dataProvider fragmentFanOutProvider */
-    public function testComputesFragmentSpreadOnce(int $levels, int $complexity): void
+    public function testComputesFragmentSpreadOnce(string $query, int $complexity): void
     {
-        $query = self::fragmentFanOutQuery($levels, 'human { firstName }');
-
         $this->assertDocumentValidator($query, 1000, [self::createFormattedError(1000, $complexity)]);
     }
 
-    /** @return iterable<array{int, int}> */
+    /** @return iterable<array{string, int}> */
     public static function fragmentFanOutProvider(): iterable
     {
-        yield 'exact' => [12, 33554432];
-        yield 'saturates instead of overflowing' => [40, PHP_INT_MAX];
+        yield 'exact' => ['query { ...F12 } ' . self::fragmentFanOut(12, 'QueryRoot', 'human { firstName }'), 33554432];
+        yield 'saturates instead of overflowing' => ['query { ...F40 } ' . self::fragmentFanOut(40, 'QueryRoot', 'human { firstName }'), PHP_INT_MAX];
+        yield 'skips complexity function above the limit' => ['query { human { dogs { ...F12 } } } ' . self::fragmentFanOut(12, 'Dog', 'name'), 16777217];
+        yield 'skips overflowing complexity function' => ['query { human { dogs { ...F40 } } } ' . self::fragmentFanOut(40, 'Dog', 'name'), PHP_INT_MAX];
     }
 
     public function testAliasesQueries(): void

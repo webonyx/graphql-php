@@ -18,7 +18,9 @@ class QueryDepth extends QuerySecurityRule
     /** @var array<string, bool> Fragment names which are already calculated in recursion */
     protected array $calculatedFragments = [];
 
-    /** @var array<string, int> Max depth of fragments relative to their spread, -1 without nested selections */
+    private const NO_NESTED_SELECTION = -1;
+
+    /** @var array<string, int> Max depth of fragments relative to their spread */
     private array $fragmentDepths = [];
 
     private bool $fragmentCycleFound = false;
@@ -111,12 +113,12 @@ class QueryDepth extends QuerySecurityRule
         if (isset($this->calculatedFragments[$name])) {
             $this->fragmentCycleFound = true;
 
-            return -1;
+            return self::NO_NESTED_SELECTION;
         }
 
         if (! isset($this->fragmentDepths[$name])) {
             $this->calculatedFragments[$name] = true;
-            $this->fragmentDepths[$name] = $this->fieldDepth($fragment, 0, -1);
+            $this->fragmentDepths[$name] = $this->fieldDepth($fragment, 0, self::NO_NESTED_SELECTION);
             unset($this->calculatedFragments[$name]);
         }
 
