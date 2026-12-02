@@ -52,6 +52,12 @@ When exceeded, the parser throws a `SyntaxError`.
 `GraphQL::executeQuery()` parses without options, so parse the document yourself and pass the resulting `DocumentNode`.
 `StandardServer` offers no way to set parser options.
 
+## Validation Error Limit
+
+Each validation error uses memory, so a document with many invalid fields can exhaust it.
+By default, validation aborts after 100 errors and adds the error `Too many validation errors, error limit reached. Validation aborted.`.
+Change the limit through the `maxValidationErrors` argument of `GraphQL::executeQuery()`, the `maxValidationErrors` server option or the `maxErrors` argument of `DocumentValidator::validate()`.
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).

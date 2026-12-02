@@ -52,6 +52,8 @@ See [related documentation](executing-queries.md).
  *    A set of rules for query validation step. Default value is all available rules.
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
+ * maxValidationErrors:
+ *    Validation aborts with an additional error once it finds more errors than this.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -72,7 +74,8 @@ static function executeQuery(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    int $maxValidationErrors = 'GraphQL\\Validator\\DocumentValidator::DEFAULT_MAX_ERRORS'
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -100,7 +103,8 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    int $maxValidationErrors = 'GraphQL\\Validator\\DocumentValidator::DEFAULT_MAX_ERRORS'
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -2084,6 +2088,7 @@ will be created from the provided schema.
  * Validate a GraphQL query against a schema.
  *
  * @param array<ValidationRule>|null $rules Defaults to using all available rules
+ * @param int $maxErrors Validation aborts with an additional error once more errors are found
  *
  * @throws \Exception
  *
@@ -2095,7 +2100,8 @@ static function validate(
     GraphQL\Type\Schema $schema,
     GraphQL\Language\AST\DocumentNode $ast,
     ?array $rules = null,
-    ?GraphQL\Utils\TypeInfo $typeInfo = null
+    ?GraphQL\Utils\TypeInfo $typeInfo = null,
+    int $maxErrors = 'self::DEFAULT_MAX_ERRORS'
 ): array
 ```
 
@@ -2590,6 +2596,15 @@ function setErrorsHandler(callable $handler): self
  * @api
  */
 function setValidationRules($validationRules): self
+```
+
+```php
+/**
+ * Set the number of validation errors after which validation aborts.
+ *
+ * @api
+ */
+function setMaxValidationErrors(int $maxValidationErrors): self
 ```
 
 ```php

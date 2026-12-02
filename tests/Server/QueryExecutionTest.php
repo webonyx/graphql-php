@@ -266,6 +266,20 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertTrue($called2); // @phpstan-ignore-line value is mutable
     }
 
+    public function testLimitsValidationErrors(): void
+    {
+        $this->config->setMaxValidationErrors(1);
+
+        $expected = [
+            'errors' => [
+                ['message' => 'Cannot query field "a" on type "Query".'],
+                ['message' => 'Too many validation errors, error limit reached. Validation aborted.'],
+            ],
+        ];
+        $result = $this->assertQueryResultEquals($expected, '{ a b }');
+        self::assertCount(2, $result->errors);
+    }
+
     public function testAllowsSkippingValidation(): void
     {
         $this->config->setValidationRules([]);

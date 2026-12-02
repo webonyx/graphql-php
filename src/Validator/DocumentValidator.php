@@ -70,6 +70,8 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  */
 class DocumentValidator
 {
+    public const DEFAULT_MAX_ERRORS = 100;
+
     /** @var array<string, ValidationRule> */
     private static array $rules = [];
 
@@ -88,6 +90,7 @@ class DocumentValidator
      * Validate a GraphQL query against a schema.
      *
      * @param array<ValidationRule>|null $rules Defaults to using all available rules
+     * @param int $maxErrors Validation aborts with an additional error once more errors are found
      *
      * @throws \Exception
      *
@@ -99,7 +102,8 @@ class DocumentValidator
         Schema $schema,
         DocumentNode $ast,
         ?array $rules = null,
-        ?TypeInfo $typeInfo = null
+        ?TypeInfo $typeInfo = null,
+        int $maxErrors = self::DEFAULT_MAX_ERRORS
     ): array {
         $rules ??= static::allRules();
 
@@ -109,20 +113,23 @@ class DocumentValidator
 
         $typeInfo ??= new TypeInfo($schema);
 
-        $context = new QueryValidationContext($schema, $ast, $typeInfo);
+        $context = new QueryValidationContext($schema, $ast, $typeInfo, $maxErrors);
 
-        $visitors = [];
-        foreach ($rules as $rule) {
-            $visitors[] = $rule->getVisitor($context);
+        try {
+            $visitors = [];
+            foreach ($rules as $rule) {
+                $visitors[] = $rule->getVisitor($context);
+            }
+
+            Visitor::visit(
+                $ast,
+                Visitor::visitWithTypeInfo(
+                    $typeInfo,
+                    Visitor::visitInParallel($visitors)
+                )
+            );
+        } catch (ValidationAborted $e) {
         }
-
-        Visitor::visit(
-            $ast,
-            Visitor::visitWithTypeInfo(
-                $typeInfo,
-                Visitor::visitInParallel($visitors)
-            )
-        );
 
         return $context->getErrors();
     }

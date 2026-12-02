@@ -70,6 +70,8 @@ class GraphQL
      *    A set of rules for query validation step. Default value is all available rules.
      *    Empty array would allow to skip query validation (may be convenient for persisted
      *    queries which are validated before persisting and assumed valid during execution)
+     * maxValidationErrors:
+     *    Validation aborts with an additional error once it finds more errors than this.
      *
      * @param string|DocumentNode $source
      * @param mixed $rootValue
@@ -90,7 +92,8 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        int $maxValidationErrors = DocumentValidator::DEFAULT_MAX_ERRORS
     ): ExecutionResult {
         $promiseAdapter = new SyncPromiseAdapter();
 
@@ -103,7 +106,8 @@ class GraphQL
             $variableValues,
             $operationName,
             $fieldResolver,
-            $validationRules
+            $validationRules,
+            $maxValidationErrors
         );
 
         return $promiseAdapter->wait($promise);
@@ -132,7 +136,8 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        int $maxValidationErrors = DocumentValidator::DEFAULT_MAX_ERRORS
     ): Promise {
         try {
             $documentNode = $source instanceof DocumentNode
@@ -152,7 +157,7 @@ class GraphQL
                 }
             }
 
-            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules);
+            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules, null, $maxValidationErrors);
 
             if ($validationErrors !== []) {
                 return $promiseAdapter->createFulfilled(
