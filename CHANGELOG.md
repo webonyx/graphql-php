@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.44.3
+
+### Changed
+
+- Cache lazily computed types of arguments and input object fields and the results of the validation context with null coalescing assignment https://github.com/webonyx/graphql-php/pull/2024
+
 ## v15.44.2
 
 ### Fixed
