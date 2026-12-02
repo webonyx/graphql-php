@@ -206,21 +206,23 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     /** @return array<int, int> */
     public function getPositions(): array
     {
-        if (isset($this->positions)) {
-            return $this->positions;
-        }
+        return $this->positions ??= $this->computePositions();
+    }
 
-        $this->positions = [];
+    /** @return array<int, int> */
+    protected function computePositions(): array
+    {
+        $positions = [];
 
         if (isset($this->nodes)) {
             foreach ($this->nodes as $node) {
                 if (isset($node->loc->start)) {
-                    $this->positions[] = $node->loc->start;
+                    $positions[] = $node->loc->start;
                 }
             }
         }
 
-        return $this->positions;
+        return $positions;
     }
 
     /**
@@ -240,28 +242,30 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      */
     public function getLocations(): array
     {
-        if (isset($this->locations)) {
-            return $this->locations;
-        }
+        return $this->locations ??= $this->computeLocations();
+    }
 
+    /** @return array<int, SourceLocation> */
+    protected function computeLocations(): array
+    {
         $positions = $this->getPositions();
         $source = $this->getSource();
         $nodes = $this->getNodes();
 
-        $this->locations = [];
+        $locations = [];
         if ($source !== null && $positions !== []) {
             foreach ($positions as $position) {
-                $this->locations[] = $source->getLocation($position);
+                $locations[] = $source->getLocation($position);
             }
         } elseif ($nodes !== null && $nodes !== []) {
             foreach ($nodes as $node) {
                 if (isset($node->loc->source)) {
-                    $this->locations[] = $node->loc->source->getLocation($node->loc->start);
+                    $locations[] = $node->loc->source->getLocation($node->loc->start);
                 }
             }
         }
 
-        return $this->locations;
+        return $locations;
     }
 
     /** @return array<Node>|null */

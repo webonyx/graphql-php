@@ -372,18 +372,20 @@ class Schema
     /** @return array<string, ScalarType> */
     private function getScalarOverrides(): array
     {
-        if ($this->scalarOverrides !== null) {
-            return $this->scalarOverrides;
-        }
+        return $this->scalarOverrides ??= $this->computeScalarOverrides();
+    }
 
+    /** @return array<string, ScalarType> */
+    private function computeScalarOverrides(): array
+    {
         // When overrides are given explicitly, the scan of types is unnecessary.
         // This keeps a lazily provided types callable unresolved, see https://github.com/nuwave/lighthouse/issues/2771.
         $explicitScalarOverrides = $this->config->scalarOverrides;
         if ($explicitScalarOverrides !== null) {
-            return $this->scalarOverrides = $explicitScalarOverrides;
+            return $explicitScalarOverrides;
         }
 
-        $this->scalarOverrides = [];
+        $scalarOverrides = [];
 
         $builtInScalars = Type::builtInScalars();
         foreach ($this->materializeTypes() as $typeOrLazyType) {
@@ -393,11 +395,11 @@ class Schema
                 && isset($builtInScalars[$type->name])
                 && $type !== $builtInScalars[$type->name]
             ) {
-                $this->scalarOverrides[$type->name] = $type;
+                $scalarOverrides[$type->name] = $type;
             }
         }
 
-        return $this->scalarOverrides;
+        return $scalarOverrides;
     }
 
     /**
@@ -484,11 +486,17 @@ class Schema
      */
     private function collectImplementations(): array
     {
-        if (isset($this->implementationsMap)) {
-            return $this->implementationsMap;
-        }
+        return $this->implementationsMap ??= $this->computeImplementations();
+    }
 
-        $this->implementationsMap = [];
+    /**
+     * @throws InvariantViolation
+     *
+     * @return array<string, InterfaceImplementations>
+     */
+    private function computeImplementations(): array
+    {
+        $implementationsMap = [];
 
         /**
          * @var array<
@@ -525,10 +533,10 @@ class Schema
         }
 
         foreach ($foundImplementations as $name => $implementations) {
-            $this->implementationsMap[$name] = new InterfaceImplementations($implementations['objects'], $implementations['interfaces']);
+            $implementationsMap[$name] = new InterfaceImplementations($implementations['objects'], $implementations['interfaces']);
         }
 
-        return $this->implementationsMap;
+        return $implementationsMap;
     }
 
     /**

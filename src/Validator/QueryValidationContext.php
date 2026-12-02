@@ -96,16 +96,22 @@ class QueryValidationContext implements ValidationContext
      */
     public function getRecursiveVariableUsages(OperationDefinitionNode $operation): array
     {
-        if (isset($this->recursiveVariableUsages[$operation])) {
-            return $this->recursiveVariableUsages[$operation];
-        }
+        return $this->recursiveVariableUsages[$operation] ??= $this->computeRecursiveVariableUsages($operation);
+    }
 
+    /**
+     * @throws \Exception
+     *
+     * @phpstan-return array<int, VariableUsage>
+     */
+    protected function computeRecursiveVariableUsages(OperationDefinitionNode $operation): array
+    {
         $allUsages = [$this->getVariableUsages($operation)];
         foreach ($this->getRecursivelyReferencedFragments($operation) as $fragment) {
             $allUsages[] = $this->getVariableUsages($fragment);
         }
 
-        return $this->recursiveVariableUsages[$operation] = array_merge(...$allUsages);
+        return array_merge(...$allUsages);
     }
 
     /**
@@ -117,10 +123,18 @@ class QueryValidationContext implements ValidationContext
      */
     private function getVariableUsages(HasSelectionSet $node): array
     {
-        if (isset($this->variableUsages[$node])) {
-            return $this->variableUsages[$node];
-        }
+        return $this->variableUsages[$node] ??= $this->computeVariableUsages($node);
+    }
 
+    /**
+     * @param HasSelectionSet&Node $node
+     *
+     * @throws \Exception
+     *
+     * @phpstan-return array<int, VariableUsage>
+     */
+    private function computeVariableUsages(HasSelectionSet $node): array
+    {
         $usages = [];
         $typeInfo = new TypeInfo($this->schema);
         Visitor::visit(
@@ -140,16 +154,18 @@ class QueryValidationContext implements ValidationContext
             )
         );
 
-        return $this->variableUsages[$node] = $usages;
+        return $usages;
     }
 
     /** @return array<int, FragmentDefinitionNode> */
     public function getRecursivelyReferencedFragments(OperationDefinitionNode $operation): array
     {
-        if (isset($this->recursivelyReferencedFragments[$operation])) {
-            return $this->recursivelyReferencedFragments[$operation];
-        }
+        return $this->recursivelyReferencedFragments[$operation] ??= $this->computeRecursivelyReferencedFragments($operation);
+    }
 
+    /** @return array<int, FragmentDefinitionNode> */
+    protected function computeRecursivelyReferencedFragments(OperationDefinitionNode $operation): array
+    {
         $fragments = [];
         $collectedNames = [];
         $nodesToVisit = [$operation];
@@ -174,7 +190,7 @@ class QueryValidationContext implements ValidationContext
             }
         }
 
-        return $this->recursivelyReferencedFragments[$operation] = $fragments;
+        return $fragments;
     }
 
     /**
@@ -184,10 +200,16 @@ class QueryValidationContext implements ValidationContext
      */
     public function getFragmentSpreads(HasSelectionSet $node): array
     {
-        if (isset($this->fragmentSpreads[$node])) {
-            return $this->fragmentSpreads[$node];
-        }
+        return $this->fragmentSpreads[$node] ??= $this->computeFragmentSpreads($node);
+    }
 
+    /**
+     * @param OperationDefinitionNode|FragmentDefinitionNode $node
+     *
+     * @return array<int, FragmentSpreadNode>
+     */
+    protected function computeFragmentSpreads(HasSelectionSet $node): array
+    {
         $spreads = [];
 
         $setsToVisit = [$node->getSelectionSet()];
@@ -208,7 +230,7 @@ class QueryValidationContext implements ValidationContext
             }
         }
 
-        return $this->fragmentSpreads[$node] = $spreads;
+        return $spreads;
     }
 
     public function getFragment(string $name): ?FragmentDefinitionNode

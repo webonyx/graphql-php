@@ -94,11 +94,17 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      */
     public function getValues(): array
     {
-        if (isset($this->values)) {
-            return $this->values;
-        }
+        return $this->values ??= $this->computeValues();
+    }
 
-        $this->values = [];
+    /**
+     * @throws InvariantViolation
+     *
+     * @return array<int, EnumValueDefinition>
+     */
+    protected function computeValues(): array
+    {
+        $valueDefinitions = [];
 
         $values = $this->config['values'];
         if (is_callable($values)) {
@@ -120,10 +126,10 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
             }
 
             // @phpstan-ignore-next-line assume the config matches
-            $this->values[] = new EnumValueDefinition($value);
+            $valueDefinitions[] = new EnumValueDefinition($value);
         }
 
-        return $this->values;
+        return $valueDefinitions;
     }
 
     /**
@@ -158,17 +164,24 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      */
     private function getValueLookup(): MixedStore
     {
-        if (isset($this->valueLookup)) {
-            return $this->valueLookup;
-        }
+        return $this->valueLookup ??= $this->computeValueLookup();
+    }
 
-        $this->valueLookup = new MixedStore();
+    /**
+     * @throws \InvalidArgumentException
+     * @throws InvariantViolation
+     *
+     * @return MixedStore<EnumValueDefinition>
+     */
+    private function computeValueLookup(): MixedStore
+    {
+        $valueLookup = new MixedStore();
 
         foreach ($this->getValues() as $value) {
-            $this->valueLookup->offsetSet($value->value, $value);
+            $valueLookup->offsetSet($value->value, $value);
         }
 
-        return $this->valueLookup;
+        return $valueLookup;
     }
 
     /**
