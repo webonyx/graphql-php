@@ -7,17 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
-## v15.43.3
-
-### Changed
-
-- Speed up `Lexer::readBlockString()` by bulk-scanning ordinary bytes with `strcspn()` instead of reading one character at a time https://github.com/webonyx/graphql-php/pull/2025
-
 ## v15.44.0
 
 ### Fixed
 
 - Denial of Service via memory exhaustion from many validation errors, fixed by aborting validation after 100 errors by default, configurable through the `maxErrors` option of `DocumentValidator::validate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-x56v-c3qc-pvvr
+
+## v15.43.3
+
+### Changed
+
+- Speed up `Lexer::readBlockString()` by bulk-scanning ordinary bytes with `strcspn()` instead of reading one character at a time https://github.com/webonyx/graphql-php/pull/2025
 
 ## v15.43.2
 
