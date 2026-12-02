@@ -57,8 +57,7 @@ class BlockString
         $offset = strcspn($value, "\r\n");
 
         while ($offset < $valueLength) {
-            $lineTerminatorLength = substr_compare($value, "\r\n", $offset, 2) === 0 ? 2 : 1;
-            $offset += $lineTerminatorLength;
+            ++$offset;
 
             $indent = strspn($value, " \t", $offset);
             $lineLength = strcspn($value, "\r\n", $offset);
