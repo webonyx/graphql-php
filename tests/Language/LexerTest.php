@@ -434,6 +434,61 @@ final class LexerTest extends TestCase
         );
     }
 
+    public function testLexesBlockStringWithMultibyteCharacters(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 16,
+                'value' => 'é😀 ünïcödé',
+            ],
+            (array) $this->lexOne('"""é😀 ünïcödé"""')
+        );
+    }
+
+    public function testLexesBlockStringWithEscapedTripleQuoteBeforeClosingQuotes(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 10,
+                'value' => '"""',
+            ],
+            (array) $this->lexOne('"""\\""""""')
+        );
+    }
+
+    public function testLexesBlockStringWithQuotesAfterOpeningQuotes(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 9,
+                'value' => '""a',
+            ],
+            (array) $this->lexOne('"""""a"""')
+        );
+    }
+
+    public function testTracksLineAndColumnAfterBlockString(): void
+    {
+        $lexer = new Lexer(new Source("\"\"\"a\n\"\r\nü\"\"\" next"));
+        $lexer->advance();
+
+        self::assertArraySubset(
+            [
+                'kind' => Token::NAME,
+                'start' => 13,
+                'line' => 3,
+                'column' => 6,
+            ],
+            (array) $lexer->advance()
+        );
+    }
+
     /** @return iterable<array{string, string, SourceLocation}> */
     public static function reportsUsefulStringErrors(): iterable
     {
@@ -489,6 +544,9 @@ line"', 'Unterminated string.', self::loc(1, 7)];
             'Invalid character within String: "\\u0000"',
             self::loc(1, 21),
         ];
+        yield ['"""é"', 'Unterminated string.', self::loc(1, 6)];
+        yield ['"""a\\"""', 'Unterminated string.', self::loc(1, 9)];
+        yield ["\"\"\"a\r\nü \x07\"\"\"", 'Invalid character within String: "\\u0007"', self::loc(2, 3)];
     }
 
     /**
