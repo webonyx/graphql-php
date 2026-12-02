@@ -176,7 +176,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     public function testCoercesVariablesOfEachOperationSeparately(): void
     {
         $query = 'query A($withDogs: Boolean! = true) { human { dogs(name: "Root") @include(if: $withDogs) { name } } }'
-            . ' query B($withDogs: Boolean! = false) { human { firstName } }';
+            . ' query B($withDogs: Boolean! = false) { human { firstName @include(if: $withDogs) } }';
 
         $this->getRule()->setRawVariableValues([]);
 
@@ -186,7 +186,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     public function testCoercesVariablesOfEachOperationSeparatelyForComplexityArguments(): void
     {
         $query = 'query A($dogName: String) { human { dogs(name: $dogName) { name } } }'
-            . ' query B($dogName: String = "Root") { human { firstName } }';
+            . ' query B($dogName: String = "Root") { human { dogs(name: $dogName) { name } } }';
 
         $this->getRule()->setRawVariableValues([]);
 
