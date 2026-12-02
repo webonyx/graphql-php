@@ -15,10 +15,10 @@ use GraphQL\Validator\QueryValidationContext;
 
 class QueryDepth extends QuerySecurityRule
 {
+    private const NO_NESTED_SELECTION = -1;
+
     /** @var array<string, bool> Fragment names which are already calculated in recursion */
     protected array $calculatedFragments = [];
-
-    private const NO_NESTED_SELECTION = -1;
 
     /** @var array<string, int> Max depth of fragments relative to their spread */
     private array $fragmentDepths = [];
@@ -98,7 +98,8 @@ class QueryDepth extends QuerySecurityRule
                 $fragment = $this->getFragment($node);
 
                 if ($fragment !== null) {
-                    $maxDepth = max($maxDepth, $depth + $this->fragmentDepth($fragment));
+                    $fragmentDepth = $this->fragmentDepth($fragment);
+                    $maxDepth = max($maxDepth, $depth + $fragmentDepth);
                 }
 
                 break;
@@ -116,13 +117,15 @@ class QueryDepth extends QuerySecurityRule
             return self::NO_NESTED_SELECTION;
         }
 
-        if (! isset($this->fragmentDepths[$name])) {
-            $this->calculatedFragments[$name] = true;
-            $this->fragmentDepths[$name] = $this->fieldDepth($fragment, 0, self::NO_NESTED_SELECTION);
-            unset($this->calculatedFragments[$name]);
+        if (isset($this->fragmentDepths[$name])) {
+            return $this->fragmentDepths[$name];
         }
 
-        return $this->fragmentDepths[$name];
+        $this->calculatedFragments[$name] = true;
+        $fragmentDepth = $this->fieldDepth($fragment, 0, self::NO_NESTED_SELECTION);
+        unset($this->calculatedFragments[$name]);
+
+        return $this->fragmentDepths[$name] = $fragmentDepth;
     }
 
     public function getMaxQueryDepth(): int

@@ -385,6 +385,12 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
     public static function variableCoercionFailureProvider(): iterable
     {
+        yield 'missing required variable on a field whose children exceed the limit' => [
+            'query MyQuery($dogName: String!) { human { dogs(name: $dogName) { name master { firstName } } } }',
+            [],
+            'Variable "$dogName" of required type "String!" was not provided.',
+        ];
+
         yield 'missing required variable used by @include' => [
             'query MyQuery($withDogs: Boolean!) { human { dogs(name: "Root") @include(if: $withDogs) { name } } }',
             [],

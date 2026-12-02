@@ -108,7 +108,7 @@ final class QueryDepthTest extends QuerySecurityTestCase
 
     public function testReportsFragmentCycleInEveryOperation(): void
     {
-        $query = 'query A { human { ...C } } query B { human { firstName } } query D { human { ...C } } fragment C on Human { ...C }';
+        $query = 'query Cyclic { human { ...C } } query Acyclic { human { firstName } } query CyclicAgain { human { ...C } } fragment C on Human { ...C }';
 
         $this->assertDocumentValidator($query, 7, [self::createFormattedError(7, 8), self::createFormattedError(7, 8)]);
     }
