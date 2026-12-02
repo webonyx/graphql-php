@@ -43,6 +43,8 @@ class QueryValidationContext implements ValidationContext
 
     private int $maxErrors;
 
+    private bool $aborted = false;
+
     /** @var array<string, FragmentDefinitionNode> */
     private array $fragments;
 
@@ -74,10 +76,10 @@ class QueryValidationContext implements ValidationContext
     /** @throws ValidationAborted */
     public function reportError(Error $error): void
     {
-        $errorCount = count($this->errors);
-        if ($errorCount >= $this->maxErrors) {
-            if ($errorCount === $this->maxErrors) {
+        if (count($this->errors) >= $this->maxErrors) {
+            if (! $this->aborted) {
                 $this->errors[] = new Error('Too many validation errors, error limit reached. Validation aborted.');
+                $this->aborted = true;
             }
 
             throw new ValidationAborted();

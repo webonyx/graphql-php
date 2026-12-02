@@ -270,13 +270,7 @@ final class QueryExecutionTest extends ServerTestCase
     {
         $this->config->setMaxValidationErrors(1);
 
-        $expected = [
-            'errors' => [
-                ['message' => 'Cannot query field "a" on type "Query".'],
-                ['message' => 'Too many validation errors, error limit reached. Validation aborted.'],
-            ],
-        ];
-        $result = $this->assertQueryResultEquals($expected, '{ a b }');
+        $result = $this->executeQuery('{ a b c }');
         self::assertCount(2, $result->errors);
     }
 

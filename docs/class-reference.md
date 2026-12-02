@@ -53,7 +53,7 @@ See [related documentation](executing-queries.md).
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
  * maxValidationErrors:
- *    Validation aborts with an additional error once it finds more errors than this.
+ *    Validation aborts with an additional error once it finds more errors than this, 100 by default.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -2080,8 +2080,7 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
-Validation that aborts at the error limit leaves the TypeInfo mid-traversal,
-as in graphql-js, so do not reuse it.
+Do not reuse a TypeInfo after validation aborted at the error limit.
 
 ### GraphQL\Validator\DocumentValidator Methods
 

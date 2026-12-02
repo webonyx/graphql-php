@@ -71,7 +71,7 @@ class GraphQL
      *    Empty array would allow to skip query validation (may be convenient for persisted
      *    queries which are validated before persisting and assumed valid during execution)
      * maxValidationErrors:
-     *    Validation aborts with an additional error once it finds more errors than this.
+     *    Validation aborts with an additional error once it finds more errors than this, 100 by default.
      *
      * @param string|DocumentNode $source
      * @param mixed $rootValue

@@ -67,8 +67,7 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  *
  * Optionally a custom TypeInfo instance may be provided. If not provided, one
  * will be created from the provided schema.
- * Validation that aborts at the error limit leaves the TypeInfo mid-traversal,
- * as in graphql-js, so do not reuse it.
+ * Do not reuse a TypeInfo after validation aborted at the error limit.
  */
 class DocumentValidator
 {
@@ -131,6 +130,7 @@ class DocumentValidator
                 )
             );
         } catch (ValidationAborted $e) {
+            // The context already holds the abort error.
         }
 
         return $context->getErrors();

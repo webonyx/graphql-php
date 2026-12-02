@@ -6,9 +6,9 @@ use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Language\Parser;
 use GraphQL\Validator\DocumentValidator;
-use GraphQL\Validator\ValidationContext;
 use GraphQL\Validator\Rules\CustomValidationRule;
 use GraphQL\Validator\ValidationAborted;
+use GraphQL\Validator\ValidationContext;
 
 final class ValidationTest extends ValidatorTestCase
 {
@@ -91,6 +91,22 @@ final class ValidationTest extends ValidatorTestCase
                 ['message' => 'Cannot query field "secondUnknownField" on type "QueryRoot".'],
                 ['message' => 'Too many validation errors, error limit reached. Validation aborted.'],
             ],
+            array_map([FormattedError::class, 'createFromException'], $errors)
+        );
+    }
+
+    public function testAbortsAtFirstErrorWhenMaxErrorsIsNegative(): void
+    {
+        $errors = DocumentValidator::validate(
+            self::getTestSchema(),
+            Parser::parse(self::UNKNOWN_FIELDS_QUERY, ['noLocation' => true]),
+            null,
+            null,
+            -1
+        );
+
+        self::assertSame(
+            [['message' => 'Too many validation errors, error limit reached. Validation aborted.']],
             array_map([FormattedError::class, 'createFromException'], $errors)
         );
     }

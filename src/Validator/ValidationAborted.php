@@ -2,5 +2,7 @@
 
 namespace GraphQL\Validator;
 
-/** Thrown by QueryValidationContext::reportError() once validation exceeds its error limit. */
+/**
+ * Thrown by QueryValidationContext::reportError() once validation exceeds its error limit.
+ */
 class ValidationAborted extends \Exception {}

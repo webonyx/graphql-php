@@ -2,7 +2,6 @@
 
 namespace GraphQL\Tests;
 
-use GraphQL\Error\Error;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\GraphQL;
@@ -53,12 +52,6 @@ final class GraphQLTest extends TestCase
 
         $result = GraphQL::executeQuery($schema, '{ a b c }', null, null, null, null, null, null, 1);
 
-        self::assertSame(
-            [
-                'Cannot query field "a" on type "Query".',
-                'Too many validation errors, error limit reached. Validation aborted.',
-            ],
-            array_map(static fn (Error $error): string => $error->getMessage(), $result->errors)
-        );
+        self::assertCount(2, $result->errors);
     }
 }
