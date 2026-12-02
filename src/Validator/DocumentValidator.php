@@ -67,6 +67,8 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  *
  * Optionally a custom TypeInfo instance may be provided. If not provided, one
  * will be created from the provided schema.
+ * Validation that aborts at the error limit leaves the TypeInfo mid-traversal,
+ * as in graphql-js, so do not reuse it.
  */
 class DocumentValidator
 {
@@ -90,7 +92,7 @@ class DocumentValidator
      * Validate a GraphQL query against a schema.
      *
      * @param array<ValidationRule>|null $rules Defaults to using all available rules
-     * @param int $maxErrors Validation aborts with an additional error once more errors are found
+     * @param int $maxErrors Validation aborts with an additional error once it finds more errors than this, 100 by default
      *
      * @throws \Exception
      *

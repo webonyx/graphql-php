@@ -2,10 +2,13 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Language\Parser;
 use GraphQL\Validator\DocumentValidator;
+use GraphQL\Validator\ValidationContext;
 use GraphQL\Validator\Rules\CustomValidationRule;
+use GraphQL\Validator\ValidationAborted;
 
 final class ValidationTest extends ValidatorTestCase
 {
@@ -108,6 +111,31 @@ final class ValidationTest extends ValidatorTestCase
             [$customRule],
             null,
             1
+        );
+    }
+
+    public function testAddsAbortErrorOnceWhenRuleSwallowsAbort(): void
+    {
+        $swallowingRule = new CustomValidationRule('SwallowingRule', static fn (ValidationContext $context): array => [
+            'Field' => static function () use ($context): void {
+                try {
+                    $context->reportError(new Error('Field error.'));
+                } catch (ValidationAborted $e) {
+                }
+            },
+        ]);
+
+        $errors = DocumentValidator::validate(
+            self::getTestSchema(),
+            Parser::parse(self::UNKNOWN_FIELDS_QUERY),
+            [$swallowingRule],
+            null,
+            1
+        );
+
+        self::assertSame(
+            ['Field error.', 'Too many validation errors, error limit reached. Validation aborted.'],
+            array_map(static fn (Error $error): string => $error->getMessage(), $errors)
         );
     }
 

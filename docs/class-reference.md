@@ -2080,6 +2080,8 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
+Validation that aborts at the error limit leaves the TypeInfo mid-traversal,
+as in graphql-js, so do not reuse it.
 
 ### GraphQL\Validator\DocumentValidator Methods
 
@@ -2088,7 +2090,7 @@ will be created from the provided schema.
  * Validate a GraphQL query against a schema.
  *
  * @param array<ValidationRule>|null $rules Defaults to using all available rules
- * @param int $maxErrors Validation aborts with an additional error once more errors are found
+ * @param int $maxErrors Validation aborts with an additional error once it finds more errors than this, 100 by default
  *
  * @throws \Exception
  *
@@ -2600,7 +2602,7 @@ function setValidationRules($validationRules): self
 
 ```php
 /**
- * Set the number of validation errors after which validation aborts.
+ * Validation aborts with an additional error once it finds more errors than this.
  *
  * @api
  */

@@ -74,8 +74,12 @@ class QueryValidationContext implements ValidationContext
     /** @throws ValidationAborted */
     public function reportError(Error $error): void
     {
-        if (count($this->errors) >= $this->maxErrors) {
-            $this->errors[] = new Error('Too many validation errors, error limit reached. Validation aborted.');
+        $errorCount = count($this->errors);
+        if ($errorCount >= $this->maxErrors) {
+            if ($errorCount === $this->maxErrors) {
+                $this->errors[] = new Error('Too many validation errors, error limit reached. Validation aborted.');
+            }
+
             throw new ValidationAborted();
         }
 

@@ -235,7 +235,7 @@ class ServerConfig
     }
 
     /**
-     * Set the number of validation errors after which validation aborts.
+     * Validation aborts with an additional error once it finds more errors than this.
      *
      * @api
      */
