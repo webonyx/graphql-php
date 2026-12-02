@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.44.2
+
+### Fixed
+
+- Handle block strings, line number padding in printed errors and suggestions as UTF-8 when `mb_internal_encoding()` is set to another encoding https://github.com/webonyx/graphql-php/pull/2027
+
 ## v15.44.1
 
 ### Fixed
