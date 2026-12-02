@@ -173,6 +173,16 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->assertDocumentValidators($query, 3, 4);
     }
 
+    public function testCoercesVariablesOfEachOperationSeparately(): void
+    {
+        $query = 'query A($withDogs: Boolean! = true) { human { dogs(name: "Root") @include(if: $withDogs) { name } } }'
+            . ' query B($withDogs: Boolean! = false) { human { firstName } }';
+
+        $this->getRule()->setRawVariableValues([]);
+
+        $this->assertDocumentValidators($query, 3, 4);
+    }
+
     public function testQueryWithDisabledIncludeDirectives(): void
     {
         $query = 'query MyQuery($withDogs: Boolean!) { human { dogs(name: "Root") @include(if:$withDogs) { name } } }';
