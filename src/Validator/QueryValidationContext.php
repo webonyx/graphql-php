@@ -133,7 +133,7 @@ class QueryValidationContext implements ValidationContext
      *
      * @phpstan-return array<int, VariableUsage>
      */
-    private function computeVariableUsages(HasSelectionSet $node): array
+    protected function computeVariableUsages(HasSelectionSet $node): array
     {
         $usages = [];
         $typeInfo = new TypeInfo($this->schema);
