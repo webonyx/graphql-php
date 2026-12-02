@@ -6,7 +6,10 @@ use GraphQL\Error\Error;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
+use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\CustomValidationRule;
 use GraphQL\Validator\Rules\QueryComplexity;
@@ -87,6 +90,26 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         yield 'saturates instead of overflowing' => ['query { ...F40 } ' . self::fragmentFanOut(40, 'QueryRoot', 'human { firstName }'), PHP_INT_MAX];
         yield 'skips complexity function above the limit' => ['query { human { dogs { ...F12 } } } ' . self::fragmentFanOut(12, 'Dog', 'name'), 16777217];
         yield 'skips overflowing complexity function' => ['query { human { dogs { ...F40 } } } ' . self::fragmentFanOut(40, 'Dog', 'name'), PHP_INT_MAX];
+    }
+
+    public function testCountsNegativeComplexityAsZero(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'credit' => [
+                        'type' => Type::string(),
+                        'complexity' => static fn (): int => -100,
+                    ],
+                    'cost' => Type::string(),
+                ],
+            ]),
+        ]);
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ credit a: cost b: cost }'), [new QueryComplexity(1)]);
+
+        self::assertSame([QueryComplexity::maxQueryComplexityErrorMessage(1, 2)], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
     }
 
     public function testAliasesQueries(): void

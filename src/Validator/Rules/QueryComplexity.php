@@ -181,7 +181,7 @@ class QueryComplexity extends QuerySecurityRule
                         return $childrenComplexity;
                     }
 
-                    return ($fieldDef->complexityFn)($childrenComplexity, $fieldArguments);
+                    return max(0, ($fieldDef->complexityFn)($childrenComplexity, $fieldArguments));
                 }
 
                 return self::saturatingAdd($childrenComplexity, 1);
