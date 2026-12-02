@@ -37,7 +37,11 @@ class QueryComplexity extends QuerySecurityRule
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
 
-    /** @phpstan-var ASTAndDefs */
+    /**
+     * @deprecated no longer filled, use fieldDefinition()
+     *
+     * @phpstan-var ASTAndDefs
+     */
     protected \ArrayObject $fieldNodeAndDefs;
 
     protected QueryValidationContext $context;

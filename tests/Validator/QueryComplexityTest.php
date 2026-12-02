@@ -50,6 +50,19 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->assertDocumentValidators($query, 2, 3);
     }
 
+    /** @dataProvider inlineFragmentComplexityFunctionProvider */
+    public function testAppliesComplexityFunctionInsideInlineFragment(string $query): void
+    {
+        $this->assertDocumentValidator($query, 11, [self::createFormattedError(11, 12)]);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function inlineFragmentComplexityFunctionProvider(): iterable
+    {
+        yield 'without type condition' => ['query { human { ... { dogs { name } } } }'];
+        yield 'with type condition' => ['query { human { ... on Human { dogs { name } } } }'];
+    }
+
     public function testTypelessInlineFragmentQueries(): void
     {
         $query = 'query MyQuery { human { ... { firstName } } }';
