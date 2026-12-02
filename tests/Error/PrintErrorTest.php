@@ -99,4 +99,32 @@ SourceB (2:10)
             FormattedError::printError($error)
         );
     }
+
+    public function testPadsLineNumbersUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            $error = new Error(
+                'Left padded first line number',
+                null,
+                new Source("*\n", 'Test', new SourceLocation(9, 1)),
+                [0]
+            );
+
+            self::assertSame(
+                'Left padded first line number
+
+Test (9:1)
+ 9: *
+    ^
+10: 
+',
+                FormattedError::printError($error)
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
 }

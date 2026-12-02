@@ -465,4 +465,36 @@ final class BlockStringTest extends TestCase
     {
         self::assertSame('a', BlockString::dedentBlockStringLines("\n    a\n"));
     }
+
+    public function testDedentsUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                "ab\ncd",
+                BlockString::dedentBlockStringLines("\n  ab\n  cd")
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testPrintsLongLineOnMultipleLinesUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            $longLine = str_repeat('a', 71);
+
+            self::assertSame(
+                "\"\"\"\n{$longLine}\n\"\"\"",
+                BlockString::print($longLine)
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
 }
