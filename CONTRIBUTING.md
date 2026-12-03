@@ -13,27 +13,37 @@ For smaller contributions use this workflow:
 
 1. Fork the project.
 2. Add your features and or bug fixes.
+   Decide how they behave by [the specification](https://spec.graphql.org/draft) first, then by [graphql-js](https://github.com/graphql/graphql-js), then by other implementations such as [graphql-java](https://github.com/graphql-java/graphql-java) or [graphql-ruby](https://github.com/rmosolgo/graphql-ruby).
+   Link the precedent you followed in the pull request description, and give the reason where PHP needs to differ.
 3. Add tests to ensure your changes work and will continue working.
-4. Check your changes using `composer check`.
+4. Check your changes using `make it`.
 5. Describe notable changes in the `## Changelog` section of the pull request description, not in [`CHANGELOG.md`](CHANGELOG.md).
 6. Send a pull request.
 
 ## Release a New Version
 
-Before you release a new version, make sure to familiarize yourself with:
+Releases follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
-- [Keep a Changelog](https://keepachangelog.com/en/1.0.0)
-- [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-- [Previous GitHub Releases](https://github.com/webonyx/graphql-php/releases)
+- A new feature is a minor release, e.g. v15.31.x to v15.32.0.
+- A bug fix or other change is a patch release, e.g. v15.31.1 to v15.31.2.
+- A breaking change waits for the next major release: label the pull request [`breaking change`](https://github.com/webonyx/graphql-php/labels/breaking%20change) and leave it open.
 
-To create a new release, follow these steps:
+Release each merged pull request:
 
-1. Copy the `## Changelog` sections of the pull requests merged since the last release, appending each pull request URL, add missing entries if needed
-2. Based on those entries and the previous version, define the next version number and add it to the [`CHANGELOG.md`](CHANGELOG.md)
-3. [Draft a new release](https://github.com/webonyx/graphql-php/releases/new)
-4. Add the version number as both tag and title
-5. Add the changelog entries as the description
-6. Publish the release
+1. Merge it with `gh pr merge --squash`, or `--rebase` when its history is already clean.
+2. Pull master.
+3. Add a section for the new version to [`CHANGELOG.md`](CHANGELOG.md) with the entries of the `## Changelog` section of the pull request description, each ending with the pull request URL.
+4. Commit and push it to master.
+5. Create the release with that section as its notes: `gh release create vX.Y.Z --repo=webonyx/graphql-php --title=vX.Y.Z --notes=<section>`.
+6. Thank the author on the pull request and link the release: `gh pr comment <number> --repo=webonyx/graphql-php --body="Thanks @<author>! Released as [vX.Y.Z](<url>)."`.
+
+A fix in a private security advisory fork (`webonyx/graphql-php-ghsa-*`) lands differently:
+
+1. Rebase it onto master and push it with `git push origin HEAD:master`.
+2. End its changelog entries with the advisory URL.
+3. Wait for the CI run of master to pass, then accept its benchmark counts as in [Running Benchmarks](#running-benchmarks).
+4. Release as in steps 3 to 5 above.
+5. Close the pull request in the fork and publish the advisory with the patched version.
 
 ## Setup
 
@@ -164,6 +174,13 @@ make bench-accept RUN=<run-id>
 ```
 
 Use `make bench-accept` instead of the accept command in the CI job summary, which assumes Tally runs outside Docker.
+
+When `Count benchmark instructions` fails on a pull request, check the latest run of the Benchmarks workflow on master first.
+If master fails the same benchmark, the counts on master need accepting, not your pull request.
+Otherwise find the cause, and accept only when the change is slower on purpose or faster.
+
+A private security advisory fork runs no CI.
+Run `make bench` there to spot regressions, and leave the expected numbers unchanged until the fix has landed on master.
 
 ## Documentation
 
