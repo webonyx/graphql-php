@@ -431,8 +431,7 @@ class ResolveInfo
             $this->fieldNodes,
             $this->variableValues,
             $this->fragments,
-            $options,
-            $this->maxLookAheadFields
+            ['maxLookAheadFields' => $this->maxLookAheadFields] + $options
         );
     }
 

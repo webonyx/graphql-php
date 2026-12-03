@@ -17,6 +17,10 @@ use GraphQL\Type\Schema;
  * @phpstan-type QueryPlanOptions array{
  *   groupImplementorFields?: bool,
  * }
+ * @phpstan-type QueryPlanConstructorOptions array{
+ *   groupImplementorFields?: bool,
+ *   maxLookAheadFields?: int,
+ * }
  * @phpstan-type AnalyzedFragment array{array<mixed>, array<string, mixed>}
  */
 class QueryPlan
@@ -56,20 +60,19 @@ class QueryPlan
      * @param iterable<FieldNode> $fieldNodes
      * @param array<string, mixed> $variableValues
      * @param array<string, FragmentDefinitionNode> $fragments
-     * @param QueryPlanOptions $options
-     * @param int $maxLookAheadFields How many fields, fragments and merged keys the analysis visits at most before it throws
+     * @param QueryPlanConstructorOptions $options
      *
      * @throws \Exception
      * @throws Error
      * @throws InvariantViolation
      */
-    public function __construct(ObjectType $parentType, Schema $schema, iterable $fieldNodes, array $variableValues, array $fragments, array $options = [], int $maxLookAheadFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS)
+    public function __construct(ObjectType $parentType, Schema $schema, iterable $fieldNodes, array $variableValues, array $fragments, array $options = [])
     {
         $this->schema = $schema;
         $this->variableValues = $variableValues;
         $this->fragments = $fragments;
         $this->groupImplementorFields = $options['groupImplementorFields'] ?? false;
-        $this->counter = new LookAheadCounter($maxLookAheadFields);
+        $this->counter = new LookAheadCounter($options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS);
         $this->analyzeQueryPlan($parentType, $fieldNodes);
     }
 
