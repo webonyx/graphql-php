@@ -240,18 +240,18 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'url',
-            'width',
-            'height',
+            'author',
             'name',
             'pic',
+            'url',
+            'width',
+            'image',
+            'height',
+            'replies',
+            'body',
             'id',
             'recentArticle',
             'title',
-            'body',
-            'author',
-            'image',
-            'replies',
         ];
 
         /** @var QueryPlan|null $queryPlan */
@@ -389,8 +389,8 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'woofs',
             'name',
+            'woofs',
         ];
 
         /** @var QueryPlan|null $queryPlan */
@@ -726,18 +726,18 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'url',
-            'width',
-            'height',
+            'author',
             'name',
             'pic',
+            'url',
+            'width',
+            'image',
+            'height',
+            'replies',
+            'body',
             'id',
             'recentArticle',
-            'body',
-            'author',
-            'replies',
             'title',
-            'image',
         ];
 
         $hasCalled = false;
@@ -966,7 +966,7 @@ final class QueryPlanTest extends TestCase
 
         $expectedReferencedTypes = ['ManualTransmission', 'AutomaticTransmission', 'Transmission', 'Car', 'Building', 'Item'];
 
-        $expectedReferencedFields = ['speed', 'overdrive', 'sportMode', 'mark', 'model', 'transmission', 'city', 'address', 'id', 'owner'];
+        $expectedReferencedFields = ['id', 'owner', 'mark', 'model', 'transmission', 'speed', 'overdrive', 'sportMode', 'city', 'address'];
 
         $expectedItemSubFields = ['id', 'owner'];
         $expectedBuildingSubFields = ['city', 'address'];
@@ -1367,5 +1367,59 @@ GRAPHQL;
         self::assertSame(['data' => ['entity' => null]], $result);
         self::assertInstanceOf(QueryPlan::class, $queryPlan);
         self::assertEquals($expectedQueryPlan, $queryPlan->queryPlan());
+    }
+
+    public function testQueryPlanKeepsArgumentsOfTheFirstExclusiveType(): void
+    {
+        $withDummy = new InterfaceType([
+            'name' => 'WithDummy',
+            'fields' => ['dummy' => Type::string()],
+        ]);
+        $withBoolean = new ObjectType([
+            'name' => 'WithBoolean',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::boolean()],
+                ],
+            ],
+        ]);
+        $withList = new ObjectType([
+            'name' => 'WithList',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::listOf(Type::int())],
+                ],
+            ],
+        ]);
+
+        $queryPlan = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $withDummy,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$queryPlan) {
+                            $queryPlan = $info->lookAhead();
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => [$withBoolean, $withList],
+        ]);
+
+        $result = GraphQL::executeQuery($schema, '{ root { ... on WithBoolean { x(a: true) } ... on WithList { x(a: [1]) } } }');
+
+        self::assertSame(['data' => ['root' => null]], $result->toArray());
+        self::assertInstanceOf(QueryPlan::class, $queryPlan);
+        self::assertSame(['a' => true], $queryPlan->queryPlan()['x']['args']);
     }
 }

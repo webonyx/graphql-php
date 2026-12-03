@@ -3,16 +3,21 @@
 namespace GraphQL\Tests\Type;
 
 use GraphQL\Error\Error;
+use GraphQL\Error\InvariantViolation;
+use GraphQL\Error\SyntaxError;
 use GraphQL\Executor\Executor;
 use GraphQL\GraphQL;
 use GraphQL\Language\Parser;
 use GraphQL\Tests\Type\TestClasses\CustomWithObject;
 use GraphQL\Tests\Type\TestClasses\MyCustomType;
 use GraphQL\Tests\Type\TestClasses\OtherCustom;
+use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\EnumType;
+use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\IntType;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\QueryPlan;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\StringType;
 use GraphQL\Type\Definition\Type;
@@ -22,6 +27,11 @@ use PHPUnit\Framework\TestCase;
 
 final class ResolveInfoTest extends TestCase
 {
+    private const FRAGMENT_CHAIN_LEVELS = 20;
+    private const BINARY_FRAGMENT_CHAIN_LEVELS = 24;
+    private const ENCLOSING_TYPE_COUNT = 50;
+    private const INNERMOST_SELECTION_COUNT = 2500;
+
     public function testGetFieldSelection(): void
     {
         $image = new ObjectType([
@@ -1401,5 +1411,975 @@ final class ResolveInfoTest extends TestCase
         self::assertInstanceOf(ResolveInfo::class, $seen);
         self::assertSame(['color' => 'RED'], $seen->rawVariableValues);
         self::assertSame(['color' => 'internal-red'], $seen->variableValues);
+    }
+
+    /**
+     * @param array<string, mixed> $expectedFieldSelection
+     * @param array<int, string> $expectedFieldSelectionWithAliasesKeys
+     * @param array<int, string> $expectedReferencedFields
+     *
+     * @dataProvider nestedFragmentChains
+     */
+    public function testLookAheadExpandsEachFragmentOncePerSelection(
+        string $document,
+        array $expectedFieldSelection,
+        array $expectedFieldSelectionWithAliasesKeys,
+        array $expectedReferencedFields
+    ): void {
+        $node = null;
+        $node = new ObjectType([
+            'name' => 'Node',
+            'fields' => static function () use (&$node): array {
+                return [
+                    'leaf' => ['type' => Type::string()],
+                    'a' => ['type' => $node],
+                ];
+            },
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $node,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse($document));
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        self::assertSame($expectedFieldSelection, $seen->getFieldSelection(1));
+        self::assertSame($expectedFieldSelectionWithAliasesKeys, array_keys($seen->getFieldSelectionWithAliases(self::FRAGMENT_CHAIN_LEVELS)));
+        self::assertSame($expectedReferencedFields, $seen->lookAhead()->getReferencedFields());
+        self::assertArrayHasKey('leaf', $seen->getFieldSelection(self::FRAGMENT_CHAIN_LEVELS));
+    }
+
+    /**
+     * @return iterable<array{
+     *     document: string,
+     *     expectedFieldSelection: array<string, mixed>,
+     *     expectedFieldSelectionWithAliasesKeys: array<int, string>,
+     *     expectedReferencedFields: array<int, string>,
+     * }>
+     */
+    public static function nestedFragmentChains(): iterable
+    {
+        yield 'each fragment spreads the previous one twice' => [
+            'document' => self::fragmentChain('...F%1$d ...F%1$d', self::FRAGMENT_CHAIN_LEVELS),
+            'expectedFieldSelection' => ['leaf' => true],
+            'expectedFieldSelectionWithAliasesKeys' => ['leaf'],
+            'expectedReferencedFields' => ['leaf'],
+        ];
+        yield 'each fragment selects the previous one twice in the same field' => [
+            'document' => self::fragmentChain('a { ...F%1$d } a { ...F%1$d } leaf', self::FRAGMENT_CHAIN_LEVELS),
+            'expectedFieldSelection' => ['a' => ['a' => true, 'leaf' => true], 'leaf' => true],
+            'expectedFieldSelectionWithAliasesKeys' => ['a', 'leaf'],
+            'expectedReferencedFields' => ['a', 'leaf'],
+        ];
+    }
+
+    private static function fragmentChain(string $fragmentBody, int $levels): string
+    {
+        $document = "{ root { ...F{$levels} } }\nfragment F0 on Node { leaf }\n";
+        foreach (range(1, $levels) as $level) {
+            $body = sprintf($fragmentBody, $level - 1);
+            $document .= "fragment F{$level} on Node { {$body} }\n";
+        }
+
+        return $document;
+    }
+
+    /** @dataProvider leafAndSubtreeOfOneFieldName */
+    public function testGetFieldSelectionKeepsSubtreeOverLeafOfSameFieldName(string $document): void
+    {
+        $nested = new ObjectType([
+            'name' => 'Nested',
+            'fields' => ['z' => Type::string()],
+        ]);
+        $withLeaf = new ObjectType([
+            'name' => 'WithLeaf',
+            'fields' => ['x' => Type::string()],
+        ]);
+        $withSubtree = new ObjectType([
+            'name' => 'WithSubtree',
+            'fields' => ['x' => $nested],
+        ]);
+
+        $fieldSelection = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => new UnionType([
+                            'name' => 'LeafOrSubtree',
+                            'types' => [$withLeaf, $withSubtree],
+                        ]),
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$fieldSelection) {
+                            $fieldSelection = $info->getFieldSelection(2);
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        GraphQL::executeQuery($schema, $document);
+
+        self::assertSame(['x' => ['z' => true]], $fieldSelection);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function leafAndSubtreeOfOneFieldName(): iterable
+    {
+        yield 'leaf first' => ['{ root { ... on WithLeaf { x } ... on WithSubtree { y: x { z } } } }'];
+        yield 'subtree first' => ['{ root { ... on WithSubtree { y: x { z } } ... on WithLeaf { x } } }'];
+    }
+
+    /**
+     * @param array<string, mixed> $expectedFieldSelection
+     *
+     * @dataProvider directFieldsAndSpreadsOfOneFieldName
+     */
+    public function testGetFieldSelectionKeepsSubtreeOverDirectLeafOfSameFieldName(string $document, array $expectedFieldSelection): void
+    {
+        $nested = new ObjectType([
+            'name' => 'Nested',
+            'fields' => ['z' => Type::string()],
+        ]);
+        $withDummy = new InterfaceType([
+            'name' => 'WithDummy',
+            'fields' => ['dummy' => Type::string()],
+        ]);
+        $queried = new ObjectType([
+            'name' => 'Queried',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'leafHere' => Type::string(),
+                'subtreeHere' => $nested,
+            ],
+        ]);
+        $other = new ObjectType([
+            'name' => 'Other',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'leafHere' => $nested,
+                'subtreeHere' => Type::string(),
+            ],
+        ]);
+
+        $fieldSelection = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $queried,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$fieldSelection) {
+                            $fieldSelection = $info->getFieldSelection(1);
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => [$other],
+        ]);
+
+        $result = GraphQL::executeQuery($schema, $document);
+
+        self::assertSame(['data' => ['root' => null]], $result->toArray());
+        self::assertSame($expectedFieldSelection, $fieldSelection);
+    }
+
+    /** @return iterable<string, array{document: string, expectedFieldSelection: array<string, mixed>}> */
+    public static function directFieldsAndSpreadsOfOneFieldName(): iterable
+    {
+        yield 'direct leaf after a spread subtree' => [
+            'document' => '{ root { ...OtherFields leafHere } } fragment OtherFields on WithDummy { ... on Other { y: leafHere { z } } }',
+            'expectedFieldSelection' => ['leafHere' => ['z' => true]],
+        ];
+        yield 'direct subtree after a spread leaf' => [
+            'document' => '{ root { ...OtherFields subtreeHere { z } } } fragment OtherFields on WithDummy { ... on Other { y: subtreeHere } }',
+            'expectedFieldSelection' => ['subtreeHere' => ['z' => true]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $expectedArguments
+     *
+     * @dataProvider argumentsOfExclusiveTypes
+     */
+    public function testGetFieldSelectionWithAliasesKeepsArgumentsOfTheFirstExclusiveType(string $document, array $expectedArguments): void
+    {
+        $withDummy = new InterfaceType([
+            'name' => 'WithDummy',
+            'fields' => ['dummy' => Type::string()],
+        ]);
+        $withBoolean = new ObjectType([
+            'name' => 'WithBoolean',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::boolean()],
+                ],
+            ],
+        ]);
+        $withList = new ObjectType([
+            'name' => 'WithList',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::listOf(Type::int())],
+                ],
+            ],
+        ]);
+
+        $fieldSelection = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $withDummy,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$fieldSelection) {
+                            $fieldSelection = $info->getFieldSelectionWithAliases();
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => [$withBoolean, $withList],
+        ]);
+
+        $result = GraphQL::executeQuery($schema, $document);
+
+        self::assertSame(['data' => ['root' => null]], $result->toArray());
+        self::assertIsArray($fieldSelection);
+        self::assertSame($expectedArguments, $fieldSelection['x']['x']['args']);
+    }
+
+    /** @return iterable<string, array{document: string, expectedArguments: array<string, mixed>}> */
+    public static function argumentsOfExclusiveTypes(): iterable
+    {
+        yield 'boolean true before a list' => [
+            'document' => '{ root { ... on WithBoolean { x(a: true) } ... on WithList { x(a: [1]) } } }',
+            'expectedArguments' => ['a' => true],
+        ];
+        yield 'null before a list' => [
+            'document' => '{ root { ... on WithBoolean { x(a: null) } ... on WithList { x(a: [1]) } } }',
+            'expectedArguments' => ['a' => null],
+        ];
+    }
+
+    /**
+     * @param callable(ResolveInfo): mixed $lookAhead
+     *
+     * @dataProvider lookAheadsOnExponentialSelections
+     */
+    public function testLookAheadThrowsPastMaxFields(callable $lookAhead, string $document): void
+    {
+        $seen = self::resolveInfoForBinaryNode($document);
+
+        $this->expectLookAheadLimitError();
+        $lookAhead($seen);
+    }
+
+    /** @return iterable<array{callable(ResolveInfo): mixed, string}> */
+    public static function lookAheadsOnExponentialSelections(): iterable
+    {
+        $lookAheads = [
+            'getFieldSelection' => static fn (ResolveInfo $info): array => $info->getFieldSelection(100),
+            'getFieldSelectionWithAliases' => static fn (ResolveInfo $info): array => $info->getFieldSelectionWithAliases(100),
+            'lookAhead' => static fn (ResolveInfo $info): QueryPlan => $info->lookAhead(),
+        ];
+        $documents = [
+            'fragment spread twice' => self::binaryFragmentChain('{ root { ...F%1$d ...F%1$d } }', 'a { ...F%1$d } b { ...F%1$d }', 'a { ...F%1$d } b { ...F%1$d }', self::BINARY_FRAGMENT_CHAIN_LEVELS),
+            'twin fragments' => self::binaryFragmentChain('{ root { ...F%1$d ...G%1$d } }', 'a { ...F%1$d } b { ...F%1$d }', 'a { ...G%1$d ...F%1$d } b { ...G%1$d }', self::BINARY_FRAGMENT_CHAIN_LEVELS),
+        ];
+
+        foreach ($lookAheads as $lookAheadName => $lookAhead) {
+            foreach ($documents as $documentName => $document) {
+                yield "{$lookAheadName} on {$documentName}" => [$lookAhead, $document];
+            }
+        }
+    }
+
+    /**
+     * @param callable(ResolveInfo): mixed $lookAhead
+     *
+     * @dataProvider lookAheadsTwoLevelsDeep
+     */
+    public function testLookAheadCountsEachUseOfASharedSelection(callable $lookAhead): void
+    {
+        $wide = new ObjectType([
+            'name' => 'Wide',
+            'fields' => self::fieldsOfType(Type::string(), 400),
+        ]);
+        $wrapper = new ObjectType([
+            'name' => 'Wrapper',
+            'fields' => ['wide' => ['type' => $wide]],
+        ]);
+        $holder = new ObjectType([
+            'name' => 'Holder',
+            'fields' => self::fieldsOfType($wrapper, 400),
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $holder,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        $sharingFields = self::numbered('s%1$d { ...WideFields }', 0, 399);
+        $wideFields = self::numbered('s%1$d', 0, 399);
+        Executor::execute($schema, Parser::parse("{ root { {$sharingFields} } } fragment WideFields on Wrapper { wide { {$wideFields} } }"));
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+
+        $this->expectLookAheadLimitError();
+        $lookAhead($seen);
+    }
+
+    /** @return iterable<array{callable(ResolveInfo): mixed}> */
+    public static function lookAheadsTwoLevelsDeep(): iterable
+    {
+        yield 'getFieldSelection' => [static fn (ResolveInfo $info): array => $info->getFieldSelection(2)];
+        yield 'getFieldSelectionWithAliases' => [static fn (ResolveInfo $info): array => $info->getFieldSelectionWithAliases(2)];
+        yield 'lookAhead' => [static fn (ResolveInfo $info): QueryPlan => $info->lookAhead()];
+    }
+
+    public function testGetFieldSelectionWithAliasesMergesAFieldAliasedArgsIntoAUnionMember(): void
+    {
+        $foo = new ObjectType([
+            'name' => 'Foo',
+            'fields' => [
+                'x' => ['type' => Type::string()],
+                'Foo' => ['type' => Type::string()],
+            ],
+        ]);
+        $bar = new ObjectType([
+            'name' => 'Bar',
+            'fields' => ['y' => ['type' => Type::string()]],
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => new UnionType(['name' => 'FooOrBar', 'types' => [$foo, $bar]]),
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse('{ root { ... on Foo { x } ...AliasedArgs } } fragment AliasedArgs on Foo { args: Foo }'));
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        self::assertSame(['type', 'selectionSet', 'args'], array_keys($seen->getFieldSelectionWithAliases(2)['Foo']));
+    }
+
+    public function testGetFieldSelectionWithAliasesCountsAFieldAliasedArgsInAReusedUnionMember(): void
+    {
+        $aliases = self::numbered('x%1$d: x', 1, 400);
+        $unionAliases = self::numbered('u%1$d: union { ...Members }', 1, 400);
+        $seen = self::resolveInfoForUnionWithSelfField("{ root { {$unionAliases} } }
+            fragment Members on FooOrBar { ... on Foo { x } ...AliasedArgs }
+            fragment AliasedArgs on Foo { args: Foo { {$aliases} } }");
+
+        $this->expectLookAheadLimitError();
+        $seen->getFieldSelectionWithAliases(3);
+    }
+
+    public function testGetFieldSelectionWithAliasesCountsAFieldAliasedArgsBelowAFieldAliasedSelectionSetInAReusedUnionMember(): void
+    {
+        $aliases = self::numbered('x%1$d: x', 1, 400);
+        $unionAliases = self::numbered('u%1$d: union { ...Members }', 1, 400);
+        $seen = self::resolveInfoForUnionWithSelfField("{ root { {$unionAliases} } }
+            fragment Members on FooOrBar { ... on Foo { x } ...AliasedSelectionSet }
+            fragment AliasedSelectionSet on Foo { selectionSet: Foo { args: Foo { {$aliases} } } }");
+
+        $this->expectLookAheadLimitError();
+        $seen->getFieldSelectionWithAliases(3);
+    }
+
+    public function testGetFieldSelectionWithAliasesMergesSubfieldsOfAFieldAliasedArgsInAUnionMember(): void
+    {
+        $seen = self::resolveInfoForUnionWithSelfField('{ root { union { ... on Foo { x } ...First ...Second } } }
+            fragment First on Foo { args: Foo { x } }
+            fragment Second on Foo { args: Foo { Foo { x } } }');
+
+        $union = $seen->getFieldSelectionWithAliases(3)['union']['union'];
+        self::assertSame(['x', 'Foo'], array_keys($union['unions']['Foo']['args']['selectionSet']));
+    }
+
+    public function testGetFieldSelectionWithAliasesMergesSubfieldsOfAFieldNamedArgsInAUnionMember(): void
+    {
+        $sub = new ObjectType([
+            'name' => 'Sub',
+            'fields' => [
+                'p' => ['type' => Type::string()],
+                'q' => ['type' => Type::string()],
+            ],
+        ]);
+        $member = new ObjectType([
+            'name' => 'Member',
+            'fields' => ['args' => ['type' => $sub]],
+        ]);
+        $holder = new ObjectType([
+            'name' => 'Holder',
+            'fields' => ['u' => ['type' => new UnionType(['name' => 'Members', 'types' => [$member]])]],
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $holder,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse('{ root { ...First ...Second } }
+            fragment First on Holder { u { ... on Member { args { p } } } }
+            fragment Second on Holder { u { ... on Member { args { q } } } }'));
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        $member = $seen->getFieldSelectionWithAliases(3)['u']['u']['unions']['Member'];
+        self::assertSame(['p', 'q'], array_keys($member['selectionSet']['args']['args']['selectionSet']));
+    }
+
+    public function testGetFieldSelectionWithAliasesCountsSpreadsOfEmptyFragments(): void
+    {
+        $chain = self::binaryFragmentChain('{ root { ...F%1$d } }', '...Empties a { ...F%1$d }', 'leaf', 400);
+        $empties = str_repeat('...Empty ', 400);
+        $seen = self::resolveInfoForBinaryNode("{$chain}fragment Empties on BinaryNode { {$empties} }\nfragment Empty on BinaryNode { __typename }");
+
+        $this->expectLookAheadLimitError();
+        $seen->getFieldSelectionWithAliases(400);
+    }
+
+    public function testGetFieldSelectionWithAliasesCoercesTheArgumentsOfEachFieldOnce(): void
+    {
+        $coercions = 0;
+        $counted = new CustomScalarType([
+            'name' => 'Counted',
+            'serialize' => static fn ($value) => $value,
+            'parseValue' => static fn ($value) => $value,
+            'parseLiteral' => static function () use (&$coercions): int {
+                ++$coercions;
+
+                return $coercions;
+            },
+        ]);
+        $node = null;
+        $node = new ObjectType([
+            'name' => 'BinaryNode',
+            'fields' => static function () use (&$node, $counted): array {
+                return [
+                    'leaf' => ['type' => Type::string()],
+                    'a' => ['type' => $node],
+                    'f' => [
+                        'type' => Type::string(),
+                        'args' => ['arg' => $counted],
+                    ],
+                ];
+            },
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $node,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        $chain = self::binaryFragmentChain('{ root { ...F%1$d } }', '...WithArgument a { ...F%1$d }', 'leaf', 20);
+        Executor::execute($schema, Parser::parse("{$chain}fragment WithArgument on BinaryNode { f(arg: 1) }"));
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+
+        $seen->getFieldSelectionWithAliases(20);
+        self::assertSame(1, $coercions);
+    }
+
+    public function testLookAheadAcceptsDeepSelectionsWithoutFragments(): void
+    {
+        $seen = self::resolveInfoForBinaryNode('{ root { ' . self::binaryTree(11) . ' } }');
+
+        self::assertSame(['leaf', 'a', 'b'], array_keys($seen->getFieldSelection(30)));
+        self::assertSame(['leaf', 'a', 'b'], array_keys($seen->getFieldSelectionWithAliases(30)));
+        self::assertSame(['leaf', 'a', 'b'], $seen->lookAhead()->subFields('BinaryNode'));
+    }
+
+    public function testLookAheadListsReferencedFieldsInDocumentOrder(): void
+    {
+        $queryPlan = self::resolveInfoForBinaryNode('{ root { a { leaf } ...B } } fragment B on BinaryNode { b }')->lookAhead();
+
+        self::assertSame(['a', 'leaf', 'b'], $queryPlan->subFields('BinaryNode'));
+        self::assertSame(['a', 'leaf', 'b'], $queryPlan->getReferencedFields());
+        self::assertSame(['BinaryNode'], $queryPlan->getReferencedTypes());
+    }
+
+    public function testLookAheadListsFieldsOfAnInterfaceFragmentInDocumentOrder(): void
+    {
+        $item = null;
+        $node = new InterfaceType([
+            'name' => 'Node',
+            'fields' => static function () use (&$item): array {
+                return [
+                    'leaf' => ['type' => Type::string()],
+                    'child' => ['type' => $item],
+                ];
+            },
+        ]);
+        $item = new ObjectType([
+            'name' => 'Item',
+            'interfaces' => [$node],
+            'fields' => static function () use (&$item): array {
+                return [
+                    'leaf' => ['type' => Type::string()],
+                    'child' => ['type' => $item],
+                    'name' => ['type' => Type::string()],
+                ];
+            },
+        ]);
+
+        $queryPlan = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $item,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$queryPlan) {
+                            $queryPlan = $info->lookAhead();
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => [$item],
+        ]);
+
+        Executor::execute($schema, Parser::parse('{ root { name ...ChildLeaf } } fragment ChildLeaf on Node { child { leaf } }'));
+
+        self::assertInstanceOf(QueryPlan::class, $queryPlan);
+        self::assertSame(['name', 'child', 'leaf'], $queryPlan->subFields('Item'));
+        self::assertSame(['name', 'child', 'leaf'], $queryPlan->getReferencedFields());
+        self::assertSame(['Item', 'Node'], $queryPlan->getReferencedTypes());
+    }
+
+    public function testLookAheadListsFieldsOfAReusedFragmentUnderEachEnclosingType(): void
+    {
+        $node = new InterfaceType([
+            'name' => 'Node',
+            'fields' => [
+                'name' => ['type' => Type::string()],
+                'label' => ['type' => Type::string()],
+            ],
+        ]);
+        $union = null;
+        $item = new ObjectType([
+            'name' => 'Item',
+            'interfaces' => [$node],
+            'fields' => static function () use (&$union, $node): array {
+                return [
+                    'name' => ['type' => Type::string()],
+                    'label' => ['type' => Type::string()],
+                    'node' => ['type' => $node],
+                    'union' => ['type' => $union],
+                ];
+            },
+        ]);
+        $union = new UnionType(['name' => 'ItemUnion', 'types' => [$item]]);
+
+        $queryPlan = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $item,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$queryPlan) {
+                            $queryPlan = $info->lookAhead();
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse('{ root { node { ...Named } union { ...Named } ... on Node { ...Named label } } } fragment Named on Node { name }'));
+
+        self::assertInstanceOf(QueryPlan::class, $queryPlan);
+        self::assertSame(['name', 'label'], $queryPlan->subFields('Node'));
+        self::assertSame(['name'], $queryPlan->subFields('ItemUnion'));
+        self::assertSame(['node', 'union', 'name', 'label'], $queryPlan->subFields('Item'));
+    }
+
+    /** @dataProvider selectionsInsideManyEnclosingTypes */
+    public function testLookAheadCountsTheTypesEnclosingAFragment(string $innermostSelection): void
+    {
+        $seen = self::resolveInfoInsideManyEnclosingTypes($innermostSelection);
+
+        $this->expectLookAheadLimitError();
+        $seen->lookAhead();
+    }
+
+    public function testLookAheadKeepsTheTypesEnclosingFragmentsThatAddNoType(): void
+    {
+        $sameTypeFragments = str_repeat('... { __typename } ', self::INNERMOST_SELECTION_COUNT);
+        $emptySpreads = str_repeat('...Typename ', self::INNERMOST_SELECTION_COUNT);
+        $seen = self::resolveInfoInsideManyEnclosingTypes("{$sameTypeFragments} {$emptySpreads} ... { id }", 'fragment Typename on Node { __typename }');
+
+        self::assertSame(['id'], $seen->lookAhead()->subFields('T0'));
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws InvariantViolation
+     * @throws SyntaxError
+     */
+    private static function resolveInfoInsideManyEnclosingTypes(string $innermostSelection, string $fragments = ''): ResolveInfo
+    {
+        $node = new InterfaceType([
+            'name' => 'Node',
+            'fields' => ['id' => ['type' => Type::string()]],
+        ]);
+        $implementors = array_map(
+            static fn (int $index): ObjectType => new ObjectType([
+                'name' => "T{$index}",
+                'interfaces' => [$node],
+                'fields' => ['id' => ['type' => Type::string()]],
+            ]),
+            range(0, self::ENCLOSING_TYPE_COUNT - 1)
+        );
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $node,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => $implementors,
+        ]);
+
+        $opening = self::numbered('... on Node { ... on T%1$d {', 0, self::ENCLOSING_TYPE_COUNT - 1);
+        $closing = str_repeat(' } }', self::ENCLOSING_TYPE_COUNT);
+        Executor::execute($schema, Parser::parse("{ root { {$opening} {$innermostSelection} {$closing} } } {$fragments}"));
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+
+        return $seen;
+    }
+
+    /** @return iterable<array{string}> */
+    public static function selectionsInsideManyEnclosingTypes(): iterable
+    {
+        yield 'many fields' => [self::numbered('x%1$d: id', 1, self::INNERMOST_SELECTION_COUNT)];
+        yield 'many fragments' => [str_repeat('... on Node { __typename } ', self::INNERMOST_SELECTION_COUNT)];
+    }
+
+    private function expectLookAheadLimitError(): void
+    {
+        $this->expectException(Error::class);
+        $maxFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS;
+        $this->expectExceptionMessage("Look-ahead exceeded the maximum number of fields: {$maxFields}.");
+    }
+
+    /** Joins $format with %1$d replaced by each number from $first to $last. */
+    private static function numbered(string $format, int $first, int $last): string
+    {
+        $numbers = range($first, $last);
+        $selections = array_map(
+            static fn (int $number): string => sprintf($format, $number),
+            $numbers
+        );
+
+        return implode(' ', $selections);
+    }
+
+    private static function binaryTree(int $depth): string
+    {
+        if ($depth === 0) {
+            return 'leaf';
+        }
+
+        $subtree = self::binaryTree($depth - 1);
+
+        return "leaf a { {$subtree} } b { {$subtree} }";
+    }
+
+    private static function binaryFragmentChain(string $operation, string $fragmentF, string $fragmentG, int $levels): string
+    {
+        $topOperation = sprintf($operation, $levels);
+        $document = "{$topOperation}\nfragment F0 on BinaryNode { leaf }\nfragment G0 on BinaryNode { leaf }\n";
+        foreach (range(1, $levels) as $level) {
+            $bodyF = sprintf($fragmentF, $level - 1);
+            $bodyG = sprintf($fragmentG, $level - 1);
+            $document .= "fragment F{$level} on BinaryNode { {$bodyF} }\n";
+            $document .= "fragment G{$level} on BinaryNode { {$bodyG} }\n";
+        }
+
+        return $document;
+    }
+
+    public function testLookAheadAcceptsManyDisjointFragmentSpreads(): void
+    {
+        $wide = new ObjectType([
+            'name' => 'Wide',
+            'fields' => self::fieldsOfType(Type::string(), 1500),
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $wide,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse(self::disjointFragmentSpreads(150, 10)));
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        self::assertCount(1500, $seen->getFieldSelection());
+        self::assertCount(1500, $seen->getFieldSelectionWithAliases());
+        self::assertCount(1500, $seen->lookAhead()->getReferencedFields());
+    }
+
+    /** @return array<string, array{type: Type}> */
+    private static function fieldsOfType(Type $type, int $count): array
+    {
+        $fields = [];
+        foreach (range(0, $count - 1) as $index) {
+            $fields["s{$index}"] = ['type' => $type];
+        }
+
+        return $fields;
+    }
+
+    private static function disjointFragmentSpreads(int $fragmentCount, int $fieldsPerFragment): string
+    {
+        $spreads = [];
+        $fragments = [];
+        foreach (range(0, $fragmentCount - 1) as $fragmentIndex) {
+            $spreads[] = "...C{$fragmentIndex}";
+            $fragmentFields = [];
+            foreach (range(0, $fieldsPerFragment - 1) as $fieldOffset) {
+                $fieldIndex = $fragmentIndex * $fieldsPerFragment + $fieldOffset;
+                $fragmentFields[] = "s{$fieldIndex}";
+            }
+            $fragmentBody = implode(' ', $fragmentFields);
+            $fragments[] = "fragment C{$fragmentIndex} on Wide { {$fragmentBody} }";
+        }
+        $operationBody = implode(' ', $spreads);
+        $fragmentDefinitions = implode("\n", $fragments);
+
+        return "{ root { {$operationBody} } }\n{$fragmentDefinitions}";
+    }
+
+    public function testLookAheadCountsAListArgumentOfRepeatedFragmentsOnce(): void
+    {
+        $node = new ObjectType([
+            'name' => 'Node',
+            'fields' => [
+                'byIds' => [
+                    'type' => Type::string(),
+                    'args' => ['ids' => Type::listOf(Type::int())],
+                ],
+            ],
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $node,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        $ids = range(1, 50000);
+        Executor::execute(
+            $schema,
+            Parser::parse('query ($ids: [Int]) { root { ...ById ...ById ...ById } } fragment ById on Node { byIds(ids: $ids) }'),
+            null,
+            null,
+            ['ids' => $ids]
+        );
+
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+        self::assertSame($ids, $seen->lookAhead()->queryPlan()['byIds']['args']['ids']);
+        self::assertSame($ids, $seen->getFieldSelectionWithAliases()['byIds']['byIds']['args']['ids']);
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws InvariantViolation
+     * @throws SyntaxError
+     */
+    private static function resolveInfoForUnionWithSelfField(string $document): ResolveInfo
+    {
+        $foo = null;
+        $foo = new ObjectType([
+            'name' => 'Foo',
+            'fields' => static function () use (&$foo): array {
+                return [
+                    'x' => ['type' => Type::string()],
+                    'Foo' => ['type' => $foo],
+                ];
+            },
+        ]);
+        $bar = new ObjectType([
+            'name' => 'Bar',
+            'fields' => ['y' => ['type' => Type::string()]],
+        ]);
+        $holder = new ObjectType([
+            'name' => 'Holder',
+            'fields' => ['union' => ['type' => new UnionType(['name' => 'FooOrBar', 'types' => [$foo, $bar]])]],
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $holder,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse($document));
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+
+        return $seen;
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws InvariantViolation
+     * @throws SyntaxError
+     */
+    private static function resolveInfoForBinaryNode(string $document): ResolveInfo
+    {
+        $node = null;
+        $node = new ObjectType([
+            'name' => 'BinaryNode',
+            'fields' => static function () use (&$node): array {
+                return [
+                    'leaf' => ['type' => Type::string()],
+                    'a' => ['type' => $node],
+                    'b' => ['type' => $node],
+                ];
+            },
+        ]);
+
+        $seen = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $node,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$seen) {
+                            $seen = $info;
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        Executor::execute($schema, Parser::parse($document));
+        self::assertInstanceOf(ResolveInfo::class, $seen);
+
+        return $seen;
     }
 }
