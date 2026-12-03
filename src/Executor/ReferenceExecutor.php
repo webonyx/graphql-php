@@ -120,7 +120,6 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
-            $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
             $options,
         );
 
@@ -159,7 +158,6 @@ class ReferenceExecutor implements ExecutorImplementation
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS,
         array $options = []
     ) {
         /** @var list<Error> $errors */
@@ -212,7 +210,7 @@ class ReferenceExecutor implements ExecutorImplementation
                 $schema,
                 $operation->variableDefinitions,
                 $rawVariableValues,
-                $maxCoercionErrors
+                $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;
