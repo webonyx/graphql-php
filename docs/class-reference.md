@@ -6,6 +6,7 @@ See [related documentation](executing-queries.md).
 ```php
 @phpstan-import-type ArgsMapper from Executor
 @phpstan-import-type FieldResolver from Executor
+@phpstan-import-type ExecutionOptions from Executor
 ```
 
 @see \GraphQL\Tests\GraphQLTest
@@ -52,12 +53,16 @@ See [related documentation](executing-queries.md).
  *    A set of rules for query validation step. Default value is all available rules.
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
+ * executionOptions:
+ *    Options for the execution step, see ExecutionOptions in Executor.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
  * @param mixed $contextValue
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules
+ *
+ * @phpstan-param ExecutionOptions $executionOptions
  *
  * @api
  *
@@ -72,7 +77,8 @@ static function executeQuery(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    array $executionOptions = []
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -87,6 +93,8 @@ static function executeQuery(
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
  *
+ * @phpstan-param ExecutionOptions $executionOptions
+ *
  * @api
  *
  * @throws \Exception
@@ -100,7 +108,8 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    array $executionOptions = []
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -581,6 +590,8 @@ public $rawVariableValues;
  *
  * @param int $depth How many levels to include in the output beyond the first
  *
+ * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+ *
  * @return array<string, mixed>
  *
  * @api
@@ -708,7 +719,7 @@ function getFieldSelection(int $depth = 0): array
  * @param int $depth How many levels to include in the output beyond the first
  *
  * @throws \Exception
- * @throws Error
+ * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
  * @throws InvariantViolation
  *
  * @return array<string, mixed>
@@ -1695,8 +1706,15 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 ```php
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
-@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable): ExecutorImplementation
+@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
+@phpstan-type ExecutionOptions array{
+  maxCoercionErrors?: int,
+}
 ```
+
+- **maxCoercionErrors**:
+  Variable coercion aborts with an additional error once it finds more errors than this.
+  Defaults to 50.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -1714,6 +1732,7 @@ Implements the "Evaluating requests" section of the GraphQL specification.
  * @param array<string, mixed>|null $variableValues
  *
  * @phpstan-param FieldResolver|null $fieldResolver
+ * @phpstan-param ExecutionOptions $options
  *
  * @api
  *
@@ -1726,7 +1745,8 @@ static function execute(
     $contextValue = null,
     ?array $variableValues = null,
     ?string $operationName = null,
-    ?callable $fieldResolver = null
+    ?callable $fieldResolver = null,
+    array $options = []
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -1743,6 +1763,7 @@ static function execute(
  *
  * @phpstan-param FieldResolver|null $fieldResolver
  * @phpstan-param ArgsMapper|null $argsMapper
+ * @phpstan-param ExecutionOptions $options
  *
  * @api
  */
@@ -1755,7 +1776,8 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?callable $argsMapper = null
+    ?callable $argsMapper = null,
+    array $options = []
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -2533,6 +2555,7 @@ Usage example:
 
 ```php
 @phpstan-import-type ErrorsHandler from ExecutionResult
+@phpstan-import-type ExecutionOptions from Executor
 @phpstan-import-type ErrorFormatter from ExecutionResult
 ```
 
@@ -2632,6 +2655,17 @@ function setDebugFlag(int $debugFlag = 'GraphQL\\Error\\DebugFlag::INCLUDE_DEBUG
  * @api
  */
 function setQueryBatching(bool $enableBatching): self
+```
+
+```php
+/**
+ * Options for the execution step, see ExecutionOptions in Executor.
+ *
+ * @phpstan-param ExecutionOptions $executionOptions
+ *
+ * @api
+ */
+function setExecutionOptions(array $executionOptions): self
 ```
 
 ## GraphQL\Server\Helper

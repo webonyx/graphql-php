@@ -128,21 +128,25 @@ final class ExecutorLazySchemaTest extends TestCase
         Warning::suppress(Warning::WARNING_FULL_SCHEMA_SCAN);
         $result = Executor::execute($schema, Parser::parse($query));
         self::assertEquals($expected, $result);
+
         Warning::enable(Warning::WARNING_FULL_SCHEMA_SCAN);
-
         $warnings = [];
-        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        }, \E_USER_WARNING);
+        Warning::setWarningHandler(static function (string $message, int $warningId) use (&$warnings): void {
+            $warnings[] = [$message, $warningId];
+        });
         try {
-            Executor::execute($schema, Parser::parse($query));
+            $result = Executor::execute($schema, Parser::parse($query));
         } finally {
-            restore_error_handler();
+            Warning::setWarningHandler();
         }
-
-        self::assertSame(['GraphQL Interface Type `Pet` returned `null` from its `resolveType` function for value: instance of GraphQL\Tests\Executor\TestClasses\Dog. Switching to slow resolution method using `isTypeOf` of all possible implementations. It requires full schema scan and degrades query performance significantly. Make sure your `resolveType` function always returns a valid implementation or throws.'], $warnings);
+        self::assertEquals($expected, $result);
+        self::assertContains(
+            [
+                'GraphQL Interface Type `Pet` returned `null` from its `resolveType` function for value: instance of GraphQL\Tests\Executor\TestClasses\Dog. Switching to slow resolution method using `isTypeOf` of all possible implementations. It requires full schema scan and degrades query performance significantly. Make sure your `resolveType` function always returns a valid implementation or throws.',
+                Warning::WARNING_FULL_SCHEMA_SCAN,
+            ],
+            $warnings
+        );
     }
 
     public function testHintsOnConflictingTypeInstancesInDefinitions(): void

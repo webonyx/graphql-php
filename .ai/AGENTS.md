@@ -36,11 +36,13 @@ The following elements are part of the stable public API:
 - Elements marked with `@api` in PHPDoc
 - Constants listed in `/docs/class-reference.md`, generated for classes with `'constants' => true` in `generate-class-reference.php`
 
+Subclasses that override methods are not covered, so adding an optional parameter is not a breaking change.
+
 ## Code and Testing Expectations
 
 - Before designing a fix or feature, read how graphql-js handles it and follow it where it fits PHP; check other implementations when graphql-js has no answer.
 - Preserve backward compatibility for public APIs unless explicitly requested.
-- Add or update tests when behavior changes.
+- Add or update tests when behavior changes, in the existing test class covering the code under test, such as `tests/Language/BlockStringTest.php` for `src/Language/BlockString.php`.
 - Keep changes focused and minimal.
 - Run `make stan` and `make test` for behavioral changes.
 - Use `make fix` for style/refactoring consistency when needed.

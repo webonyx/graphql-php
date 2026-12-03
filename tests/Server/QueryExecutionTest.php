@@ -77,6 +77,16 @@ final class QueryExecutionTest extends ServerTestCase
         return $result;
     }
 
+    public function testPassesExecutionOptions(): void
+    {
+        $this->config->setExecutionOptions(['maxCoercionErrors' => 1]);
+
+        $result = $this->executeQuery('query($a: String!, $b: String!) { a: fieldWithArg(arg: $a) b: fieldWithArg(arg: $b) }');
+
+        self::assertCount(2, $result->errors);
+        self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
+    }
+
     public function testReturnsSyntaxErrors(): void
     {
         $query = '{f1';

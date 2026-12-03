@@ -84,7 +84,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /** @return iterable<array<string>> */
-    public function fragmentQueriesOnRootProvider(): iterable
+    public static function fragmentQueriesOnRootProvider(): iterable
     {
         yield ['fragment humanFragment on QueryRoot { human { dogs { name } } } query { ...humanFragment }'];
         yield ['query { ...humanFragment } fragment humanFragment on QueryRoot { human { dogs { name } } }'];

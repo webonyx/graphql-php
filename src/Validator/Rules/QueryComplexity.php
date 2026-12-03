@@ -29,6 +29,8 @@ class QueryComplexity extends QuerySecurityRule
     /** @var array<string, mixed> */
     protected array $rawVariableValues = [];
 
+    private int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
+
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
 
@@ -276,7 +278,8 @@ class QueryComplexity extends QuerySecurityRule
         [$errors, $variableValues] = Values::getVariableValues(
             $this->context->getSchema(),
             $this->variableDefs,
-            $this->getRawVariableValues()
+            $this->getRawVariableValues(),
+            $this->maxCoercionErrors
         );
         if ($errors !== null && $errors !== []) {
             $this->variableCoercionFailed = true;
@@ -301,6 +304,11 @@ class QueryComplexity extends QuerySecurityRule
     public function setRawVariableValues(?array $rawVariableValues = null): void
     {
         $this->rawVariableValues = $rawVariableValues ?? [];
+    }
+
+    public function setMaxCoercionErrors(int $maxCoercionErrors): void
+    {
+        $this->maxCoercionErrors = $maxCoercionErrors;
     }
 
     /**

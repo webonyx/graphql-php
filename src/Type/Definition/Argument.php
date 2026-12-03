@@ -85,11 +85,7 @@ class Argument
     /** @return Type&InputType */
     public function getType(): Type
     {
-        if (! isset($this->type)) {
-            $this->type = Schema::resolveType($this->config['type']);
-        }
-
-        return $this->type;
+        return $this->type ??= Schema::resolveType($this->config['type']);
     }
 
     public function defaultValueExists(): bool

@@ -65,6 +65,25 @@ use GraphQL\Validator\DocumentValidator;
 $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
 ```
 
+## Variable Coercion Error Limit
+
+Each variable coercion error uses memory, so a variables payload with many invalid values can exhaust it.
+By default, coercion aborts after 50 errors and adds the error `Too many errors processing variables, error limit reached. Execution aborted.`.
+Each error message prints the invalid value in front of the reason, cut to 1000 characters.
+The reason of a scalar or enum error still names the value in full.
+To change the limit, pass the `maxCoercionErrors` execution option:
+
+```php
+use GraphQL\GraphQL;
+use GraphQL\Server\ServerConfig;
+
+GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null, ['maxCoercionErrors' => 20]);
+
+ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
+```
+
+`GraphQL::executeQuery()` and `StandardServer` also apply the limit to the variable coercion of the `QueryComplexity` rule.
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
