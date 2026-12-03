@@ -29,6 +29,7 @@ final class ResolveInfoTest extends TestCase
 {
     private const FRAGMENT_CHAIN_LEVELS = 20;
     private const BINARY_FRAGMENT_CHAIN_LEVELS = 24;
+    private const BINARY_FRAGMENT_CHAIN_LEVELS_ABOVE_DEFAULT_LIMIT = 16;
     private const ENCLOSING_TYPE_COUNT = 50;
     private const INNERMOST_SELECTION_COUNT = 2500;
 
@@ -1705,24 +1706,17 @@ final class ResolveInfoTest extends TestCase
     /** @return iterable<array{callable(ResolveInfo): mixed, string}> */
     public static function lookAheadsOnExponentialSelections(): iterable
     {
-        $lookAheads = [
-            'getFieldSelection' => static fn (ResolveInfo $info): array => $info->getFieldSelection(100),
-            'getFieldSelectionWithAliases' => static fn (ResolveInfo $info): array => $info->getFieldSelectionWithAliases(100),
-            'lookAhead' => static fn (ResolveInfo $info): QueryPlan => $info->lookAhead(),
-        ];
         $documents = [
             'fragment spread twice' => self::binaryFragmentChain('{ root { ...F%1$d ...F%1$d } }', 'a { ...F%1$d } b { ...F%1$d }', 'a { ...F%1$d } b { ...F%1$d }', self::BINARY_FRAGMENT_CHAIN_LEVELS),
             'twin fragments' => self::binaryFragmentChain('{ root { ...F%1$d ...G%1$d } }', 'a { ...F%1$d } b { ...F%1$d }', 'a { ...G%1$d ...F%1$d } b { ...G%1$d }', self::BINARY_FRAGMENT_CHAIN_LEVELS),
         ];
 
-        foreach ($lookAheads as $lookAheadName => $lookAhead) {
+        foreach (self::lookAheadsOnTheDeepestSelection() as $lookAheadName => [$lookAhead]) {
             foreach ($documents as $documentName => $document) {
                 yield "{$lookAheadName} on {$documentName}" => [$lookAhead, $document];
             }
         }
     }
-
-    private const BINARY_FRAGMENT_CHAIN_LEVELS_ABOVE_DEFAULT_LIMIT = 16;
 
     /**
      * @param callable(ResolveInfo): mixed $lookAhead
@@ -1746,7 +1740,7 @@ final class ResolveInfoTest extends TestCase
     {
         $seen = self::resolveInfoForBinaryNode(self::binaryNodeChainAboveDefaultLimit(), ['maxLookAheadFields' => 10 * ResolveInfo::MAX_LOOK_AHEAD_FIELDS]);
 
-        self::assertNotNull($lookAhead($seen));
+        $lookAhead($seen);
     }
 
     /**

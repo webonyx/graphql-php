@@ -590,7 +590,7 @@ public $rawVariableValues;
  *
  * @param int $depth How many levels to include in the output beyond the first
  *
- * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
  *
  * @return array<string, mixed>
  *
@@ -719,7 +719,7 @@ function getFieldSelection(int $depth = 0): array
  * @param int $depth How many levels to include in the output beyond the first
  *
  * @throws \Exception
- * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
  * @throws InvariantViolation
  *
  * @return array<string, mixed>

@@ -6,6 +6,7 @@ use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaConfig;
@@ -42,6 +43,29 @@ final class GraphQLTest extends TestCase
 
         self::assertCount(2, $result->errors);
         self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
+    }
+
+    public function testExecuteQueryPassesMaxLookAheadFieldsToResolveInfo(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => new ObjectType([
+                            'name' => 'Root',
+                            'fields' => ['a' => Type::string(), 'b' => Type::string()],
+                        ]),
+                        'resolve' => static fn ($_, array $__, $___, ResolveInfo $info): array => $info->getFieldSelection(),
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = GraphQL::executeQuery($schema, '{ root { a b } }', null, null, null, null, null, null, ['maxLookAheadFields' => 1]);
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Look-ahead exceeded the maximum number of fields: 1.', $result->errors[0]->getMessage());
     }
 
     public function testExecuteQueryPassesMaxCoercionErrorsToQueryComplexity(): void
