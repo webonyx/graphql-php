@@ -590,7 +590,7 @@ public $rawVariableValues;
  *
  * @param int $depth How many levels to include in the output beyond the first
  *
- * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
  *
  * @return array<string, mixed>
  *
@@ -719,7 +719,7 @@ function getFieldSelection(int $depth = 0): array
  * @param int $depth How many levels to include in the output beyond the first
  *
  * @throws \Exception
- * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
  * @throws InvariantViolation
  *
  * @return array<string, mixed>
@@ -1709,12 +1709,16 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 @phpstan-type ExecutionOptions array{
   maxCoercionErrors?: int,
+  maxLookAheadFields?: int,
 }
 ```
 
 - **maxCoercionErrors**:
   Variable coercion aborts with an additional error once it finds more errors than this.
   Defaults to 50.
+- **maxLookAheadFields**:
+  `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
+  Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 

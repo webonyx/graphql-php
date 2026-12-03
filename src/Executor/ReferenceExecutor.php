@@ -121,6 +121,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
             $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
+            $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS,
         );
 
         if (is_array($exeContext)) {
@@ -157,7 +158,8 @@ class ReferenceExecutor implements ExecutorImplementation
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS
+        int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS,
+        int $maxLookAheadFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS
     ) {
         /** @var list<Error> $errors */
         $errors = [];
@@ -236,7 +238,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper,
             $promiseAdapter,
-            $rawVariableValues
+            $rawVariableValues,
+            $maxLookAheadFields
         );
     }
 
@@ -648,7 +651,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->operation,
             $exeContext->variableValues,
             $unaliasedPath,
-            $exeContext->rawVariableValues
+            $exeContext->rawVariableValues,
+            $exeContext->maxLookAheadFields
         );
 
         $resolveFn = $fieldDef->resolveFn

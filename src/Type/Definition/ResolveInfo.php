@@ -148,6 +148,8 @@ class ResolveInfo
      */
     public ?array $rawVariableValues = null;
 
+    protected int $maxLookAheadFields;
+
     /**
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
@@ -156,6 +158,7 @@ class ResolveInfo
      * @param array<string, mixed> $variableValues
      * @param list<string|int> $unaliasedPath
      * @param array<string, mixed>|null $rawVariableValues
+     * @param int $maxLookAheadFields How many fields, fragments and merged keys a look-ahead visits at most before it throws
      *
      * @phpstan-param Path $path
      * @phpstan-param Path $unaliasedPath
@@ -171,7 +174,8 @@ class ResolveInfo
         OperationDefinitionNode $operation,
         array $variableValues,
         array $unaliasedPath = [],
-        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
+        ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
+        int $maxLookAheadFields = self::MAX_LOOK_AHEAD_FIELDS
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
@@ -186,6 +190,7 @@ class ResolveInfo
         $this->operation = $operation;
         $this->variableValues = $variableValues;
         $this->rawVariableValues = $rawVariableValues;
+        $this->maxLookAheadFields = $maxLookAheadFields;
     }
 
     /**
@@ -219,7 +224,7 @@ class ResolveInfo
      *
      * @param int $depth How many levels to include in the output beyond the first
      *
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
      *
      * @return array<string, mixed>
      *
@@ -229,7 +234,7 @@ class ResolveInfo
     {
         $fields = [];
         $foldedFragments = [];
-        $counter = new LookAheadCounter();
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
@@ -364,7 +369,7 @@ class ResolveInfo
      * @param int $depth How many levels to include in the output beyond the first
      *
      * @throws \Exception
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
      * @throws InvariantViolation
      *
      * @return array<string, mixed>
@@ -376,7 +381,7 @@ class ResolveInfo
         $fields = [];
         $foldedFragments = [];
         $argumentValues = [];
-        $counter = new LookAheadCounter();
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
@@ -407,7 +412,7 @@ class ResolveInfo
      * @param QueryPlanOptions $options
      *
      * @throws \Exception
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more than the look-ahead limit, self::MAX_LOOK_AHEAD_FIELDS by default, of fields, fragments and merged keys
      * @throws InvariantViolation
      */
     public function lookAhead(array $options = []): QueryPlan
@@ -418,7 +423,8 @@ class ResolveInfo
             $this->fieldNodes,
             $this->variableValues,
             $this->fragments,
-            $options
+            $options,
+            $this->maxLookAheadFields
         );
     }
 

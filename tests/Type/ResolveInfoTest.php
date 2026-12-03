@@ -1722,6 +1722,60 @@ final class ResolveInfoTest extends TestCase
         }
     }
 
+    private const BINARY_FRAGMENT_CHAIN_LEVELS_ABOVE_DEFAULT_LIMIT = 16;
+
+    /**
+     * @param callable(ResolveInfo): mixed $lookAhead
+     *
+     * @dataProvider lookAheadsOnTheDeepestSelection
+     */
+    public function testLookAheadRejectsASelectionAboveTheDefaultLimit(callable $lookAhead): void
+    {
+        $seen = self::resolveInfoForBinaryNode(self::binaryNodeChainAboveDefaultLimit());
+
+        $this->expectLookAheadLimitError();
+        $lookAhead($seen);
+    }
+
+    /**
+     * @param callable(ResolveInfo): mixed $lookAhead
+     *
+     * @dataProvider lookAheadsOnTheDeepestSelection
+     */
+    public function testMaxLookAheadFieldsOptionLetsALookAheadPassTheDefaultLimit(callable $lookAhead): void
+    {
+        $seen = self::resolveInfoForBinaryNode(self::binaryNodeChainAboveDefaultLimit(), ['maxLookAheadFields' => 10 * ResolveInfo::MAX_LOOK_AHEAD_FIELDS]);
+
+        self::assertNotNull($lookAhead($seen));
+    }
+
+    /**
+     * @param callable(ResolveInfo): mixed $lookAhead
+     *
+     * @dataProvider lookAheadsOnTheDeepestSelection
+     */
+    public function testMaxLookAheadFieldsOptionCanLowerTheLimit(callable $lookAhead): void
+    {
+        $seen = self::resolveInfoForBinaryNode('{ root { a { a { b { leaf } } } } }', ['maxLookAheadFields' => 3]);
+
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Look-ahead exceeded the maximum number of fields: 3.');
+        $lookAhead($seen);
+    }
+
+    /** @return iterable<array{callable(ResolveInfo): mixed}> */
+    public static function lookAheadsOnTheDeepestSelection(): iterable
+    {
+        yield 'getFieldSelection' => [static fn (ResolveInfo $info): array => $info->getFieldSelection(100)];
+        yield 'getFieldSelectionWithAliases' => [static fn (ResolveInfo $info): array => $info->getFieldSelectionWithAliases(100)];
+        yield 'lookAhead' => [static fn (ResolveInfo $info): QueryPlan => $info->lookAhead()];
+    }
+
+    private static function binaryNodeChainAboveDefaultLimit(): string
+    {
+        return self::binaryFragmentChain('{ root { ...F%1$d } }', 'a { ...F%1$d } b { ...F%1$d }', 'leaf', self::BINARY_FRAGMENT_CHAIN_LEVELS_ABOVE_DEFAULT_LIMIT);
+    }
+
     /**
      * @param callable(ResolveInfo): mixed $lookAhead
      *
@@ -2342,11 +2396,13 @@ final class ResolveInfoTest extends TestCase
     }
 
     /**
+     * @param array<string, int> $executionOptions
+     *
      * @throws \JsonException
      * @throws InvariantViolation
      * @throws SyntaxError
      */
-    private static function resolveInfoForBinaryNode(string $document): ResolveInfo
+    private static function resolveInfoForBinaryNode(string $document, array $executionOptions = []): ResolveInfo
     {
         $node = null;
         $node = new ObjectType([
@@ -2377,7 +2433,7 @@ final class ResolveInfoTest extends TestCase
             ]),
         ]);
 
-        Executor::execute($schema, Parser::parse($document));
+        Executor::execute($schema, Parser::parse($document), null, null, null, null, null, $executionOptions);
         self::assertInstanceOf(ResolveInfo::class, $seen);
 
         return $seen;

@@ -11,13 +11,19 @@ class LookAheadCounter
 {
     protected int $count = 0;
 
+    protected int $maxFields;
+
+    public function __construct(int $maxFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS)
+    {
+        $this->maxFields = $maxFields;
+    }
+
     /** @throws Error */
     public function countVisit(): void
     {
         ++$this->count;
-        if ($this->count > ResolveInfo::MAX_LOOK_AHEAD_FIELDS) {
-            $maxFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS;
-            throw new Error("Look-ahead exceeded the maximum number of fields: {$maxFields}.");
+        if ($this->count > $this->maxFields) {
+            throw new Error("Look-ahead exceeded the maximum number of fields: {$this->maxFields}.");
         }
     }
 

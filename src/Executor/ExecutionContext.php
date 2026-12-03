@@ -6,6 +6,7 @@ use GraphQL\Error\Error;
 use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\OperationDefinitionNode;
+use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Schema;
 
 /**
@@ -57,6 +58,8 @@ class ExecutionContext
     /** @var array<string, mixed>|null */
     public ?array $rawVariableValues;
 
+    public int $maxLookAheadFields;
+
     /**
      * @param array<string, FragmentDefinitionNode> $fragments
      * @param mixed $rootValue
@@ -78,7 +81,8 @@ class ExecutionContext
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
+        ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
+        int $maxLookAheadFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS
     ) {
         $this->schema = $schema;
         $this->fragments = $fragments;
@@ -91,6 +95,7 @@ class ExecutionContext
         $this->argsMapper = $argsMapper;
         $this->promiseAdapter = $promiseAdapter;
         $this->rawVariableValues = $rawVariableValues;
+        $this->maxLookAheadFields = $maxLookAheadFields;
     }
 
     public function addError(Error $error): void

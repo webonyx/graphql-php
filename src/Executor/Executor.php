@@ -21,11 +21,15 @@ use GraphQL\Utils\Utils;
  * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
  * @phpstan-type ExecutionOptions array{
  *   maxCoercionErrors?: int,
+ *   maxLookAheadFields?: int,
  * }
  *
  * - **maxCoercionErrors**:
  *   Variable coercion aborts with an additional error once it finds more errors than this.
  *   Defaults to 50.
+ * - **maxLookAheadFields**:
+ *   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
+ *   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
  *
  * @see \GraphQL\Tests\Executor\ExecutorTest
  */
