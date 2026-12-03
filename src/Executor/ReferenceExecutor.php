@@ -296,8 +296,6 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function executeOperation(OperationDefinitionNode $operation, $rootValue)
     {
-        $type = $this->getOperationRootType($this->exeContext->schema, $operation);
-        $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
         $path = [];
         $unaliasedPath = [];
         // Errors from sub-fields of a NonNull type may propagate to the top level,
@@ -306,6 +304,8 @@ class ReferenceExecutor implements ExecutorImplementation
         //
         // Similar to completeValueCatchingError.
         try {
+            $type = $this->getOperationRootType($this->exeContext->schema, $operation);
+            $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
             $result = $operation->operation === 'mutation'
                 ? $this->executeFieldsSerially($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue)
                 : $this->executeFields($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue);
