@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.45.1
+
+### Changed
+
+- Query validation no longer suggests type names or directive arguments that the executable document defines https://github.com/webonyx/graphql-php/security/advisories/GHSA-x958-wpc5-3pwf
+
+### Fixed
+
+- Denial of Service via memory exhaustion in suggestion lists for oversized enum values and input object field names, and via CPU exhaustion in suggestion lists for type names and directive arguments an executable document defines https://github.com/webonyx/graphql-php/security/advisories/GHSA-x958-wpc5-3pwf
+
 ## v15.45.0
 
 ### Fixed
