@@ -491,7 +491,7 @@ class Helper
             }
         }
 
-        parse_str(html_entity_decode($request->getUri()->getQuery()), $queryParams);
+        parse_str(html_entity_decode($request->getUri()->getQuery(), ENT_QUOTES | ENT_HTML401, 'UTF-8'), $queryParams);
 
         return $this->parseRequestParams(
             $request->getMethod(),

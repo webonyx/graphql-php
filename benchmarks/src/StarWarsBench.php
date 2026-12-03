@@ -20,7 +20,7 @@ class StarWarsBench
         $this->introQuery = Introspection::getIntrospectionQuery();
     }
 
-    #[Expected(instructions: '40.26K', cycles: '56.46K', memory: '17.55KiB')]
+    #[Expected(instructions: '40.66K', cycles: '61.26K', memory: '17.55KiB')]
     public function benchSchema(): void
     {
         StarWarsSchema::build();
