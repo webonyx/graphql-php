@@ -104,7 +104,7 @@ final class ValuesTest extends TestCase
         $variableDefinitions = implode(' ', array_map(static fn (int $number): string => "\$v{$number}: Int!", range(1, 60)));
         $document = Parser::parse("query({$variableDefinitions}) { test }");
         $operation = $document->definitions[0];
-        assert($operation instanceof OperationDefinitionNode, 'the document holds one operation');
+        self::assertInstanceOf(OperationDefinitionNode::class, $operation, 'the document holds one operation');
 
         [$errors] = Values::getVariableValues($schema, $operation->variableDefinitions, []);
 
@@ -129,7 +129,7 @@ final class ValuesTest extends TestCase
         ]);
         $document = Parser::parse('query($input: TestInput) { test(input: $input) }');
         $operation = $document->definitions[0];
-        assert($operation instanceof OperationDefinitionNode, 'the document holds one operation');
+        self::assertInstanceOf(OperationDefinitionNode::class, $operation, 'the document holds one operation');
 
         [$errors] = Values::getVariableValues($schema, $operation->variableDefinitions, ['input' => ['unknown' => str_repeat('x', 2000)]]);
 
@@ -215,7 +215,7 @@ final class ValuesTest extends TestCase
         ]);
         $document = Parser::parse('query($first: [Int], $second: [Int]) { a: test(list: $first) b: test(list: $second) }');
         $operation = $document->definitions[0];
-        assert($operation instanceof OperationDefinitionNode, 'the document holds one operation');
+        self::assertInstanceOf(OperationDefinitionNode::class, $operation, 'the document holds one operation');
 
         return Values::getVariableValues($schema, $operation->variableDefinitions, $variables, $maxErrors);
     }
