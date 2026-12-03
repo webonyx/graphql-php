@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.46.0
+
+### Added
+
+- `Source::getLine()` returns the text of one line https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+
+### Fixed
+
+- Denial of Service via memory exhaustion in `Source::getLocation()` when locating an error after many lines, and via CPU time when locating or printing many errors in a large document https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- Error columns after lines with multibyte characters https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- Error locations count only CR, LF and CRLF as line terminators, not U+2028 and U+2029, matching the GraphQL specification and graphql-js https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- `Source::getLocation()` keeps a position between CR and LF on the preceding line, like graphql-js https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+
 ## v15.45.1
 
 ### Changed
