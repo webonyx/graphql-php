@@ -59,7 +59,7 @@ class LexerBench
         } while ($token->kind !== Token::EOF);
     }
 
-    #[Expected(instructions: '2.347M', cycles: '2.445M', memory: '83.90KiB')]
+    #[Expected(instructions: '2.402M', cycles: '2.497M', memory: '83.90KiB')]
     public function benchLongBlockStringQuery(): void
     {
         $lexer = new Lexer($this->longBlockStringQuery);
