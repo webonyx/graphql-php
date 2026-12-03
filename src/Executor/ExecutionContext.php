@@ -18,6 +18,7 @@ use GraphQL\Type\Schema;
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type ArgsMapper from Executor
  * @phpstan-import-type ExecutionOptions from Executor
+ * @phpstan-import-type ResolveInfoOptions from ResolveInfo
  */
 class ExecutionContext
 {
@@ -59,7 +60,8 @@ class ExecutionContext
     /** @var array<string, mixed>|null */
     public ?array $rawVariableValues;
 
-    public int $maxLookAheadFields;
+    /** @phpstan-var ResolveInfoOptions */
+    public array $resolveInfoOptions;
 
     /**
      * @param array<string, FragmentDefinitionNode> $fragments
@@ -97,7 +99,7 @@ class ExecutionContext
         $this->argsMapper = $argsMapper;
         $this->promiseAdapter = $promiseAdapter;
         $this->rawVariableValues = $rawVariableValues;
-        $this->maxLookAheadFields = $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS;
+        $this->resolveInfoOptions = ['maxLookAheadFields' => $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS];
     }
 
     public function addError(Error $error): void

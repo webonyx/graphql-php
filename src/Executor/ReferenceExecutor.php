@@ -651,7 +651,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->variableValues,
             $unaliasedPath,
             $exeContext->rawVariableValues,
-            ['maxLookAheadFields' => $exeContext->maxLookAheadFields]
+            $exeContext->resolveInfoOptions
         );
 
         $resolveFn = $fieldDef->resolveFn
