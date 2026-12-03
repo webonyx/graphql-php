@@ -49,6 +49,10 @@ class QueryValidationContext implements ValidationContext
 
     private int $remainingFragmentWork;
 
+    private int $remainingFieldComparisonWork;
+
+    private int $remainingFieldConflicts;
+
     /** @var array<string, FragmentDefinitionNode> */
     private array $fragments;
 
@@ -79,6 +83,8 @@ class QueryValidationContext implements ValidationContext
         $this->typeInfo = $typeInfo;
         $this->maxErrors = $options['maxErrors'] ?? DocumentValidator::DEFAULT_MAX_ERRORS;
         $this->remainingFragmentWork = $options['maxFragmentWork'] ?? DocumentValidator::DEFAULT_MAX_FRAGMENT_WORK;
+        $this->remainingFieldComparisonWork = $options['maxFieldComparisonWork'] ?? DocumentValidator::DEFAULT_MAX_FIELD_COMPARISON_WORK;
+        $this->remainingFieldConflicts = $options['maxFieldConflicts'] ?? DocumentValidator::DEFAULT_MAX_FIELD_CONFLICTS;
 
         $this->fragmentSpreads = new \SplObjectStorage();
         $this->variableUsages = new \SplObjectStorage();
@@ -109,18 +115,54 @@ class QueryValidationContext implements ValidationContext
      */
     public function spendFragmentWork(int $cost): void
     {
-        if ($this->aborted) {
-            throw new ValidationAborted();
-        }
-
-        if ($cost <= $this->remainingFragmentWork) {
+        if (! $this->aborted && $cost <= $this->remainingFragmentWork) {
             $this->remainingFragmentWork -= $cost;
 
             return;
         }
 
+        $this->abort(new Error('Fragment work limit reached. Validation aborted.'));
+    }
+
+    /**
+     * Aborts validation once comparing fields for OverlappingFieldsCanBeMerged exceeds the maxFieldComparisonWork validation option.
+     *
+     * @throws ValidationAborted
+     */
+    public function spendFieldComparisonWork(int $cost): void
+    {
+        if (! $this->aborted && $cost <= $this->remainingFieldComparisonWork) {
+            $this->remainingFieldComparisonWork -= $cost;
+
+            return;
+        }
+
+        $this->abort(new Error('Field comparison work limit reached. Validation aborted.'));
+    }
+
+    /**
+     * Aborts validation once OverlappingFieldsCanBeMerged finds more conflicts than the maxFieldConflicts validation option.
+     *
+     * @param array<Node> $nodes
+     *
+     * @throws ValidationAborted
+     */
+    public function countFieldConflict(array $nodes): void
+    {
+        if (! $this->aborted && $this->remainingFieldConflicts > 0) {
+            --$this->remainingFieldConflicts;
+
+            return;
+        }
+
+        $this->abort(new Error('Field conflict limit reached. Validation aborted.', $nodes));
+    }
+
+    /** @throws ValidationAborted */
+    private function abort(Error $error): void
+    {
         if (! $this->aborted) {
-            $this->errors[] = new Error('Fragment work limit reached. Validation aborted.');
+            $this->errors[] = $error;
             $this->aborted = true;
         }
 

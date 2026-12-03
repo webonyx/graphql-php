@@ -43,7 +43,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '3.373M', cycles: '4.473M', memory: '90.95KiB')]
+    #[Expected(instructions: '3.405M', cycles: '4.543M', memory: '97.45KiB')]
     public function benchNestedQuery(): void
     {
         $q = '

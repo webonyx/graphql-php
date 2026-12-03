@@ -2104,6 +2104,8 @@ Do not reuse a TypeInfo after validation aborted.
 @phpstan-type ValidationOptions array{
   maxErrors?: int,
   maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
 }
 ```
 
@@ -2113,6 +2115,12 @@ Do not reuse a TypeInfo after validation aborted.
 - **maxFragmentWork**:
   Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
   Defaults to 50000.
+- **maxFieldComparisonWork**:
+  Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+  Defaults to 1000000.
+- **maxFieldConflicts**:
+  Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
+  Defaults to 100.
 
 ### GraphQL\Validator\DocumentValidator Methods
 
