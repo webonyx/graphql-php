@@ -2112,17 +2112,21 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
-Do not reuse a TypeInfo after validation aborted at the error limit.
+Do not reuse a TypeInfo after validation aborted.
 
 ```php
 @phpstan-type ValidationOptions array{
   maxErrors?: int,
+  maxFragmentWork?: int,
 }
 ```
 
 - **maxErrors**:
   Validation aborts with an additional error once it finds more errors than this.
   Defaults to 100.
+- **maxFragmentWork**:
+  Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+  Defaults to 50000.
 
 ### GraphQL\Validator\DocumentValidator Methods
 

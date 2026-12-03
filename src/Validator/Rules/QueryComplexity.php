@@ -7,6 +7,7 @@ use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\Values;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\FragmentSpreadNode;
 use GraphQL\Language\AST\InlineFragmentNode;
 use GraphQL\Language\AST\NodeKind;
@@ -15,10 +16,12 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\SelectionNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\AST\VariableDefinitionNode;
+use GraphQL\Language\Visitor;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Introspection;
 use GraphQL\Validator\QueryValidationContext;
+use GraphQL\Validator\ValidationAborted;
 
 class QueryComplexity extends QuerySecurityRule
 {
@@ -51,6 +54,8 @@ class QueryComplexity extends QuerySecurityRule
 
     /** @var array<string, int> */
     private array $fragmentComplexities = [];
+
+    private int $fragmentDepth = 0;
 
     /** @throws \InvalidArgumentException */
     public function __construct(int $maxQueryComplexity)
@@ -126,8 +131,9 @@ class QueryComplexity extends QuerySecurityRule
     /** @throws \Exception */
     protected function fieldComplexity(SelectionSetNode $selectionSet): int
     {
-        $complexity = 0;
+        $this->spendFragmentWorkInsideFragment(count($selectionSet->selections));
 
+        $complexity = 0;
         foreach ($selectionSet->selections as $selection) {
             if ($this->variableCoercionFailed) {
                 return 0;
@@ -148,6 +154,8 @@ class QueryComplexity extends QuerySecurityRule
                 if ($node->name->value === Introspection::SCHEMA_FIELD_NAME) {
                     return 0;
                 }
+
+                $this->spendFragmentWorkInsideFragment(count($node->directives) + self::argumentValueNodeCount($node));
 
                 if ($this->directiveExcludesField($node)) {
                     return 0;
@@ -185,11 +193,49 @@ class QueryComplexity extends QuerySecurityRule
 
                 if ($fragment !== null) {
                     return $this->fragmentComplexities[$fragment->name->value]
-                        ??= $this->fieldComplexity($fragment->selectionSet);
+                        ??= $this->fragmentComplexity($fragment);
                 }
         }
 
         return 0;
+    }
+
+    /** @throws \Exception */
+    private function fragmentComplexity(FragmentDefinitionNode $fragment): int
+    {
+        ++$this->fragmentDepth;
+        try {
+            return $this->fieldComplexity($fragment->selectionSet);
+        } finally {
+            --$this->fragmentDepth;
+        }
+    }
+
+    /**
+     * Counts every value node, so a list literal costs its length.
+     *
+     * @throws \Exception
+     */
+    private static function argumentValueNodeCount(FieldNode $node): int
+    {
+        $count = 0;
+        foreach ($node->arguments as $argument) {
+            Visitor::visit($argument->value, [
+                'enter' => static function () use (&$count): void {
+                    ++$count;
+                },
+            ]);
+        }
+
+        return $count;
+    }
+
+    /** @throws ValidationAborted */
+    private function spendFragmentWorkInsideFragment(int $cost): void
+    {
+        if ($this->fragmentDepth > 0) {
+            $this->context->spendFragmentWork($cost);
+        }
     }
 
     private static function saturatingAdd(int $augend, int $addend): int

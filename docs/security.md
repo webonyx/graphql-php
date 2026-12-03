@@ -65,6 +65,19 @@ use GraphQL\Validator\DocumentValidator;
 $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
 ```
 
+## Validation Fragment Work Limit
+
+Documents that reuse fragments across many operations make validation walk the same fragments again and again.
+Validation counts this work and aborts once the work exceeds 50000, adding the error `Fragment work limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply this default.
+To raise the limit, for example to validate a whole persisted query store at once, validate the document yourself with the `maxFragmentWork` option:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxFragmentWork' => 200000]);
+```
+
 ## Variable Coercion Error Limit
 
 Each variable coercion error uses memory, so a variables payload with many invalid values can exhaust it.

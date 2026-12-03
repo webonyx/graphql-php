@@ -13,6 +13,16 @@ You can find and compare releases at the [GitHub release page](https://github.co
 
 - Configure the limit of `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` with the `maxLookAheadFields` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2035
 
+## v15.47.0
+
+### Added
+
+- `maxFragmentWork` option of `DocumentValidator::validate()` to raise the fragment work limit, for example when validating a whole persisted query store at once https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff
+
+### Fixed
+
+- Denial of Service via validation cost growing with operations times document size, fixed by sharing fragment collection across operations and aborting validation with `Fragment work limit reached. Validation aborted.` once its rules walk more than 50000 selections, fragment spreads, directives, argument values and variable usages while following fragments, `QueryComplexity` included https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff https://github.com/webonyx/graphql-php/security/advisories/GHSA-8vf2-xc29-jgjh
+
 ## v15.46.0
 
 ### Added
