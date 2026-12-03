@@ -50,6 +50,12 @@ Description of **executeQuery** method arguments:
 | validationRules  | `array`                                                       | A set of rules for query validation step. The default value is all available rules. Empty array would allow skipping query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution)                                                                                                                                                                                 |
 | executionOptions | `array`                                                       | Options for the execution step. **maxCoercionErrors** sets how many variable coercion errors are reported before coercion aborts, defaults to **50**. See [security](security.md#variable-coercion-error-limit).                                                                                                                                                                                                                         |
 
+When calling `GraphQL\Executor\Executor::execute()` or `Executor::promiseToExecute()` directly
+with an already parsed document, a missing root type for the selected operation is returned
+in `ExecutionResult::errors`, including the operation's source location. The promise variant
+fulfills with that result. These methods do not replace schema or document validation, and
+non-GraphQL exceptions from application schema configuration still propagate.
+
 ## Using Server
 
 If you are building HTTP GraphQL API, you may prefer our Standard Server
