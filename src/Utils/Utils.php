@@ -102,6 +102,10 @@ class Utils
             return "\"{$value}\"";
         }
 
+        if (is_float($value) && is_nan($value)) {
+            return 'NAN';
+        }
+
         if (is_scalar($value)) {
             return (string) $value;
         }
