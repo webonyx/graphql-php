@@ -17,6 +17,7 @@ use GraphQL\Type\Schema;
  *
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type ArgsMapper from Executor
+ * @phpstan-import-type ExecutionOptions from Executor
  */
 class ExecutionContext
 {
@@ -69,6 +70,7 @@ class ExecutionContext
      * @param array<string, mixed>|null $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      */
     public function __construct(
         Schema $schema,
@@ -82,7 +84,7 @@ class ExecutionContext
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
         ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
-        int $maxLookAheadFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS
+        array $options = []
     ) {
         $this->schema = $schema;
         $this->fragments = $fragments;
@@ -95,7 +97,7 @@ class ExecutionContext
         $this->argsMapper = $argsMapper;
         $this->promiseAdapter = $promiseAdapter;
         $this->rawVariableValues = $rawVariableValues;
-        $this->maxLookAheadFields = $maxLookAheadFields;
+        $this->maxLookAheadFields = $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS;
     }
 
     public function addError(Error $error): void

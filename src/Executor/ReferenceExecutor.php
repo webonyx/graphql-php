@@ -121,7 +121,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
             $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
-            $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS,
+            $options,
         );
 
         if (is_array($exeContext)) {
@@ -143,6 +143,7 @@ class ReferenceExecutor implements ExecutorImplementation
      * @param array<string, mixed> $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      *
      * @throws \Exception
      *
@@ -159,7 +160,7 @@ class ReferenceExecutor implements ExecutorImplementation
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
         int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS,
-        int $maxLookAheadFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS
+        array $options = []
     ) {
         /** @var list<Error> $errors */
         $errors = [];
@@ -239,7 +240,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $argsMapper,
             $promiseAdapter,
             $rawVariableValues,
-            $maxLookAheadFields
+            $options
         );
     }
 
