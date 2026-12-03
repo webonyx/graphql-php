@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b35a9b7d150b628bfb4953c1c823120b",
+    "content-hash": "b79359dc0f48f685fd02530ea3fac1e6",
     "packages": [
         {
             "name": "phpstan/phpstan",
@@ -195,7 +195,9 @@
     "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
-    "platform": {},
+    "platform": {
+        "ext-mbstring": "*"
+    },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
 }
