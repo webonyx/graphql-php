@@ -13,7 +13,7 @@ class LookAheadCounter
 
     protected int $maxFields;
 
-    public function __construct(int $maxFields = ResolveInfo::MAX_LOOK_AHEAD_FIELDS)
+    public function __construct(int $maxFields)
     {
         $this->maxFields = $maxFields;
     }
