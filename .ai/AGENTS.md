@@ -40,13 +40,22 @@ Subclasses that override methods are not covered, so adding an optional paramete
 
 ## Code and Testing Expectations
 
-Settle every implementation decision by precedent: the [specification](https://spec.graphql.org/draft) first, then graphql-js, then graphql-java or graphql-ruby.
-This covers design, review findings and questions to the maintainer alike.
-Cite the precedent as a URL pinned to a tag in the question or the PR description, and name the reason where PHP differs.
-graphql-js mirrors this layout: `src/language/parser.ts` is `src/Language/Parser.php`, `src/validation/rules/<Name>Rule.ts` is `src/Validator/Rules/<Name>.php`, `src/execution/execute.ts` is `src/Executor/ReferenceExecutor.php`, `src/utilities` is `src/Utils`.
+Settle every implementation decision as in [Follow Precedent](CONTRIBUTING.md#follow-precedent): design, review findings and questions to the maintainer alike.
+Cite the precedent as a URL pinned to a tag in the question or the PR description.
+
+graphql-js mirrors this layout:
+
+- `src/language/parser.ts` is `src/Language/Parser.php`
+- `src/validation/rules/<Name>Rule.ts` is `src/Validator/Rules/<Name>.php`
+- `src/execution/execute.ts` is `src/Executor/ReferenceExecutor.php`
+- `src/utilities` is `src/Utils`
 
 - Preserve backward compatibility for public APIs unless explicitly requested.
 - Add or update tests when behavior changes, in the existing test class covering the code under test, such as `tests/Language/BlockStringTest.php` for `src/Language/BlockString.php`.
 - Run `make it` before pushing a change to `src`.
 
-Read [Testing](CONTRIBUTING.md#testing) before porting a test from graphql-js, [Running Benchmarks](CONTRIBUTING.md#running-benchmarks) when `Count benchmark instructions` fails, and [Release a New Version](CONTRIBUTING.md#release-a-new-version) before merging a PR or landing an advisory fork.
+Read:
+
+- [Testing](CONTRIBUTING.md#testing) before porting a test from graphql-js
+- [Running Benchmarks](CONTRIBUTING.md#running-benchmarks) when `Count benchmark instructions` fails
+- [Release a New Version](CONTRIBUTING.md#release-a-new-version) before merging a PR or landing an advisory fork

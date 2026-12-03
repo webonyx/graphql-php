@@ -12,13 +12,21 @@ Maintainers mark such pull requests with the [`breaking change`](https://github.
 For smaller contributions use this workflow:
 
 1. Fork the project.
-2. Add your features and or bug fixes.
-   Decide how they behave by [the specification](https://spec.graphql.org/draft) first, then by [graphql-js](https://github.com/graphql/graphql-js), then by other implementations such as [graphql-java](https://github.com/graphql-java/graphql-java) or [graphql-ruby](https://github.com/rmosolgo/graphql-ruby).
-   Link the precedent you followed in the pull request description, and give the reason where PHP needs to differ.
+2. Add your features and or bug fixes, deciding their behavior as in [Follow Precedent](#follow-precedent).
 3. Add tests to ensure your changes work and will continue working.
 4. Check your changes using `make it`.
 5. Describe notable changes in the `## Changelog` section of the pull request description, not in [`CHANGELOG.md`](CHANGELOG.md).
 6. Send a pull request.
+
+## Follow Precedent
+
+Decide how a change behaves by how others solved it, in this order:
+
+1. [The GraphQL specification](https://spec.graphql.org/draft)
+2. [graphql-js](https://github.com/graphql/graphql-js), the reference implementation
+3. Other implementations, such as [graphql-java](https://github.com/graphql-java/graphql-java) or [graphql-ruby](https://github.com/rmosolgo/graphql-ruby)
+
+Link the precedent you followed in the pull request description, and give the reason where PHP needs to differ.
 
 ## Release a New Version
 
