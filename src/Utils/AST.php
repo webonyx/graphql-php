@@ -255,7 +255,12 @@ class AST
         if (is_float($serialized)) {
             /** @phpstan-ignore equal.notAllowed (int cast with == used for performance reasons) */
             if (abs($serialized) < PHP_INT_MAX && (int) $serialized == $serialized) {
-                return new IntValueNode(['value' => (string) (int) $serialized]);
+                // Casting -0.0 to int would lose its sign
+                $integral = $serialized === 0.0
+                    ? (string) $serialized
+                    : (string) (int) $serialized;
+
+                return new IntValueNode(['value' => $integral]);
             }
 
             // TODO use only H once PHP 7.4 support is dropped
