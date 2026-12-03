@@ -197,7 +197,6 @@ final class RequestParsingTest extends TestCase
 
     public function testParsesPsrGetRequestUnderNonUtf8DefaultCharset(): void
     {
-        $defaultCharset = ini_get('default_charset');
         ini_set('default_charset', 'UTF-16');
         set_error_handler(static function (int $severity, string $message): bool {
             throw new \ErrorException($message, 0, $severity);
@@ -209,7 +208,7 @@ final class RequestParsingTest extends TestCase
             );
         } finally {
             restore_error_handler();
-            ini_set('default_charset', $defaultCharset);
+            ini_restore('default_charset');
         }
 
         self::assertInstanceOf(OperationParams::class, $parsedBody);

@@ -82,13 +82,12 @@ final class AstFromValueTest extends TestCase
     /** @dataProvider floatsWithMoreSignificantDigitsThanPrecision */
     public function testConvertsFloatValuesToRoundTripLiteralsRegardlessOfPrecision(Node $expected, float $value): void
     {
-        $precision = ini_get('precision');
         ini_set('precision', '5');
 
         try {
             self::assertEquals($expected, AST::astFromValue($value, Type::float()));
         } finally {
-            ini_set('precision', $precision);
+            ini_restore('precision');
         }
     }
 
