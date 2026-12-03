@@ -130,14 +130,22 @@ final class ExecutorLazySchemaTest extends TestCase
         self::assertEquals($expected, $result);
 
         Warning::enable(Warning::WARNING_FULL_SCHEMA_SCAN);
-        $result = Executor::execute($schema, Parser::parse($query));
-        self::markTestIncomplete('No longer works with PHPUnit 10, reintroduce with https://github.com/webonyx/graphql-php/pull/1393');
-        self::assertCount(1, $result->errors);
-        $error = $result->errors[0] ?? null;
-        self::assertInstanceOf(Error::class, $error);
-        self::assertSame(
-            'GraphQL Interface Type `Pet` returned `null` from its `resolveType` function for value: instance of GraphQL\Tests\Executor\TestClasses\Dog. Switching to slow resolution method using `isTypeOf` of all possible implementations. It requires full schema scan and degrades query performance significantly. Make sure your `resolveType` function always returns a valid implementation or throws.',
-            $error->getMessage()
+        $warnings = [];
+        Warning::setWarningHandler(static function (string $message, int $warningId) use (&$warnings): void {
+            $warnings[] = [$message, $warningId];
+        });
+        try {
+            $result = Executor::execute($schema, Parser::parse($query));
+        } finally {
+            Warning::setWarningHandler();
+        }
+        self::assertEquals($expected, $result);
+        self::assertContains(
+            [
+                'GraphQL Interface Type `Pet` returned `null` from its `resolveType` function for value: instance of GraphQL\Tests\Executor\TestClasses\Dog. Switching to slow resolution method using `isTypeOf` of all possible implementations. It requires full schema scan and degrades query performance significantly. Make sure your `resolveType` function always returns a valid implementation or throws.',
+                Warning::WARNING_FULL_SCHEMA_SCAN,
+            ],
+            $warnings
         );
     }
 
