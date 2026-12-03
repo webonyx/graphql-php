@@ -147,4 +147,18 @@ final class SuggestionListTest extends TestCase
             mb_internal_encoding($internalEncoding);
         }
     }
+
+    public function testUsesBoundedMemoryForOversizedInput(): void
+    {
+        if (! function_exists('memory_reset_peak_usage')) {
+            self::markTestSkipped('Needs memory_reset_peak_usage() from PHP 8.2.');
+        }
+
+        $input = str_repeat("\u{00e9}", 1_000_000);
+        $memoryBefore = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertSame([], Utils::suggestionList($input, ['RED', 'GREEN']));
+        self::assertLessThan(10_000_000, memory_get_peak_usage() - $memoryBefore);
+    }
 }
