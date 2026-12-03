@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.49.0
+
+### Added
+
+- `maxFieldComparisonWork` and `maxFieldConflicts` options of `DocumentValidator::validate()` to change the limits of `OverlappingFieldsCanBeMerged` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Changed
+
+- Spend the `OverlappingFieldsCanBeMerged` comparison budget like graphql-js, raising it to 1000000 and removing the rule's constructor argument in favor of `maxFieldComparisonWork` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Fixed
+
+- Denial of Service via quadratic complexity in `OverlappingFieldsCanBeMerged` validation through conflicting fields and fragment comparisons, fixed by aborting validation with `Field comparison work limit reached. Validation aborted.` or, after 100 conflicts, `Field conflict limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
 ## v15.48.0
 
 ### Added
