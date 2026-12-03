@@ -438,6 +438,9 @@ Passed as 4th argument to every field resolver. See [docs on field resolving (da
 
 ```php
 @phpstan-type Path list<string|int>
+@phpstan-type ResolveInfoOptions array{
+  maxLookAheadFields?: int,
+}
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Props

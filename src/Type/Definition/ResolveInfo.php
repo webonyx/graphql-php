@@ -22,6 +22,9 @@ use GraphQL\Type\Schema;
  * @phpstan-import-type QueryPlanOptions from QueryPlan
  *
  * @phpstan-type Path list<string|int>
+ * @phpstan-type ResolveInfoOptions array{
+ *   maxLookAheadFields?: int,
+ * }
  */
 class ResolveInfo
 {
@@ -163,10 +166,10 @@ class ResolveInfo
      * @param array<string, mixed> $variableValues
      * @param list<string|int> $unaliasedPath
      * @param array<string, mixed>|null $rawVariableValues
-     * @param int $maxLookAheadFields How many fields, fragments and merged keys a look-ahead visits at most before it throws
      *
      * @phpstan-param Path $path
      * @phpstan-param Path $unaliasedPath
+     * @phpstan-param ResolveInfoOptions $options
      */
     public function __construct(
         FieldDefinition $fieldDefinition,
@@ -180,7 +183,7 @@ class ResolveInfo
         array $variableValues,
         array $unaliasedPath = [],
         ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
-        int $maxLookAheadFields = self::MAX_LOOK_AHEAD_FIELDS
+        array $options = []
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
@@ -195,7 +198,7 @@ class ResolveInfo
         $this->operation = $operation;
         $this->variableValues = $variableValues;
         $this->rawVariableValues = $rawVariableValues;
-        $this->maxLookAheadFields = $maxLookAheadFields;
+        $this->maxLookAheadFields = $options['maxLookAheadFields'] ?? self::MAX_LOOK_AHEAD_FIELDS;
     }
 
     /**
