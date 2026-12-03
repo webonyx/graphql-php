@@ -248,12 +248,35 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
         );
     }
 
+    public function testKnownArgOnDirectiveDefinedInExecutableDocument(): void
+    {
+        $this->expectPassesRule(
+            new KnownArgumentNamesOnDirectives(),
+            '
+                directive @test(arg: String) on FIELD
+                { dog @test(arg: "") }
+            '
+        );
+    }
+
+    public function testSuggestsNoArgsOfDirectiveDefinedInExecutableDocument(): void
+    {
+        $this->expectFailsRule(
+            new KnownArgumentNamesOnDirectives(),
+            '
+                directive @test(arg: String) on FIELD
+                { dog @test(agr: "") }
+            ',
+            [$this->unknownDirectiveArg('agr', 'test', [], 3, 29)]
+        );
+    }
+
     // within SDL:
 
     /** @see it('known arg on directive defined inside SDL') */
     public function testKnownArgOnDirectiveDefinedInsideSDL(): void
     {
-        $this->expectPassesRule(
+        $this->expectValidSDL(
             new KnownArgumentNamesOnDirectives(),
             '
                 type Query {
@@ -268,7 +291,7 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
     /** @see it('unknown arg on directive defined inside SDL') */
     public function testUnknownArgOnDirectiveDefinedInsideSDL(): void
     {
-        $this->expectFailsRule(
+        $this->expectSDLErrorsFromRule(
             new KnownArgumentNamesOnDirectives(),
             '
                 type Query {
@@ -277,6 +300,7 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
         
                 directive @test(arg: String) on FIELD_DEFINITION
             ',
+            null,
             [
                 $this->unknownDirectiveArg('unknown', 'test', [], 3, 37),
             ]
@@ -300,28 +324,17 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
         );
     }
 
-    public function testSuggestsNoArgsOfDirectiveDefinedInExecutableDocument(): void
-    {
-        $this->expectFailsRule(
-            new KnownArgumentNamesOnDirectives(),
-            '
-                directive @test(arg: String) on FIELD
-                { dog @test(agr: "") }
-            ',
-            [$this->unknownDirectiveArg('agr', 'test', [], 3, 29)]
-        );
-    }
-
     /** @see it('unknown arg on standard directive') */
     public function testUnknownArgOnStandardDirective(): void
     {
-        $this->expectFailsRule(
+        $this->expectSDLErrorsFromRule(
             new KnownArgumentNamesOnDirectives(),
             '
                 type Query {
                   foo: String @deprecated(unknown: "")
                 }
             ',
+            null,
             [$this->unknownDirectiveArg('unknown', 'deprecated', [], 3, 43)]
         );
     }
@@ -329,7 +342,7 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
     /** @see it('unknown arg on overridden standard directive') */
     public function testUnknownArgOnOverriddenStandardDirective(): void
     {
-        $this->expectFailsRule(
+        $this->expectSDLErrorsFromRule(
             new KnownArgumentNamesOnDirectives(),
             '
                 type Query {
@@ -337,6 +350,7 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
                 }
                 directive @deprecated(arg: String) on FIELD
             ',
+            null,
             [$this->unknownDirectiveArg('reason', 'deprecated', [], 3, 43)]
         );
     }
@@ -354,10 +368,10 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
 
             extend type Query  @test(unknown: "")
         ';
-        $this->expectInvalid(
-            $schema,
-            [new KnownArgumentNamesOnDirectives()],
+        $this->expectSDLErrorsFromRule(
+            new KnownArgumentNamesOnDirectives(),
             $sdl,
+            $schema,
             [$this->unknownDirectiveArg('unknown', 'test', [], 4, 38)]
         );
     }
@@ -375,10 +389,10 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
         $sdl = '
             extend type Query @test(unknown: "")
         ';
-        $this->expectInvalid(
-            $schema,
-            [new KnownArgumentNamesOnDirectives()],
+        $this->expectSDLErrorsFromRule(
+            new KnownArgumentNamesOnDirectives(),
             $sdl,
+            $schema,
             [$this->unknownDirectiveArg('unknown', 'test', [], 2, 37)]
         );
     }
