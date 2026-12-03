@@ -254,7 +254,7 @@ class AST
 
         if (is_float($serialized)) {
             /** @phpstan-ignore equal.notAllowed (int cast with == used for performance reasons) */
-            if ((int) $serialized == $serialized) {
+            if (abs($serialized) < PHP_INT_MAX && (int) $serialized == $serialized) {
                 return new IntValueNode(['value' => (string) (int) $serialized]);
             }
 
