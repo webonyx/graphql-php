@@ -554,6 +554,13 @@ public $variableValues;
  * @var array<string, mixed>|null
  */
 public $rawVariableValues;
+
+/**
+ * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+ *
+ * @api
+ */
+public $maxLookAheadFields;
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Methods

@@ -148,7 +148,12 @@ class ResolveInfo
      */
     public ?array $rawVariableValues = null;
 
-    protected int $maxLookAheadFields;
+    /**
+     * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+     *
+     * @api
+     */
+    public int $maxLookAheadFields;
 
     /**
      * @param \ArrayObject<int, FieldNode> $fieldNodes
