@@ -3,9 +3,11 @@
 namespace GraphQL\Tests\Validator;
 
 use GraphQL\Error\Error;
+use GraphQL\GraphQL;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
@@ -202,6 +204,48 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->getRule()->setRawVariableValues([]);
 
         $this->assertDocumentValidators($query, 3, 4);
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4 */
+    public function testExecuteQueryCoercesVariablesOnlyForTheExecutedOperation(): void
+    {
+        $coercions = 0;
+        $countedInt = new CustomScalarType([
+            'name' => 'CountedInt',
+            'parseValue' => static function ($value) use (&$coercions) {
+                ++$coercions;
+
+                return $value;
+            },
+            'parseLiteral' => [Type::int(), 'parseLiteral'],
+        ]);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'plain' => [
+                        'type' => Type::string(),
+                        'args' => ['ids' => Type::listOf($countedInt)],
+                    ],
+                ],
+            ]),
+        ]);
+        $operations = implode(' ', array_map(static fn (int $i): string => "query q{$i}(\$v: [CountedInt]) { plain(ids: \$v) @include(if: true) }", range(0, 99)));
+
+        $result = GraphQL::executeQuery(
+            $schema,
+            $operations,
+            null,
+            null,
+            ['v' => array_fill(0, 100, 1)],
+            'q0',
+            null,
+            [new QueryComplexity(1000000)],
+        );
+
+        self::assertSame(['data' => ['plain' => null]], $result->toArray());
+        $complexityAndExecutionCoercions = 200;
+        self::assertSame($complexityAndExecutionCoercions, $coercions);
     }
 
     public function testQueryWithDisabledIncludeDirectives(): void

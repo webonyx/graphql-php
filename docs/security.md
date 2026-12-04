@@ -114,7 +114,7 @@ GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null,
 ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
 ```
 
-`GraphQL::executeQuery()` and `StandardServer` also apply the limit to the variable coercion of the `QueryComplexity` rule.
+The complexity analysis applies the same limit to its variable coercion.
 
 ## Look-Ahead Limit
 
@@ -136,7 +136,7 @@ ServerConfig::create()->setExecutionOptions(['maxLookAheadFields' => 200000]);
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
 
-Complexity analysis is a separate validation rule which calculates query complexity score before execution.
+Complexity analysis calculates the complexity score of the operation to execute, after validation and before execution.
 Every field in the query gets a default score 1 (including ObjectType nodes).
 Total complexity of the query is the sum of all field scores.
 For example, the complexity of introspection query is **109**.
@@ -144,21 +144,28 @@ For example, the complexity of introspection query is **109**.
 If this score exceeds a threshold, a query is not executed and an error is returned instead.
 
 Complexity analysis is disabled by default.
-You may enable it by setting a maximum query complexity:
+You may enable it by passing the `maxQueryComplexity` execution option:
 
 ```php
 use GraphQL\GraphQL;
-use GraphQL\Validator\Rules\QueryComplexity;
-use GraphQL\Validator\DocumentValidator;
+use GraphQL\Server\ServerConfig;
 
-$rule = new QueryComplexity(100);
-DocumentValidator::addRule($rule);
+GraphQL::executeQuery($schema, $query, null, null, $variables, $operationName, null, null, ['maxQueryComplexity' => 100]);
 
-GraphQL::executeQuery(/*...*/);
+ServerConfig::create()->setExecutionOptions(['maxQueryComplexity' => 100]);
 ```
 
-This will set the rule globally.
-Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+To get the score, for example to charge it against a client's rate limit, or when you validate documents yourself, call `Complexity::calculate()`:
+
+```php
+use GraphQL\Executor\Complexity;
+
+[$errors, $complexity] = Complexity::calculate($schema, $document, $variables, $operationName);
+```
+
+The `QueryComplexity` validation rule is deprecated.
+`GraphQL::executeQuery()` and `StandardServer` still enforce its limit for the operation to execute, and `getQueryComplexity()` returns its score.
+Setting both the rule and the `maxQueryComplexity` execution option throws an error.
 
 To customize field score add **complexity** function to field definition:
 
@@ -183,8 +190,8 @@ $type = new ObjectType([
 ]);
 ```
 
-The rule does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
-The rule counts a negative result as 0.
+The analysis does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
+The analysis counts a negative result as 0.
 The function must return an `int` for every `$childrenComplexity` up to the maximum and every argument a client can send, for example by limiting `limit` to a range where the product does not overflow.
 
 ## Limiting Query Depth

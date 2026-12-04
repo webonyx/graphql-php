@@ -4,6 +4,7 @@ namespace GraphQL;
 
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Executor\Complexity;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
@@ -142,28 +143,51 @@ class GraphQL
                 ? $source
                 : Parser::parse(new Source($source, 'GraphQL'));
 
-            $maxCoercionErrors = $executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS;
-            if ($validationRules === null) {
-                $queryComplexity = DocumentValidator::getRule(QueryComplexity::class);
-                assert($queryComplexity instanceof QueryComplexity, 'should not register a different rule for QueryComplexity');
+            $rules = $validationRules ?? DocumentValidator::allRules();
+            $complexityRules = [];
+            $hasComplexitySubclass = false;
+            foreach ($rules as $key => $rule) {
+                if (! $rule instanceof QueryComplexity) {
+                    continue;
+                }
 
-                $queryComplexity->setRawVariableValues($variableValues);
-                $queryComplexity->setMaxCoercionErrors($maxCoercionErrors);
-            } else {
-                foreach ($validationRules as $rule) {
-                    if ($rule instanceof QueryComplexity) {
-                        $rule->setRawVariableValues($variableValues);
-                        $rule->setMaxCoercionErrors($maxCoercionErrors);
-                    }
+                // Subclasses keep their overrides by staying in validation
+                if (get_class($rule) === QueryComplexity::class && $rule->getMaxQueryComplexity() !== QueryComplexity::DISABLED) {
+                    $complexityRules[] = $rule;
+                    unset($rules[$key]);
+                } else {
+                    $hasComplexitySubclass = $hasComplexitySubclass || $rule->getMaxQueryComplexity() !== QueryComplexity::DISABLED;
+                    $rule->setRawVariableValues($variableValues);
+                    $rule->setMaxCoercionErrors($executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS);
                 }
             }
 
-            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules);
+            $maxQueryComplexity = self::maxQueryComplexity($complexityRules, $hasComplexitySubclass, $executionOptions);
+            self::recordComplexity($complexityRules, 0);
+
+            $validationErrors = DocumentValidator::validate($schema, $documentNode, $rules);
 
             if ($validationErrors !== []) {
                 return $promiseAdapter->createFulfilled(
                     new ExecutionResult(null, $validationErrors)
                 );
+            }
+
+            if ($maxQueryComplexity !== 0) {
+                [$complexityErrors, $complexity] = Complexity::calculate(
+                    $schema,
+                    $documentNode,
+                    $variableValues,
+                    $operationName,
+                    ['maxQueryComplexity' => $maxQueryComplexity] + $executionOptions
+                );
+                self::recordComplexity($complexityRules, $complexity);
+
+                if ($complexityErrors !== []) {
+                    return $promiseAdapter->createFulfilled(
+                        new ExecutionResult(null, $complexityErrors)
+                    );
+                }
             }
 
             return Executor::promiseToExecute(
@@ -182,6 +206,50 @@ class GraphQL
             return $promiseAdapter->createFulfilled(
                 new ExecutionResult(null, [$e])
             );
+        }
+    }
+
+    /**
+     * @param list<QueryComplexity> $complexityRules
+     *
+     * @phpstan-param ExecutionOptions $executionOptions
+     *
+     * @throws InvariantViolation
+     */
+    private static function maxQueryComplexity(array $complexityRules, bool $hasComplexitySubclass, array $executionOptions): int
+    {
+        $optionLimit = $executionOptions['maxQueryComplexity'] ?? 0;
+        if (
+            $optionLimit !== 0
+            && ($complexityRules !== [] || $hasComplexitySubclass)
+        ) {
+            throw new InvariantViolation('Limit query complexity either with the maxQueryComplexity execution option or with the QueryComplexity validation rule, not both.');
+        }
+
+        if ($complexityRules === []) {
+            return $optionLimit;
+        }
+
+        return min(array_map(static fn (QueryComplexity $rule): int => $rule->getMaxQueryComplexity(), $complexityRules));
+    }
+
+    /**
+     * TODO remove with the QueryComplexity rule in v16.
+     *
+     * @param list<QueryComplexity> $complexityRules
+     */
+    private static function recordComplexity(array $complexityRules, int $complexity): void
+    {
+        if ($complexityRules === []) {
+            return;
+        }
+
+        $record = \Closure::bind(static function (QueryComplexity $rule) use ($complexity): void {
+            $rule->queryComplexity = $complexity;
+        }, null, QueryComplexity::class);
+
+        foreach ($complexityRules as $rule) {
+            $record($rule);
         }
     }
 
