@@ -333,6 +333,14 @@ class Parser
 
     private Lexer $lexer;
 
+    private bool $noLocation;
+
+    private bool $allowLegacySDLEmptyFields;
+
+    private bool $allowLegacySDLImplementsInterfaces;
+
+    private bool $experimentalFragmentVariables;
+
     private int $recursionDepth = 0;
 
     private int $recursionLimit;
@@ -351,7 +359,11 @@ class Parser
         $sourceObj = $source instanceof Source
             ? $source
             : new Source($source);
-        $this->lexer = new Lexer($sourceObj, $options);
+        $this->lexer = new Lexer($sourceObj);
+        $this->noLocation = $options['noLocation'] ?? false;
+        $this->allowLegacySDLEmptyFields = $options['allowLegacySDLEmptyFields'] ?? false;
+        $this->allowLegacySDLImplementsInterfaces = $options['allowLegacySDLImplementsInterfaces'] ?? false;
+        $this->experimentalFragmentVariables = isset($options['experimentalFragmentVariables']);
         $this->recursionLimit = $options['recursionLimit'] ?? self::DEFAULT_RECURSION_LIMIT;
         $this->maxTokens = $options['maxTokens'] ?? null;
     }
@@ -362,7 +374,7 @@ class Parser
      */
     private function loc(Token $startToken): ?Location
     {
-        if (! ($this->lexer->options['noLocation'] ?? false)) {
+        if (! $this->noLocation) {
             return new Location($startToken, $this->lexer->lastToken, $this->lexer->source);
         }
 
@@ -916,7 +928,7 @@ class Parser
         // Experimental support for defining variables within fragments changes
         // the grammar of FragmentDefinition:
         //   - fragment FragmentName VariableDefinitions? on TypeCondition Directives? SelectionSet
-        $variableDefinitions = isset($this->lexer->options['experimentalFragmentVariables'])
+        $variableDefinitions = $this->experimentalFragmentVariables
             ? $this->parseVariableDefinitions()
             : null;
 
@@ -1387,7 +1399,7 @@ class Parser
             } while (
                 $this->skip(Token::AMP)
                 // Legacy support for the SDL?
-                || (($this->lexer->options['allowLegacySDLImplementsInterfaces'] ?? false) && $this->peek(Token::NAME))
+                || ($this->allowLegacySDLImplementsInterfaces && $this->peek(Token::NAME))
             );
         }
 
@@ -1404,7 +1416,7 @@ class Parser
     {
         // Legacy support for the SDL?
         if (
-            ($this->lexer->options['allowLegacySDLEmptyFields'] ?? false)
+            $this->allowLegacySDLEmptyFields
             && $this->peek(Token::BRACE_L)
             && $this->lexer->lookahead()->kind === Token::BRACE_R
         ) {

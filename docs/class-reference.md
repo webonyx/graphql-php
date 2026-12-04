@@ -6,8 +6,27 @@ See [related documentation](executing-queries.md).
 ```php
 @phpstan-import-type ArgsMapper from Executor
 @phpstan-import-type FieldResolver from Executor
-@phpstan-import-type ExecutionOptions from Executor
 ```
+
+```php
+@phpstan-type RequestOptions array{
+  noLocation?: bool,
+  allowLegacySDLEmptyFields?: bool,
+  allowLegacySDLImplementsInterfaces?: bool,
+  experimentalFragmentVariables?: bool,
+  recursionLimit?: int<0, max>,
+  maxTokens?: int<1, max>|null,
+  maxErrors?: int,
+  maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
+  maxCoercionErrors?: int,
+  maxLookAheadFields?: int,
+}
+```
+
+Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+Each step reads its own keys, so the steps must not share a key name.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -54,7 +73,7 @@ See [related documentation](executing-queries.md).
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
  * executionOptions:
- *    Options for the execution step, see ExecutionOptions in Executor.
+ *    Options for parsing, validation and execution, see RequestOptions.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -62,7 +81,7 @@ See [related documentation](executing-queries.md).
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -93,7 +112,7 @@ static function executeQuery(
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -2581,7 +2600,7 @@ Usage example:
 
 ```php
 @phpstan-import-type ErrorsHandler from ExecutionResult
-@phpstan-import-type ExecutionOptions from Executor
+@phpstan-import-type RequestOptions from GraphQL
 @phpstan-import-type ErrorFormatter from ExecutionResult
 ```
 
@@ -2685,9 +2704,9 @@ function setQueryBatching(bool $enableBatching): self
 
 ```php
 /**
- * Options for the execution step, see ExecutionOptions in Executor.
+ * Options for parsing, validation and execution, see RequestOptions in GraphQL.
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  */

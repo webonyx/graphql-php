@@ -282,7 +282,7 @@ class Helper
                 : $op->query;
 
             if (! $doc instanceof DocumentNode) {
-                $doc = Parser::parse($doc);
+                $doc = Parser::parse($doc, $config->getExecutionOptions());
             }
 
             $operationAST = $this->findUnambiguousOperation($doc, $op->operation);

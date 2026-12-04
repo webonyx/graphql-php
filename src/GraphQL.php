@@ -27,7 +27,24 @@ use GraphQL\Validator\Rules\ValidationRule;
  *
  * @phpstan-import-type ArgsMapper from Executor
  * @phpstan-import-type FieldResolver from Executor
- * @phpstan-import-type ExecutionOptions from Executor
+ *
+ * @phpstan-type RequestOptions array{
+ *   noLocation?: bool,
+ *   allowLegacySDLEmptyFields?: bool,
+ *   allowLegacySDLImplementsInterfaces?: bool,
+ *   experimentalFragmentVariables?: bool,
+ *   recursionLimit?: int<0, max>,
+ *   maxTokens?: int<1, max>|null,
+ *   maxErrors?: int,
+ *   maxFragmentWork?: int,
+ *   maxFieldComparisonWork?: int,
+ *   maxFieldConflicts?: int,
+ *   maxCoercionErrors?: int,
+ *   maxLookAheadFields?: int,
+ * }
+ *
+ * Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+ * Each step reads its own keys, so the steps must not share a key name.
  *
  * @see \GraphQL\Tests\GraphQLTest
  */
@@ -73,7 +90,7 @@ class GraphQL
      *    Empty array would allow to skip query validation (may be convenient for persisted
      *    queries which are validated before persisting and assumed valid during execution)
      * executionOptions:
-     *    Options for the execution step, see ExecutionOptions in Executor.
+     *    Options for parsing, validation and execution, see RequestOptions.
      *
      * @param string|DocumentNode $source
      * @param mixed $rootValue
@@ -81,7 +98,7 @@ class GraphQL
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules
      *
-     * @phpstan-param ExecutionOptions $executionOptions
+     * @phpstan-param RequestOptions $executionOptions
      *
      * @api
      *
@@ -127,7 +144,7 @@ class GraphQL
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
      *
-     * @phpstan-param ExecutionOptions $executionOptions
+     * @phpstan-param RequestOptions $executionOptions
      *
      * @api
      *
@@ -148,7 +165,7 @@ class GraphQL
         try {
             $documentNode = $source instanceof DocumentNode
                 ? $source
-                : Parser::parse(new Source($source, 'GraphQL'));
+                : Parser::parse(new Source($source, 'GraphQL'), $executionOptions);
 
             $maxCoercionErrors = $executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS;
             if ($validationRules === null) {
@@ -166,7 +183,7 @@ class GraphQL
                 }
             }
 
-            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules);
+            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules, null, $executionOptions);
 
             if ($validationErrors !== []) {
                 return $promiseAdapter->createFulfilled(
