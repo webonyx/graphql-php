@@ -43,7 +43,8 @@ See [related documentation](executing-queries.md).
  * validationRules:
  *    A set of rules for query validation step.
  *    Default value is all available rules.
- *    Empty array would allow to skip query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution)
+ *    Empty array would allow to skip query validation.
+ *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
  * executionOptions:
  *    Options for the execution step, see ExecutionOptions in Executor.
  *
@@ -946,7 +947,8 @@ function getScalarOverrides(): ?array
 
 ```php
 /**
- * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation, see SchemaValidationContext::validateScalarOverrides().
+ * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation.
+ * See SchemaValidationContext::validateScalarOverrides().
  *
  * @param array<ScalarType>|null $scalarOverrides
  *
@@ -1246,7 +1248,8 @@ Parses string containing GraphQL query language or [schema definition language](
   Set to 0 to disable the limit.
 
 - **maxTokens**:
-  Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
+  Parser CPU and memory usage scales linearly with the number of tokens in a document.
+  Parsing happens before validation, so even an invalid document can use a lot of resources.
   Set this option to limit the number of tokens a document may contain.
   Parsing then fails with a syntax error.
   There is no limit by default.
@@ -1466,7 +1469,9 @@ static function stripIgnoredCharacters($source): string
 
 Utility for efficient AST traversal and modification.
 
-`visit()` will walk through an AST using a depth first traversal, calling the visitor's enter function at each node in the traversal, and calling the leave function after visiting that node and all of its child nodes.
+`visit()` will walk through an AST using a depth first traversal.
+It calls the visitor's enter function at each node in the traversal.
+It calls the leave function after visiting that node and all of its child nodes.
 
 By returning different values from the `enter` and `leave` functions, the behavior of the visitor can be altered.
 
@@ -1476,7 +1481,8 @@ By returning different values from the `enter` and `leave` functions, the behavi
 - `Visitor::removeNode()`: remove the current node
 - return any other value: replace this node with the returned value
 
-When using `visit()` to edit an AST, the original AST will not be modified, and a new version of the AST with the changes applied will be returned from the visit function.
+When using `visit()` to edit an AST, the original AST will not be modified.
+The visit function returns a new version of the AST with the changes applied.
 
 ```php
 $editedAST = Visitor::visit($ast, [
@@ -1489,7 +1495,8 @@ $editedAST = Visitor::visit($ast, [
 ]);
 ```
 
-Alternatively to providing `enter` and `leave` functions, a visitor can instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind), or enter/leave visitors at a named key, leading to four permutations of visitor API:
+Alternatively to providing `enter` and `leave` functions, a visitor can instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind), or enter/leave visitors at a named key.
+This leads to four permutations of visitor API:
 
 1. Named visitors triggered when entering a node a specific kind.
 
@@ -3142,7 +3149,8 @@ static function getOperationAST(GraphQL\Language\AST\DocumentNode $document, ?st
 
 ```php
 /**
- * Provided a collection of ASTs, presumably each from different files, concatenate the ASTs together into batched AST, useful for validating many GraphQL source files which together represent one conceptual application.
+ * Provided a collection of ASTs, presumably each from different files, this concatenates the ASTs together into batched AST.
+ * That is useful for validating many GraphQL source files which together represent one conceptual application.
  *
  * @param array<DocumentNode> $documents
  *

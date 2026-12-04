@@ -218,7 +218,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
      *
      * Given any selection set, a collection produces both a set of fields by also including all inline fragments, as well as a list of fragments referenced by fragment spreads.
      *
-     * A) Each selection set represented in the document first compares "within" its collected set of fields, finding any conflicts between every pair of overlapping fields.
+     * A) Each selection set represented in the document first compares "within" its collected set of fields.
+     * It finds any conflicts between every pair of overlapping fields.
      * Note: This is the *only time* that a the fields "within" a set are compared to each other.
      * After this only fields "between" sets are compared.
      *
@@ -232,9 +233,11 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
      *
      * F) When comparing "between" two fragments, first a comparison is made between each field in the first referenced set of fields and each field in the the second referenced set of fields.
      *
-     * G) Also, any fragments referenced by the first must be compared to the second, and any fragments referenced by the second must be compared to the first (recursively referring to step F).
+     * G) Also, any fragments referenced by the first must be compared to the second.
+     * Any fragments referenced by the second must be compared to the first (recursively referring to step F).
      *
-     * H) When comparing two fields, if both have selection sets, then a comparison is made "between" both selection sets, first comparing the set of fields in the first selection set with the set of fields in the second.
+     * H) When comparing two fields, if both have selection sets, then a comparison is made "between" both selection sets.
+     * It first compares the set of fields in the first selection set with the set of fields in the second.
      *
      * I) Also, if any fragment is referenced in either selection set, then a comparison is made "between" the other set of fields and the referenced fragment.
      *
@@ -450,7 +453,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         [$parentType1, $ast1, $def1] = $field1;
         [$parentType2, $ast2, $def2] = $field2;
 
-        // If it is known that two fields could not possibly apply at the same time, due to the parent types, then it is safe to permit them to diverge in aliased field or arguments used as they will not present any ambiguity by differing.
+        // If it is known that two fields could not possibly apply at the same time, due to the parent types, then it is safe to permit them to diverge in aliased field or arguments used.
+        // They will not present any ambiguity by differing.
         // It is known that two parent types could never overlap if they are different Object types.
         // Interface or Union types might overlap - if not in the current state of the schema, then perhaps in some future version, thus may not safely diverge.
         $areMutuallyExclusive = $parentFieldsAreMutuallyExclusive

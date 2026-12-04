@@ -117,7 +117,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     }
 
     /**
-     * Given an arbitrary Error, presumably thrown while attempting to execute a GraphQL operation, produce a new GraphQLError aware of the location in the document responsible for the original Error.
+     * Given an arbitrary Error, presumably thrown while attempting to execute a GraphQL operation, this produces a new GraphQLError.
+     * The new GraphQLError is aware of the location in the document responsible for the original Error.
      *
      * @param mixed $error
      * @param iterable<Node>|Node|null $nodes

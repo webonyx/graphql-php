@@ -404,7 +404,8 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /**
-     * Variable coercion errors must be reported through the validation context rather than thrown, so that `DocumentValidator::validate()` returns them like any other validation error.
+     * Variable coercion errors must be reported through the validation context rather than thrown.
+     * This lets `DocumentValidator::validate()` return them like any other validation error.
      *
      * @see https://github.com/webonyx/graphql-php/issues/1967
      *
@@ -530,7 +531,8 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /**
-     * A coercion failure leaves `fieldComplexity()` holding a partial sum of whatever was visited before it failed — here `human` is counted but `dogs` short-circuits to 0.
+     * A coercion failure leaves `fieldComplexity()` holding a partial sum of whatever was visited before it failed.
+     * Here `human` is counted but `dogs` short-circuits to 0.
      * That number must not reach `getQueryComplexity()`.
      */
     public function testDoesNotExposePartialComplexityAfterVariableCoercionFailure(): void

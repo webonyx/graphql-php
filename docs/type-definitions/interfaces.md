@@ -4,7 +4,8 @@ An Interface is an abstract type that includes a certain set of fields that a ty
 
 ## Writing Interface Types
 
-In **graphql-php** interface type is an instance of `GraphQL\Type\Definition\InterfaceType` (or one of its subclasses) which accepts configuration array in a constructor:
+In **graphql-php** interface type is an instance of `GraphQL\Type\Definition\InterfaceType` (or one of its subclasses).
+It accepts configuration array in a constructor:
 
 ```php
 use GraphQL\Type\Definition\InterfaceType;
@@ -96,7 +97,8 @@ type B implements A {
 
 ## Sharing Interface fields
 
-Since every Object Type implementing an Interface must have the same set of fields - it often makes sense to reuse field definitions of Interface in Object Types:
+Every Object Type implementing an Interface must have the same set of fields.
+So it often makes sense to reuse field definitions of Interface in Object Types:
 
 ```php
 use GraphQL\Type\Definition\Type;
@@ -134,7 +136,8 @@ There are two ways how shared fields could be resolved:
 The only responsibility of interface in Data Fetching process is to return concrete Object Type for given **$value** in **resolveType**.
 Then resolution of fields is delegated to resolvers of this concrete Object Type.
 
-If a **resolveType** option is omitted, graphql-php will loop through all interface implementors and use their **isTypeOf** callback to pick the first suitable one.
+If a **resolveType** option is omitted, graphql-php will loop through all interface implementors.
+It will use their **isTypeOf** callback to pick the first suitable one.
 This is obviously less efficient than single **resolveType** call.
 So it is recommended to define **resolveType** whenever possible.
 

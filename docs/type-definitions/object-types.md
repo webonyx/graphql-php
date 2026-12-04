@@ -7,7 +7,8 @@ Each field, in turn, has its own type which allows building complex hierarchies.
 
 ## Writing Object Types
 
-In **graphql-php** object type is an instance of `GraphQL\Type\Definition\ObjectType` (or one of its subclasses) which accepts a configuration array in its constructor:
+In **graphql-php** object type is an instance of `GraphQL\Type\Definition\ObjectType` (or one of its subclasses).
+It accepts a configuration array in its constructor:
 
 ```php
 use GraphQL\Type\Definition\ObjectType;

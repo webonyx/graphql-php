@@ -195,7 +195,8 @@ class TypeInfo
     {
         $schema = $this->schema;
 
-        // Note: many of the types below are explicitly typed as "mixed" to drop any assumptions of a valid schema to ensure runtime types are properly checked before continuing since TypeInfo is used as part of validation which occurs before guarantees of schema and document validity.
+        // Note: many of the types below are explicitly typed as "mixed" to drop any assumptions of a valid schema to ensure runtime types are properly checked before continuing.
+        // This is because TypeInfo is used as part of validation which occurs before guarantees of schema and document validity.
         switch (true) {
             case $node instanceof SelectionSetNode:
                 $namedType = Type::getNamedType($this->getType());
@@ -325,7 +326,8 @@ class TypeInfo
     }
 
     /**
-     * Not exactly the same as the executor's definition of getFieldDef, in this statically evaluated environment we do not always have an Object type, and need to handle Interface and Union types.
+     * Not exactly the same as the executor's definition of getFieldDef.
+     * In this statically evaluated environment we do not always have an Object type, and need to handle Interface and Union types.
      *
      * @throws InvariantViolation
      */

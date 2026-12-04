@@ -32,7 +32,8 @@ We have to rely on [the default field resolver](data-fetching.md#default-field-r
 
 To enable **Interfaces**, **Unions**, and custom field resolvers, you can pass the second argument **callable $typeConfigDecorator** to **BuildSchema::build()**.
 
-It accepts a callable that receives the default type config produced by the builder and is expected to add missing options like [**resolveType**](type-definitions/interfaces.md#configuration-options) for interface types or [**resolveField**](type-definitions/object-types.md#configuration-options) for object types.
+It accepts a callable that receives the default type config produced by the builder.
+It is expected to add missing options like [**resolveType**](type-definitions/interfaces.md#configuration-options) for interface types or [**resolveField**](type-definitions/object-types.md#configuration-options) for object types.
 
 ```php
 use GraphQL\Utils\BuildSchema;

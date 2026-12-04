@@ -79,7 +79,8 @@ class VariablesInAllowedPosition extends ValidationRule
     }
 
     /**
-     * Returns true if the variable is allowed in the location it was found, which includes considering if default values exist for either the variable or the location at which it is located.
+     * Returns true if the variable is allowed in the location it was found.
+     * This includes considering if default values exist for either the variable or the location at which it is located.
      *
      * @param ValueNode|null $varDefaultValue
      * @param mixed $locationDefaultValue

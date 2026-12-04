@@ -72,7 +72,8 @@ class BuildClientSchema
     /**
      * Build a schema for use by client tools.
      *
-     * Given the result of a client running the introspection query, creates and returns a \GraphQL\Type\Schema instance which can be then used with all graphql-php tools, but cannot be used to execute a query, as introspection does not represent the "resolver", "parse" or "serialize" functions or any other server-internal mechanisms.
+     * Given the result of a client running the introspection query, creates and returns a \GraphQL\Type\Schema instance which can be then used with all graphql-php tools.
+     * It cannot be used to execute a query, as introspection does not represent the "resolver", "parse" or "serialize" functions or any other server-internal mechanisms.
      *
      * This function expects a complete introspection result.
      * Don't forget to check the "errors" field of a server response before calling this function.

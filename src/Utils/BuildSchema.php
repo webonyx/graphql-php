@@ -270,7 +270,8 @@ class BuildSchema
             $directives[] = Directive::oneOfDirective();
         }
 
-        // Note: While this could make early assertions to get the correctly typed values below, that would throw immediately while type system validation with validateSchema() will produce more actionable results.
+        // Note: This could make early assertions to get the correctly typed values below.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
         return new Schema(
             (new SchemaConfig())
                 ->setDescription($schemaDef->description->value ?? null)

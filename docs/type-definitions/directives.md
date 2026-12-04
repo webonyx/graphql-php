@@ -34,7 +34,8 @@ You can use [`GraphQL\Type\Definition\ResolveInfo`](../class-reference.md#graphq
 
 Other use case is your own query validation rules relying on custom directives.
 
-In **graphql-php** custom directive is an instance of `GraphQL\Type\Definition\Directive` (or one of its subclasses) which accepts an array of following options:
+In **graphql-php** custom directive is an instance of `GraphQL\Type\Definition\Directive` (or one of its subclasses).
+It accepts an array of following options:
 
 ```php
 use GraphQL\Language\DirectiveLocation;

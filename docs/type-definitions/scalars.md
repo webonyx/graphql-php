@@ -100,7 +100,8 @@ $emailType = new CustomScalarType([
 ]);
 ```
 
-Keep in mind the passed functions will be called statically, so a passed in `callable` such as `[Foo::class, 'bar']` should only reference static class methods.
+Keep in mind the passed functions will be called statically.
+So a passed in `callable` such as `[Foo::class, 'bar']` should only reference static class methods.
 
 ## Linking a Scalar to Its Specification
 
@@ -160,7 +161,8 @@ The custom scalar replaces the built-in one throughout the entire schema, affect
 
 Discovering overrides requires scanning `types`.
 When `types` is a lazy callable, the scan resolves it on the first lookup of a built-in scalar - typically the first executed query.
-To avoid this in schemas that use [lazy loading of types](../schema-definition.md#lazy-loading-of-types), pass overrides explicitly through the `scalarOverrides` option instead - or pass an empty array to declare there are none:
+To avoid this in schemas that use [lazy loading of types](../schema-definition.md#lazy-loading-of-types), pass overrides explicitly through the `scalarOverrides` option instead.
+Or pass an empty array to declare there are none:
 
 ```php
 $schema = new Schema([
