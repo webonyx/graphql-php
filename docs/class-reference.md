@@ -6,8 +6,28 @@ See [related documentation](executing-queries.md).
 ```php
 @phpstan-import-type ArgsMapper from Executor
 @phpstan-import-type FieldResolver from Executor
-@phpstan-import-type ExecutionOptions from Executor
 ```
+
+```php
+@phpstan-type RequestOptions array{
+  noLocation?: bool,
+  allowLegacySDLEmptyFields?: bool,
+  allowLegacySDLImplementsInterfaces?: bool,
+  experimentalFragmentVariables?: bool,
+  recursionLimit?: int<0, max>,
+  maxTokens?: int<1, max>|null,
+  maxErrors?: int,
+  maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
+  maxCoercionErrors?: int,
+  maxLookAheadFields?: int,
+  maxQueryComplexity?: int,
+}
+```
+
+Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+Each step reads its own keys, so the steps must not share a key name.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -46,7 +66,7 @@ See [related documentation](executing-queries.md).
  *    Empty array would allow to skip query validation.
  *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
  * executionOptions:
- *    Options for the execution step, see ExecutionOptions in Executor.
+ *    Options for parsing, validation and execution, see RequestOptions.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -54,7 +74,7 @@ See [related documentation](executing-queries.md).
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -85,7 +105,7 @@ static function executeQuery(
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -1713,6 +1733,7 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 @phpstan-type ExecutionOptions array{
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
+  maxQueryComplexity?: int,
 }
 ```
 
@@ -1722,6 +1743,9 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 - **maxLookAheadFields**:
   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
+- **maxQueryComplexity**:
+  `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
+  Defaults to 0, which disables the check.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -1904,6 +1928,45 @@ function setErrorsHandler(?callable $errorsHandler): self
  * @api
  */
 function toArray(int $debug = 'GraphQL\\Error\\DebugFlag::NONE'): array
+```
+
+## GraphQL\Executor\Complexity
+
+Calculates the complexity of the operation that execution selects.
+
+```php
+@phpstan-import-type ExecutionOptions from Executor
+```
+
+@see \GraphQL\Tests\Executor\ComplexityTest
+
+### GraphQL\Executor\Complexity Methods
+
+```php
+/**
+ * Returns the errors of coercing the variables the complexity depends on, and the complexity of the operation to execute.
+ *
+ * Expects a document that passed validation.
+ * Returns the complexity 0 when execution would select no operation, since execution then reports that error.
+ * With a maxQueryComplexity other than 0, the errors include the complexity error once the complexity exceeds it, and complexity functions are skipped once their children exceed it.
+ *
+ * @param array<string, mixed>|null $variableValues
+ *
+ * @phpstan-param ExecutionOptions $options
+ *
+ * @throws \Exception
+ *
+ * @return array{list<Error>, int}
+ *
+ * @api
+ */
+static function calculate(
+    GraphQL\Type\Schema $schema,
+    GraphQL\Language\AST\DocumentNode $document,
+    ?array $variableValues = null,
+    ?string $operationName = null,
+    array $options = []
+): array
 ```
 
 ## GraphQL\Executor\Promise\PromiseAdapter
@@ -2550,7 +2613,7 @@ Usage example:
 
 ```php
 @phpstan-import-type ErrorsHandler from ExecutionResult
-@phpstan-import-type ExecutionOptions from Executor
+@phpstan-import-type RequestOptions from GraphQL
 @phpstan-import-type ErrorFormatter from ExecutionResult
 ```
 
@@ -2653,9 +2716,9 @@ function setQueryBatching(bool $enableBatching): self
 
 ```php
 /**
- * Options for the execution step, see ExecutionOptions in Executor.
+ * Options for parsing, validation and execution, see RequestOptions in GraphQL.
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  */

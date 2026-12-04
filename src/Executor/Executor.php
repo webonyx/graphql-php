@@ -22,6 +22,7 @@ use GraphQL\Utils\Utils;
  * @phpstan-type ExecutionOptions array{
  *   maxCoercionErrors?: int,
  *   maxLookAheadFields?: int,
+ *   maxQueryComplexity?: int,
  * }
  *
  * - **maxCoercionErrors**:
@@ -30,6 +31,9 @@ use GraphQL\Utils\Utils;
  * - **maxLookAheadFields**:
  *   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
  *   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
+ * - **maxQueryComplexity**:
+ *   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
+ *   Defaults to 0, which disables the check.
  *
  * @see \GraphQL\Tests\Executor\ExecutorTest
  */

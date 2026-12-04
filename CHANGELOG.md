@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.0
+
+### Added
+
+- Pass parser and validation options in the `executionOptions` of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2049
+- Type the options of `SchemaExtender::extend()` as `SchemaExtenderOptions` https://github.com/webonyx/graphql-php/pull/2049
+
+## v15.51.0
+
+### Added
+
+- `Complexity::calculate()` to calculate the complexity of the operation that execution selects https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+- `maxQueryComplexity` execution option of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Changed
+
+- `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` enforce the `QueryComplexity` rule's limit after validation and only for the executed operation, so operations that do not run no longer reject the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Deprecated
+
+- `QueryComplexity` validation rule, use the `maxQueryComplexity` execution option or `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Fixed
+
+- Avoid quadratic validation cost in `QueryComplexity` from re-coercing request variables for every operation, for `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer`; direct `DocumentValidator::validate()` callers should switch to `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
 ## v15.50.0
 
 ### Added

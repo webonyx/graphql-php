@@ -23,6 +23,9 @@ use GraphQL\Type\Introspection;
 use GraphQL\Validator\QueryValidationContext;
 use GraphQL\Validator\ValidationAborted;
 
+/**
+ * @deprecated use the maxQueryComplexity execution option or Complexity::calculate(), which analyze only the operation to execute
+ */
 class QueryComplexity extends QuerySecurityRule
 {
     protected int $maxQueryComplexity;
@@ -91,15 +94,11 @@ class QueryComplexity extends QuerySecurityRule
                             return;
                         }
 
-                        foreach ($document->definitions as $definition) {
-                            if (! $definition instanceof OperationDefinitionNode) {
-                                continue;
-                            }
-
-                            $this->variableDefs = $definition->variableDefinitions;
+                        foreach ($this->analyzedOperations($document) as $operation) {
+                            $this->variableDefs = $operation->variableDefinitions;
                             $this->coercedVariableValues = null;
                             $this->fragmentComplexities = [];
-                            $this->queryComplexity = $this->fieldComplexity($definition->selectionSet);
+                            $this->queryComplexity = $this->fieldComplexity($operation->selectionSet);
 
                             // Without usable variable values the computed complexity is meaningless: it is a partial sum of whatever was visited before coercion failed.
                             // Reset it so `getQueryComplexity()` does not expose it.
@@ -125,6 +124,16 @@ class QueryComplexity extends QuerySecurityRule
                 ],
             ]
         );
+    }
+
+    /** @return iterable<OperationDefinitionNode> */
+    protected function analyzedOperations(DocumentNode $document): iterable
+    {
+        foreach ($document->definitions as $definition) {
+            if ($definition instanceof OperationDefinitionNode) {
+                yield $definition;
+            }
+        }
     }
 
     /** @throws \Exception */
@@ -385,7 +394,10 @@ class QueryComplexity extends QuerySecurityRule
         return $this->maxQueryComplexity;
     }
 
-    /** Complexity of the first operation exceeding the defined limit, or, in case no operation exceeds the limit, complexity of the last defined operation. */
+    /**
+     * Complexity of the first analyzed operation exceeding the defined limit.
+     * In case no operation exceeds the limit, complexity of the last analyzed operation.
+     */
     public function getQueryComplexity(): int
     {
         return $this->queryComplexity;
