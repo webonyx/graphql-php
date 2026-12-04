@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## Unreleased
+
+### Added
+
+- Configure the limit of `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` with the `maxLookAheadFields` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2035
+
 ## v15.49.3
 
 ### Fixed

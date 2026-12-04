@@ -17,6 +17,10 @@ use GraphQL\Type\Schema;
  * @phpstan-type QueryPlanOptions array{
  *   groupImplementorFields?: bool,
  * }
+ * @phpstan-type QueryPlanConstructorOptions array{
+ *   groupImplementorFields?: bool,
+ *   maxLookAheadFields?: int,
+ * }
  * @phpstan-type AnalyzedFragment array{array<mixed>, array<string, mixed>}
  */
 class QueryPlan
@@ -56,7 +60,7 @@ class QueryPlan
      * @param iterable<FieldNode> $fieldNodes
      * @param array<string, mixed> $variableValues
      * @param array<string, FragmentDefinitionNode> $fragments
-     * @param QueryPlanOptions $options
+     * @param QueryPlanConstructorOptions $options
      *
      * @throws \Exception
      * @throws Error
@@ -68,7 +72,7 @@ class QueryPlan
         $this->variableValues = $variableValues;
         $this->fragments = $fragments;
         $this->groupImplementorFields = $options['groupImplementorFields'] ?? false;
-        $this->counter = new LookAheadCounter();
+        $this->counter = new LookAheadCounter($options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS);
         $this->analyzeQueryPlan($parentType, $fieldNodes);
     }
 

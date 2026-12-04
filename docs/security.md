@@ -116,6 +116,21 @@ ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
 
 `GraphQL::executeQuery()` and `StandardServer` also apply the limit to the variable coercion of the `QueryComplexity` rule.
 
+## Look-Ahead Limit
+
+`ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` expand fragments of the query, which can multiply the work a small document causes.
+By default, they throw an `Error` once they visit more than `ResolveInfo::MAX_LOOK_AHEAD_FIELDS` (100000) fields, fragments and merged keys.
+To change the limit, pass the `maxLookAheadFields` execution option:
+
+```php
+use GraphQL\GraphQL;
+use GraphQL\Server\ServerConfig;
+
+GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null, ['maxLookAheadFields' => 200000]);
+
+ServerConfig::create()->setExecutionOptions(['maxLookAheadFields' => 200000]);
+```
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).

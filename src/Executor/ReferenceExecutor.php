@@ -120,7 +120,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
-            $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
+            $options,
         );
 
         if (is_array($exeContext)) {
@@ -142,6 +142,7 @@ class ReferenceExecutor implements ExecutorImplementation
      * @param array<string, mixed> $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      *
      * @throws \Exception
      *
@@ -157,7 +158,7 @@ class ReferenceExecutor implements ExecutorImplementation
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS
+        array $options = []
     ) {
         /** @var list<Error> $errors */
         $errors = [];
@@ -209,7 +210,7 @@ class ReferenceExecutor implements ExecutorImplementation
                 $schema,
                 $operation->variableDefinitions,
                 $rawVariableValues,
-                $maxCoercionErrors
+                $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;
@@ -236,7 +237,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper,
             $promiseAdapter,
-            $rawVariableValues
+            $rawVariableValues,
+            $options
         );
     }
 
@@ -648,7 +650,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->operation,
             $exeContext->variableValues,
             $unaliasedPath,
-            $exeContext->rawVariableValues
+            $exeContext->rawVariableValues,
+            $exeContext->resolveInfoOptions
         );
 
         $resolveFn = $fieldDef->resolveFn
