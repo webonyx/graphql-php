@@ -1,12 +1,10 @@
 # Enum Type Definition
 
-Enumeration types are a special kind of scalar that is restricted to a particular set
-of allowed values.
+Enumeration types are a special kind of scalar that is restricted to a particular set of allowed values.
 
 ## Writing Enum Types
 
-In **graphql-php** enum type is an instance of `GraphQL\Type\Definition\EnumType`
-which accepts configuration array in constructor:
+In **graphql-php** enum type is an instance of `GraphQL\Type\Definition\EnumType` which accepts configuration array in constructor:
 
 ```php
 use GraphQL\Type\Definition\EnumType;
@@ -31,8 +29,7 @@ $episodeEnum = new EnumType([
 ]);
 ```
 
-This example uses an **inline** style for Enum Type definition, but you can also use
-[inheritance or schema definition language](index.md#definition-styles).
+This example uses an **inline** style for Enum Type definition, but you can also use [inheritance or schema definition language](index.md#definition-styles).
 
 ## Configuration options
 
@@ -106,8 +103,7 @@ Conversion rules:
 
 ## Shorthand definitions
 
-If internal representation of enumerated item is the same as item name, then you can use
-following shorthand for definition:
+If internal representation of enumerated item is the same as item name, then you can use following shorthand for definition:
 
 ```php
 use GraphQL\Type\Definition\EnumType;
@@ -153,9 +149,8 @@ $episodeEnum = new EnumType([
 
 ## Field Resolution
 
-When object field is of Enum Type, field resolver is expected to return an internal
-representation of corresponding Enum item (**value** in config). **graphql-php** will
-then serialize this **value** to **name** to include in response:
+When object field is of Enum Type, field resolver is expected to return an internal representation of corresponding Enum item (**value** in config).
+**graphql-php** will then serialize this **value** to **name** to include in response:
 
 ```php
 use GraphQL\Type\Definition\EnumType;

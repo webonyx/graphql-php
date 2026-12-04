@@ -182,10 +182,9 @@ final class StandardTypesTest extends TestCase
             'query' => self::createQueryType(),
         ]);
 
-        // Schema A was built before the override. Its query type fields reference
-        // the old String singleton, but introspection types (rebuilt by
-        // overrideStandardTypes) now hold the new String. When getTypeMap()
-        // encounters both instances during extractTypes, it throws.
+        // Schema A was built before the override.
+        // Its query type fields reference the old String singleton, but introspection types (rebuilt by overrideStandardTypes) now hold the new String.
+        // When getTypeMap() encounters both instances during extractTypes, it throws.
         $this->expectException(InvariantViolation::class);
         $this->expectExceptionMessage('contains multiple types named "String"');
         $schemaA->getTypeMap();

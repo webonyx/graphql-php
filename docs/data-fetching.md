@@ -1,16 +1,15 @@
 ## Overview
 
-GraphQL is data-storage agnostic. You can use any underlying data storage engine, including but not limited to
-SQL or NoSQL databases, plain files or in-memory data structures.
+GraphQL is data-storage agnostic.
+You can use any underlying data storage engine, including but not limited to SQL or NoSQL databases, plain files or in-memory data structures.
 
-In order to convert the GraphQL query to a PHP array, **graphql-php** traverses query fields (using depth-first algorithm)
-and runs the special **resolve** function on each field. This **resolve** function is provided by you as a part of the
-[field definition](type-definitions/object-types.md#field-configuration-options) or [query execution call](executing-queries.md).
+In order to convert the GraphQL query to a PHP array, **graphql-php** traverses query fields (using depth-first algorithm) and runs the special **resolve** function on each field.
+This **resolve** function is provided by you as a part of the [field definition](type-definitions/object-types.md#field-configuration-options) or [query execution call](executing-queries.md).
 
-The result returned by the **resolve** function is directly included in the response (for scalars and enums)
-or passed down to nested fields (for objects).
+The result returned by the **resolve** function is directly included in the response (for scalars and enums) or passed down to nested fields (for objects).
 
-Let's walk through an example. Consider the following GraphQL query:
+Let's walk through an example.
+Consider the following GraphQL query:
 
 ```graphql
 {
@@ -23,7 +22,8 @@ Let's walk through an example. Consider the following GraphQL query:
 }
 ```
 
-We need a `Schema` that can fulfill it. On the very top level, the `Schema` contains the `Query` type:
+We need a `Schema` that can fulfill it.
+On the very top level, the `Schema` contains the `Query` type:
 
 ```php
 use GraphQL\Type\Definition\ObjectType;
@@ -45,8 +45,7 @@ $queryType = new ObjectType([
 
 As we see, the field **lastStory** has a **resolve** function that is responsible for fetching data.
 
-In our example, we simply return a static value, but in the real-world application you would query
-your data source and return the result from there.
+In our example, we simply return a static value, but in the real-world application you would query your data source and return the result from there.
 
 Since **lastStory** is of composite type **BlogStory**, this result is passed down to fields of this type:
 
@@ -82,8 +81,8 @@ $blogStoryType = new ObjectType([
 Here **$blogStory** is the array returned by the **lastStory** field above.
 
 Again: in real-world applications you would fetch user data from your data source by **authorId** and return it.
-Also, note that you don't have to return arrays. You can return any value, **graphql-php** will pass it untouched
-to nested resolvers.
+Also, note that you don't have to return arrays.
+You can return any value, **graphql-php** will pass it untouched to nested resolvers.
 
 But then the question appears - the field **title** has no **resolve** option, how is it resolved?
 When you define no custom resolver, [the default field resolver](#default-field-resolver) applies.
@@ -148,16 +147,15 @@ $userType = new ObjectType([
 ]);
 ```
 
-Keep in mind that **field resolver** has precedence over **default field resolver per type** which in turn
-has precedence over **default field resolver**.
+Keep in mind that **field resolver** has precedence over **default field resolver per type** which in turn has precedence over **default field resolver**.
 
 ## Optimize Resolvers
 
 The 4th argument of **resolver** functions is an instance of [ResolveInfo](./class-reference.md#graphqltypedefinitionresolveinfo).
 It contains information that is useful for the field resolution process.
 
-Depending on which data source is used, knowing which fields the client queried can be used to optimize
-the performance of a resolver. For example, an SQL query may only need to select the queried fields.
+Depending on which data source is used, knowing which fields the client queried can be used to optimize the performance of a resolver.
+For example, an SQL query may only need to select the queried fields.
 
 The following example limits which columns are selected from the database:
 
@@ -188,8 +186,7 @@ $queryType = new ObjectType([
 
 Since: 0.9.0
 
-One of the most annoying problems with data fetching is a so-called
-[N+1 problem](https://secure.phabricator.com/book/phabcontrib/article/n_plus_one). <br>
+One of the most annoying problems with data fetching is a so-called [N+1 problem](https://secure.phabricator.com/book/phabcontrib/article/n_plus_one). <br>
 Consider following GraphQL query:
 
 ```graphql
@@ -206,8 +203,9 @@ Consider following GraphQL query:
 
 Naive field resolution process would require up to 10 calls to the underlying data store to fetch authors for all 10 stories.
 
-**graphql-php** provides tools to mitigate this problem: it allows you to defer actual field resolution to a later stage
-when one batched query could be executed instead of 10 distinct queries.
+**graphql-php** provides tools to mitigate this problem.
+They allow you to defer actual field resolution to a later stage.
+Then one batched query could be executed instead of 10 distinct queries.
 
 Here is an example of **BlogStory** resolver for field **author** that uses deferring:
 
@@ -225,14 +223,15 @@ use GraphQL\Deferred;
 }
 ```
 
-In this example, we fill up the buffer with 10 author ids first. Then **graphql-php** continues
-resolving other non-deferred fields until there are none of them left.
+In this example, we fill up the buffer with 10 author ids first.
+Then **graphql-php** continues resolving other non-deferred fields until there are none of them left.
 
-After that, it calls closures wrapped by `GraphQL\Deferred` which in turn load all buffered
-ids once (using SQL `IN(?)`, Redis `MGET` or similar tools) and returns the final field value.
+After that, it calls closures wrapped by `GraphQL\Deferred`.
+These closures load all buffered ids once (using SQL `IN(?)`, Redis `MGET` or similar tools) and return the final field value.
 
-Originally this approach was advocated by Facebook in their [Dataloader](https://github.com/graphql/dataloader)
-project. This solution enables very interesting optimizations at no cost. Consider the following query:
+Originally this approach was advocated by Facebook in their [Dataloader](https://github.com/graphql/dataloader) project.
+This solution enables very interesting optimizations at no cost.
+Consider the following query:
 
 ```graphql
 {
@@ -252,20 +251,15 @@ project. This solution enables very interesting optimizations at no cost. Consid
 ```
 
 Even though **author** field is located on different levels of the query - it can be buffered in the same buffer.
-In this example, only one query will be executed for all story authors comparing to 20 queries
-in a naive implementation.
+In this example, only one query will be executed for all story authors comparing to 20 queries in a naive implementation.
 
 ## Async PHP
 
-If your project runs in an environment that supports async operations
-(like HHVM, ReactPHP, AMPHP, appserver.io, PHP threads, etc)
-you can leverage the power of your platform to resolve some fields asynchronously.
+If your project runs in an environment that supports async operations (like HHVM, ReactPHP, AMPHP, appserver.io, PHP threads, etc) you can leverage the power of your platform to resolve some fields asynchronously.
 
-The only requirement: your platform must support the concept of Promises compatible with
-[Promises A+](https://promisesaplus.com) specification.
+The only requirement: your platform must support the concept of Promises compatible with [Promises A+](https://promisesaplus.com) specification.
 
-To start using this feature, switch facade method for query execution from
-**executeQuery** to **promiseToExecute**:
+To start using this feature, switch facade method for query execution from **executeQuery** to **promiseToExecute**:
 
 ```php
 use GraphQL\GraphQL;

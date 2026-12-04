@@ -6,8 +6,7 @@ use GraphQL\Language\Source;
 use GraphQL\Language\Token;
 
 /**
- * Contains a range of UTF-8 character offsets and token references that
- * identify the region of the source from which the AST derived.
+ * Contains a range of UTF-8 character offsets and token references that identify the region of the source from which the AST derived.
  *
  * @phpstan-type LocationArray array{start: int, end: int}
  */

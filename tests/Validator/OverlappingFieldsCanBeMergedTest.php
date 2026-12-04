@@ -113,9 +113,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('different skip/include directives accepted') */
     public function testDifferentSkipIncludeDirectivesAccepted(): void
     {
-        // Note: Differing skip/include directives don't create an ambiguous return
-        // value and are acceptable in conditions where differing runtime values
-        // may have the same desired effect of including or skipping a field.
+        // Note: Differing skip/include directives don't create an ambiguous return value.
+        // They are acceptable in conditions where differing runtime values may have the same desired effect of including or skipping a field.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -153,8 +152,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('Same aliases allowed on non-overlapping fields') */
     public function testSameAliasesAllowedOnNonOverlappingFields(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -265,8 +263,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('allows different args where no conflict is possible') */
     public function testAllowsDifferentArgsWhereNoConflictIsPossible(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -624,10 +621,9 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('conflicting return types which potentially overlap') */
     public function testConflictingReturnTypesWhichPotentiallyOverlap(): void
     {
-        // This is invalid since an object could potentially be both the Object
-        // type IntBox and the interface type NonNullStringBox1. While that
-        // condition does not exist in the current schema, the schema could
-        // expand in the future to allow this. Thus it is invalid.
+        // This is invalid since an object could potentially be both the Object type IntBox and the interface type NonNullStringBox1.
+        // While that condition does not exist in the current schema, the schema could expand in the future to allow this.
+        // Thus it is invalid.
         $this->expectFailsRuleWithSchema(
             $this->getSchema(),
             new OverlappingFieldsCanBeMerged(),
@@ -774,8 +770,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('compatible return shapes on different return types') */
     public function testCompatibleReturnShapesOnDifferentReturnTypes(): void
     {
-        // In this case `deepBox` returns `SomeBox` in the first usage, and
-        // `StringBox` in the second usage. These return types are not the same!
+        // In this case `deepBox` returns `SomeBox` in the first usage, and `StringBox` in the second usage.
+        // These return types are not the same!
         // however this is valid because the return *shapes* are compatible.
         $this->expectPassesRuleWithSchema(
             $this->getSchema(),
@@ -1206,8 +1202,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('error message contains hint for alias conflict') */
     public function testErrorMessageContainsHintForAliasConflict(): void
     {
-        // The error template should end with a hint for the user to try using
-        // different aliases.
+        // The error template should end with a hint for the user to try using different aliases.
         $error = OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields');
         $hint = 'Use different aliases on the fields to fetch both if this was intentional.';
 

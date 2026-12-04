@@ -26,8 +26,7 @@ class Value
     /**
      * Coerce the given value to match the given GraphQL Input Type.
      *
-     * Returns either a value which is valid for the provided type,
-     * or a list of encountered coercion errors.
+     * Returns either a value which is valid for the provided type, or a list of encountered coercion errors.
      * Coercion stops once it has encountered $maxErrors errors.
      * $maxErrors must be positive.
      *
@@ -58,9 +57,8 @@ class Value
             return self::ofValue(null);
         }
 
-        // Account for type loader returning a different scalar instance than
-        // the built-in singleton used in field definitions. Resolve the actual
-        // type from the schema to ensure the correct parseValue() is called.
+        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
+        // Resolve the actual type from the schema to ensure the correct parseValue() is called.
         if ($schema !== null && Type::isBuiltInScalar($type)) {
             $schemaType = $schema->getType($type->name);
             assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$type->name}\".");

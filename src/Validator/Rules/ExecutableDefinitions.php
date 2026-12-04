@@ -18,8 +18,7 @@ use GraphQL\Validator\QueryValidationContext;
 /**
  * Executable definitions.
  *
- * A GraphQL document is only valid for execution if all definitions are either
- * operation or fragment definitions.
+ * A GraphQL document is only valid for execution if all definitions are either operation or fragment definitions.
  */
 class ExecutableDefinitions extends ValidationRule
 {

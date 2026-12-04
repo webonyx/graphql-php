@@ -55,9 +55,8 @@ class Values
     private const MAX_INVALID_VALUE_WIDTH = 1000;
 
     /**
-     * Prepares an object map of variables of the correct type based on the provided
-     * variable definitions and arbitrary input. If the input cannot be coerced
-     * to match the variable definitions, the errors are returned in place of the values.
+     * Prepares an object map of variables of the correct type based on the provided variable definitions and arbitrary input.
+     * If the input cannot be coerced to match the variable definitions, the errors are returned in place of the values.
      * Coercion aborts after $maxErrors errors and appends an error saying so.
      *
      * @param NodeList<VariableDefinitionNode> $varDefNodes
@@ -81,8 +80,8 @@ class Values
             $varType = AST::typeFromAST([$schema, 'getType'], $varDefNode->type);
 
             if (! Type::isInputType($varType)) {
-                // Must use input types for variables. This should be caught during
-                // validation, however is checked again here for safety.
+                // Must use input types for variables.
+                // This should be caught during validation, however is checked again here for safety.
                 $typeStr = Printer::doPrint($varDefNode->type);
                 $errors[] = new Error(
                     "Variable \"\${$varName}\" expected value of type \"{$typeStr}\" which cannot be used as an input type.",
@@ -95,16 +94,14 @@ class Values
                     : Utils::undefined();
 
                 if (! $hasValue && ($varDefNode->defaultValue !== null)) {
-                    // If no value was provided to a variable with a default value,
-                    // use the default value.
+                    // If no value was provided to a variable with a default value, use the default value.
                     try {
                         $coercedValues[$varName] = AST::valueFromAST($varDefNode->defaultValue, $varType);
                     } catch (\Throwable $error) {
                         $errors[] = Error::createLocatedError($error, $varDefNode);
                     }
                 } elseif ((! $hasValue || $value === null) && ($varType instanceof NonNull)) {
-                    // If no value or a nullish value was provided to a variable with a
-                    // non-null type (required), produce an error.
+                    // If no value or a nullish value was provided to a variable with a non-null type (required), produce an error.
                     $safeVarType = Utils::printSafe($varType);
                     $message = $hasValue
                         ? "Variable \"\${$varName}\" of non-null type \"{$safeVarType}\" must not be null."
@@ -112,12 +109,10 @@ class Values
                     $errors[] = new Error($message, [$varDefNode]);
                 } elseif ($hasValue) {
                     if ($value === null) {
-                        // If the explicit value `null` was provided, an entry in the coerced
-                        // values must exist as the value `null`.
+                        // If the explicit value `null` was provided, an entry in the coerced values must exist as the value `null`.
                         $coercedValues[$varName] = null;
                     } else {
-                        // Otherwise, a non-null value was provided, coerce it to the expected
-                        // type or report an error if coercion fails.
+                        // Otherwise, a non-null value was provided, coerce it to the expected type or report an error if coercion fails.
                         $errorsUntilAbort = min($errorLimit - count($errors), PHP_INT_MAX - 1) + 1;
                         $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort);
 
@@ -173,9 +168,8 @@ class Values
     }
 
     /**
-     * Prepares an object map of argument values given a directive definition
-     * and an AST node which may contain directives. Optionally also accepts a map
-     * of variable values.
+     * Prepares an object map of argument values given a directive definition and an AST node which may contain directives.
+     * Optionally also accepts a map of variable values.
      *
      * If the directive does not exist on the node, returns undefined.
      *
@@ -201,8 +195,7 @@ class Values
     }
 
     /**
-     * Prepares an object map of argument values given a list of argument
-     * definitions and list of argument AST nodes.
+     * Prepares an object map of argument values given a list of argument definitions and list of argument AST nodes.
      *
      * @param FieldDefinition|Directive $def
      * @param FieldNode|DirectiveNode $node
@@ -262,12 +255,10 @@ class Values
             }
 
             if (! $hasValue && $argumentDefinition->defaultValueExists()) {
-                // If no argument was provided where the definition has a default value,
-                // use the default value.
+                // If no argument was provided where the definition has a default value, use the default value.
                 $coercedValues[$name] = $argumentDefinition->defaultValue;
             } elseif ((! $hasValue || $isNull) && ($argType instanceof NonNull)) {
-                // If no argument or a null value was provided to an argument with a
-                // non-null type (required), produce a field error.
+                // If no argument or a null value was provided to an argument with a non-null type (required), produce a field error.
                 $safeArgType = Utils::printSafe($argType);
 
                 if ($isNull) {
@@ -283,21 +274,18 @@ class Values
                 assert($argumentValueNode instanceof Node);
 
                 if ($argumentValueNode instanceof NullValueNode) {
-                    // If the explicit value `null` was provided, an entry in the coerced
-                    // values must exist as the value `null`.
+                    // If the explicit value `null` was provided, an entry in the coerced values must exist as the value `null`.
                     $coercedValues[$name] = null;
                 } elseif ($argumentValueNode instanceof VariableNode) {
                     $variableName = $argumentValueNode->name->value;
                     // Note: This does no further checking that this variable is correct.
-                    // This assumes that this query has been validated and the variable
-                    // usage here is of the correct type.
+                    // This assumes that this query has been validated and the variable usage here is of the correct type.
                     $coercedValues[$name] = $variableValues[$variableName] ?? null;
                 } else {
                     $coercedValue = AST::valueFromAST($argumentValueNode, $argType, $variableValues, $schema);
                     if (Utils::undefined() === $coercedValue) {
-                        // Note: ValuesOfCorrectType validation should catch this before
-                        // execution. This is a runtime check to ensure execution does not
-                        // continue with an invalid argument value.
+                        // Note: ValuesOfCorrectType validation should catch this before execution.
+                        // This is a runtime check to ensure execution does not continue with an invalid argument value.
                         $invalidValue = Printer::doPrint($argumentValueNode);
                         throw new Error("Argument \"{$name}\" has invalid value {$invalidValue}.", [$argumentValueNode]);
                     }

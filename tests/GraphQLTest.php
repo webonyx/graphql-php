@@ -2,6 +2,8 @@
 
 namespace GraphQL\Tests;
 
+use GraphQL\Error\Error;
+use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
@@ -179,6 +181,198 @@ final class GraphQLTest extends TestCase
 
         self::assertCount(2, $result->errors);
         self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
+    }
+
+    public function testExecuteQueryLimitsComplexityOfTheExecutedOperationWithRule(): void
+    {
+        $rule = new QueryComplexity(10);
+
+        $result = GraphQL::executeQuery(
+            self::complexitySchema(),
+            'query Cheap { cheap } query Expensive { expensive }',
+            null,
+            null,
+            null,
+            'Cheap',
+            null,
+            [$rule],
+        );
+
+        self::assertSame(['data' => ['cheap' => null]], $result->toArray());
+        self::assertSame(1, $rule->getQueryComplexity());
+    }
+
+    public function testExecuteQueryRejectsComplexityAboveRuleLimit(): void
+    {
+        $rule = new QueryComplexity(10);
+
+        $result = GraphQL::executeQuery(
+            self::complexitySchema(),
+            'query Cheap { cheap } query Expensive { expensive }',
+            null,
+            null,
+            null,
+            'Expensive',
+            null,
+            [$rule],
+        );
+
+        self::assertSame(['Max query complexity should be 10 but got 100.'], array_map(static fn (Error $error): string => $error->getMessage(), $result->errors));
+        self::assertSame(100, $rule->getQueryComplexity());
+    }
+
+    /**
+     * @dataProvider maxQueryComplexityProvider
+     *
+     * @param array<string, mixed> $expected
+     */
+    public function testExecuteQueryLimitsComplexityWithExecutionOption(string $operationName, array $expected): void
+    {
+        $result = GraphQL::executeQuery(
+            self::complexitySchema(),
+            'query Cheap { cheap } query Expensive { expensive }',
+            null,
+            null,
+            null,
+            $operationName,
+            null,
+            null,
+            ['maxQueryComplexity' => 10],
+        );
+
+        self::assertSame($expected, $result->toArray());
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function maxQueryComplexityProvider(): iterable
+    {
+        yield 'below the limit' => ['Cheap', ['data' => ['cheap' => null]]];
+        yield 'above the limit' => ['Expensive', ['errors' => [['message' => 'Max query complexity should be 10 but got 100.']]]];
+    }
+
+    public function testExecuteQueryRejectsComplexityLimitInRuleAndOption(): void
+    {
+        $this->expectExceptionObject(new InvariantViolation('Limit query complexity either with the maxQueryComplexity execution option or with the QueryComplexity validation rule, not both.'));
+
+        GraphQL::executeQuery(
+            self::complexitySchema(),
+            '{ cheap }',
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new QueryComplexity(10)],
+            ['maxQueryComplexity' => 10],
+        );
+    }
+
+    public function testExecuteQueryEnforcesStrictestRuleLimit(): void
+    {
+        $result = GraphQL::executeQuery(
+            self::complexitySchema(),
+            '{ expensive }',
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new QueryComplexity(10), new QueryComplexity(1000)],
+        );
+
+        self::assertSame(['Max query complexity should be 10 but got 100.'], array_map(static fn (Error $error): string => $error->getMessage(), $result->errors));
+    }
+
+    public function testExecuteQueryResetsRuleComplexityOnValidationError(): void
+    {
+        $rule = new QueryComplexity(1000);
+        $rules = array_merge(GraphQL::getStandardValidationRules(), [$rule]);
+        GraphQL::executeQuery(self::complexitySchema(), '{ expensive }', null, null, null, null, null, $rules);
+
+        GraphQL::executeQuery(self::complexitySchema(), '{ unknown }', null, null, null, null, null, $rules);
+
+        self::assertSame(0, $rule->getQueryComplexity());
+    }
+
+    public function testExecuteQueryRejectsComplexityLimitInRuleAndOptionBeforeValidation(): void
+    {
+        $this->expectException(InvariantViolation::class);
+
+        GraphQL::executeQuery(
+            self::complexitySchema(),
+            '{ unknown }',
+            null,
+            null,
+            null,
+            null,
+            null,
+            array_merge(GraphQL::getStandardValidationRules(), [new QueryComplexity(10)]),
+            ['maxQueryComplexity' => 10],
+        );
+    }
+
+    public function testExecuteQueryRejectsComplexityLimitInRuleSubclassAndOption(): void
+    {
+        $this->expectException(InvariantViolation::class);
+
+        GraphQL::executeQuery(
+            self::complexitySchema(),
+            '{ cheap }',
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new class(10) extends QueryComplexity {}],
+            ['maxQueryComplexity' => 10],
+        );
+    }
+
+    public function testExecuteQueryLimitsComplexityWithGlobalRule(): void
+    {
+        $defaultRule = DocumentValidator::getRule(QueryComplexity::class);
+        self::assertInstanceOf(QueryComplexity::class, $defaultRule, 'registered by default');
+        $rule = new QueryComplexity(10);
+        DocumentValidator::addRule($rule);
+        try {
+            $result = GraphQL::executeQuery(self::complexitySchema(), 'query Cheap { cheap } query Expensive { expensive }', null, null, null, 'Cheap');
+        } finally {
+            DocumentValidator::addRule($defaultRule);
+        }
+
+        self::assertSame(['data' => ['cheap' => null]], $result->toArray());
+        self::assertSame(1, $rule->getQueryComplexity());
+    }
+
+    public function testExecuteQueryKeepsQueryComplexitySubclassInValidation(): void
+    {
+        $rule = new class(10) extends QueryComplexity {
+            public static function maxQueryComplexityErrorMessage(int $max, int $count): string
+            {
+                return 'custom';
+            }
+        };
+
+        $result = GraphQL::executeQuery(self::complexitySchema(), 'query ($arg: Int) { expensive @include(if: true) }', null, null, ['arg' => 1], null, null, [$rule]);
+
+        self::assertSame(['custom'], array_map(static fn (Error $error): string => $error->getMessage(), $result->errors));
+    }
+
+    /** @throws InvariantViolation */
+    private static function complexitySchema(): Schema
+    {
+        return new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'cheap' => Type::string(),
+                    'expensive' => [
+                        'type' => Type::string(),
+                        'complexity' => static fn (): int => 100,
+                    ],
+                ],
+            ]),
+        ]);
     }
 
     public function testPromiseToExecute(): void

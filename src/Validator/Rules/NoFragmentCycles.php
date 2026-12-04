@@ -24,8 +24,7 @@ class NoFragmentCycles extends ValidationRule
 
     public function getVisitor(QueryValidationContext $context): array
     {
-        // Tracks already visited fragments to maintain O(N) and to ensure that cycles
-        // are not redundantly reported.
+        // Tracks already visited fragments to maintain O(N) and to ensure that cycles are not redundantly reported.
         $this->visitedFrags = [];
 
         // Array of AST nodes used to produce meaningful errors

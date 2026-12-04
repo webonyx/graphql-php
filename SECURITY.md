@@ -10,7 +10,8 @@ Do not open public issues for security vulnerabilities.
 
 This library is a low-level GraphQL engine.
 It parses, validates, and executes GraphQL documents against a schema you define.
-The security boundary is between the library and the GraphQL document it receives — we consider bugs that allow a crafted document to crash the PHP process, exhaust resources disproportionate to document size, or bypass validation to be vulnerabilities.
+The security boundary is between the library and the GraphQL document it receives.
+We consider bugs that allow a crafted document to crash the PHP process, exhaust resources disproportionate to document size, or bypass validation to be vulnerabilities.
 
 The following are **intentional design decisions** and are **not** considered vulnerabilities:
 

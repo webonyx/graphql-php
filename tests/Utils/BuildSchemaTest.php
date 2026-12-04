@@ -51,9 +51,7 @@ final class BuildSchemaTest extends TestCaseBase
     use ArraySubsetAsserts;
 
     /**
-     * This function does a full cycle of going from a string with the contents of
-     * the SDL, parsed in a schema AST, materializing that schema AST into an
-     * in-memory GraphQLSchema, and then finally printing that object into the SDL.
+     * This function does a full cycle of going from a string with the contents of the SDL, parsed in a schema AST, materializing that schema AST into an in-memory GraphQLSchema, and then finally printing that object into the SDL.
      *
      * @throws \Exception
      * @throws \JsonException
@@ -861,14 +859,10 @@ final class BuildSchemaTest extends TestCaseBase
         self::assertSame('https://example.com/foo_spec', $type->specifiedByURL);
     }
 
-    /**
-     * Verifies that overriding @specifiedBy with a custom directive (no url arg) does not throw
-     * when building a schema with a scalar that uses the custom directive.
-     */
+    /** Verifies that overriding @specifiedBy with a custom directive (no url arg) does not throw when building a schema with a scalar that uses the custom directive. */
     public function testCustomSpecifiedByDirectiveOverrideShouldNotThrow(): void
     {
-        // A schema that overrides @specifiedBy with a different (arg-less) definition
-        // and uses it on a scalar should not throw during schema building.
+        // A schema that overrides @specifiedBy with a different (arg-less) definition and uses it on a scalar should not throw during schema building.
         $sdl = <<<GRAPHQL
             directive @specifiedBy on SCALAR
             
@@ -1298,8 +1292,7 @@ final class BuildSchemaTest extends TestCaseBase
     /** @see it('Do not override standard types') */
     public function testDoNotOverrideStandardTypes(): void
     {
-        // NOTE: not sure it's desired behavior to just silently ignore override
-        // attempts so just documenting it here.
+        // NOTE: not sure it's desired behavior to just silently ignore override attempts so just documenting it here.
 
         $schema = BuildSchema::build('
             scalar ID

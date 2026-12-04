@@ -117,11 +117,12 @@ GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null,
 ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
 ```
 
-`GraphQL::executeQuery()` and `StandardServer` also apply the limit to the variable coercion of the `QueryComplexity` rule.
+The complexity analysis applies the same limit to its variable coercion.
 
 ## Look-Ahead Limit
 
-`ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` expand fragments of the query, which can multiply the work a small document causes.
+`ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` expand fragments of the query.
+This can multiply the work a small document causes.
 By default, they throw an `Error` once they visit more than `ResolveInfo::MAX_LOOK_AHEAD_FIELDS` (100000) fields, fragments and merged keys.
 To change the limit, pass the `maxLookAheadFields` execution option:
 
@@ -138,26 +139,36 @@ ServerConfig::create()->setExecutionOptions(['maxLookAheadFields' => 200000]);
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
 
-Complexity analysis is a separate validation rule which calculates query complexity score before execution.
-Every field in the query gets a default score 1 (including ObjectType nodes). Total complexity of the
-query is the sum of all field scores. For example, the complexity of introspection query is **109**.
+Complexity analysis calculates the complexity score of the operation to execute, after validation and before execution.
+Every field in the query gets a default score 1 (including ObjectType nodes).
+Total complexity of the query is the sum of all field scores.
+For example, the complexity of introspection query is **109**.
 
 If this score exceeds a threshold, a query is not executed and an error is returned instead.
 
-Complexity analysis is disabled by default. You may enable it by setting a maximum query complexity:
+Complexity analysis is disabled by default.
+You may enable it by passing the `maxQueryComplexity` execution option:
 
 ```php
 use GraphQL\GraphQL;
-use GraphQL\Validator\Rules\QueryComplexity;
-use GraphQL\Validator\DocumentValidator;
+use GraphQL\Server\ServerConfig;
 
-$rule = new QueryComplexity(100);
-DocumentValidator::addRule($rule);
+GraphQL::executeQuery($schema, $query, null, null, $variables, $operationName, null, null, ['maxQueryComplexity' => 100]);
 
-GraphQL::executeQuery(/*...*/);
+ServerConfig::create()->setExecutionOptions(['maxQueryComplexity' => 100]);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+To get the score, for example to charge it against a client's rate limit, or when you validate documents yourself, call `Complexity::calculate()`:
+
+```php
+use GraphQL\Executor\Complexity;
+
+[$errors, $complexity] = Complexity::calculate($schema, $document, $variables, $operationName);
+```
+
+The `QueryComplexity` validation rule is deprecated.
+`GraphQL::executeQuery()` and `StandardServer` still enforce its limit for the operation to execute, and `getQueryComplexity()` returns its score.
+Setting both the rule and the `maxQueryComplexity` execution option throws an error.
 
 To customize field score add **complexity** function to field definition:
 
@@ -182,8 +193,8 @@ $type = new ObjectType([
 ]);
 ```
 
-The rule does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
-The rule counts a negative result as 0.
+The analysis does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
+The analysis counts a negative result as 0.
 The function must return an `int` for every `$childrenComplexity` up to the maximum and every argument a client can send, for example by limiting `limit` to a range where the product does not overflow.
 
 ## Limiting Query Depth
@@ -193,7 +204,8 @@ This is a port of [Limiting Query Depth in Sangria](https://sangria-graphql.gith
 This is a simpler approach that limits the nesting depth a query can have.
 For example, the depth of the default introspection query is **7**.
 
-This rule is disabled by default. You may enable it by setting a maximum query depth:
+This rule is disabled by default.
+You may enable it by setting a maximum query depth:
 
 ```php
 use GraphQL\GraphQL;
@@ -206,20 +218,21 @@ DocumentValidator::addRule($rule);
 GraphQL::executeQuery(/*...*/);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+This will set the rule globally.
+Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
 
 ## Disabling Introspection
 
 [Introspection](https://graphql.org/learn/introspection) is a mechanism for fetching schema structure.
 It is used by tools like GraphiQL for auto-completion, query validation, etc.
 
-Introspection is enabled by default. It means that anybody can get a full description of your schema by
-sending a special query containing meta fields **\_\_type** and **\_\_schema** .
+Introspection is enabled by default.
+It means that anybody can get a full description of your schema by sending a special query containing meta fields **\_\_type** and **\_\_schema** .
 
 If you are not planning to expose your API to the general public, it makes sense to disable this feature.
 
-GraphQL PHP provides you separate validation rule which prohibits queries that contain
-**\_\_type** or **\_\_schema** fields. To disable introspection, add following rule:
+GraphQL PHP provides you separate validation rule which prohibits queries that contain **\_\_type** or **\_\_schema** fields.
+To disable introspection, add following rule:
 
 ```php
 use GraphQL\GraphQL;
@@ -232,4 +245,5 @@ DocumentValidator::addRule($rule);
 GraphQL::executeQuery(/*...*/);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+This will set the rule globally.
+Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).

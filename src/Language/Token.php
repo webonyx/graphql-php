@@ -3,8 +3,7 @@
 namespace GraphQL\Language;
 
 /**
- * Represents a range of characters represented by a lexical token
- * within a Source.
+ * Represents a range of characters represented by a lexical token within a Source.
  *
  * @see \GraphQL\Tests\Language\TokenTest
  *
@@ -65,9 +64,8 @@ class Token
     public ?string $value;
 
     /**
-     * Tokens exist as nodes in a double-linked-list amongst all tokens
-     * including ignored tokens. <SOF> is always the first node and <EOF>
-     * the last.
+     * Tokens exist as nodes in a double-linked-list amongst all tokens including ignored tokens.
+     * <SOF> is always the first node and <EOF> the last.
      */
     public ?Token $prev;
 

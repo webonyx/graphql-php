@@ -7,8 +7,7 @@ use GraphQL\Utils\Utils;
 
 /**
  * A lexer is a stateful stream generator, it returns the next token in the Source when advanced.
- * Assuming the source is valid, the final returned token will be EOF,
- * after which the lexer will repeatedly return the same EOF token whenever called.
+ * Assuming the source is valid, the final returned token will be EOF, after which the lexer will repeatedly return the same EOF token whenever called.
  *
  * Algorithm is O(N) both on memory and time.
  *
@@ -35,11 +34,8 @@ class Lexer
     private const TOKEN_BRACE_R = 125;
 
     /**
-     * Bytes that must be individually inspected while scanning a string body:
-     * the closing quote ("), the escape character (\), and all C0 control
-     * characters (0x00-0x1F) except TAB (0x09), which is a legal, unescaped
-     * SourceCharacter per the GraphQL spec and is scanned through like any
-     * other ordinary character.
+     * Bytes that must be individually inspected while scanning a string body: the closing quote ("), the escape character (\), and all C0 control characters (0x00-0x1F) except TAB (0x09).
+     * TAB is a legal, unescaped SourceCharacter per the GraphQL spec and is scanned through like any other ordinary character.
      */
     private const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
 
@@ -322,8 +318,7 @@ class Lexer
     }
 
     /**
-     * Reads a number token from the source file, either a float
-     * or an int depending on whether a decimal point appears.
+     * Reads a number token from the source file, either a float or an int depending on whether a decimal point appears.
      *
      * Int:   -?(0|[1-9][0-9]*)
      * Float: -?(0|[1-9][0-9]*)(\.[0-9]+)?((E|e)(+|-)?[0-9]+)?
@@ -429,13 +424,10 @@ class Lexer
         // Skip leading quote
         $this->moveStringCursor(1, 1);
 
-        // Bulk-scan runs of bytes that need no special handling via strcspn()
-        // (a single native call) instead of decoding/validating one UTF-8
-        // character at a time.
+        // Bulk-scan runs of bytes that need no special handling via strcspn() (a single native call) instead of decoding/validating one UTF-8 character at a time.
         //
-        // The stop-byte set includes ASCII control characters (0x00-0x1F),
-        // not just backslash/quote/line-terminators, because
-        // assertValidStringCharacterCode() must still reject most of them.
+        // The stop-byte set includes ASCII control characters (0x00-0x1F), not just backslash/quote/line-terminators.
+        // This is because assertValidStringCharacterCode() must still reject most of them.
         // See self::STRING_STOP_BYTES for details on the excluded TAB (0x09).
 
         $body = $this->source->body;
@@ -449,8 +441,7 @@ class Lexer
             if ($runLength > 0) {
                 $chunk = substr($body, $byteStart, $runLength);
                 $value .= $chunk;
-                // $this->position counts decoded characters, not bytes: use
-                // mb_strlen() to get the codepoint count for multi-byte UTF-8 content.
+                // $this->position counts decoded characters, not bytes: use mb_strlen() to get the codepoint count for multi-byte UTF-8 content.
                 $this->position += mb_strlen($chunk, 'UTF-8');
                 $this->byteStreamPosition = $byteStart + $runLength;
             }
@@ -480,8 +471,7 @@ class Lexer
                 break;
             }
 
-            // Any other control character reaching here must be invalid
-            // (TAB, the only legal one, is excluded from the stop-byte set).
+            // Any other control character reaching here must be invalid (TAB, the only legal one, is excluded from the stop-byte set).
             $this->assertValidStringCharacterCode($code, $this->position);
 
             // $code === 92 (\), i.e. an escape sequence.
@@ -644,18 +634,14 @@ class Lexer
         }
     }
 
-    /**
-     * Reads from body starting at startPosition until it finds a non-whitespace
-     * or commented character, then places cursor to the position of that character.
-     */
+    /** Reads from body starting at startPosition until it finds a non-whitespace or commented character, then places cursor to the position of that character. */
     private function positionAfterWhitespace(): void
     {
         $body = $this->source->body;
 
         while ($this->position < $this->source->length) {
-            // Tab, space, and comma runs carry no line/column bookkeeping, so
-            // an entire run can be consumed in one native scan instead of one
-            // readChar()/moveStringCursor() call per character.
+            // Tab, space, and comma runs carry no line/column bookkeeping.
+            // An entire run can therefore be consumed in one native scan instead of one readChar()/moveStringCursor() call per character.
             $run = strspn($body, self::HORIZONTAL_WHITESPACE_BYTES, $this->byteStreamPosition);
             if ($run > 0) {
                 $this->moveStringCursor($run, $run);

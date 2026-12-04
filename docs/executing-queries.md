@@ -1,10 +1,8 @@
 ## Using Facade Method
 
-Query execution is a complex process involving multiple steps, including query **parsing**,
-**validating** and finally **executing** against your [schema](schema-definition.md).
+Query execution is a complex process involving multiple steps, including query **parsing**, **validating** and finally **executing** against your [schema](schema-definition.md).
 
-**graphql-php** provides a convenient facade for this process in class
-[`GraphQL\GraphQL`](class-reference.md#graphqlgraphql):
+**graphql-php** provides a convenient facade for this process in class [`GraphQL\GraphQL`](class-reference.md#graphqlgraphql):
 
 ```php
 use GraphQL\GraphQL;
@@ -22,15 +20,13 @@ $result = GraphQL::executeQuery(
 );
 ```
 
-It returns an instance of [`GraphQL\Executor\ExecutionResult`](class-reference.md#graphqlexecutorexecutionresult)
-which can be easily converted to array:
+It returns an instance of [`GraphQL\Executor\ExecutionResult`](class-reference.md#graphqlexecutorexecutionresult) which can be easily converted to array:
 
 ```php
 $serializableResult = $result->toArray();
 ```
 
-Returned array contains **data** and **errors** keys, as described by the
-[GraphQL spec](https://spec.graphql.org/June2018/#sec-Response-Format).
+Returned array contains **data** and **errors** keys, as described by the [GraphQL spec](https://spec.graphql.org/June2018/#sec-Response-Format).
 This array is suitable for further serialization (e.g. using **json_encode**).
 See also the section on [error handling and formatting](error-handling.md).
 
@@ -76,8 +72,7 @@ GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null,
 
 ## Using Server
 
-If you are building HTTP GraphQL API, you may prefer our Standard Server
-(compatible with [express-graphql](https://github.com/graphql/express-graphql)).
+If you are building HTTP GraphQL API, you may prefer our Standard Server (compatible with [express-graphql](https://github.com/graphql/express-graphql)).
 It supports more features out of the box, including parsing HTTP requests, producing a spec-compliant response; [batched queries](#query-batching); persisted queries.
 
 Usage example (with plain PHP):
@@ -139,8 +134,7 @@ PSR-7 is useful when you want to integrate the server into existing framework:
 
 #### Using config class
 
-If you prefer fluid interface for config with autocomplete in IDE and static time validation,
-use [`GraphQL\Server\ServerConfig`](class-reference.md#graphqlserverserverconfig) instead of an array:
+If you prefer fluid interface for config with autocomplete in IDE and static time validation, use [`GraphQL\Server\ServerConfig`](class-reference.md#graphqlserverserverconfig) instead of an array:
 
 ```php
 use GraphQL\Server\ServerConfig;
@@ -159,8 +153,7 @@ $server = new StandardServer($config);
 
 Standard Server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).
 
-One of the major benefits of Server over a sequence of **executeQuery()** calls is that
-[Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
+One of the major benefits of Server over a sequence of **executeQuery()** calls is that [Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
 So for example following batch will require single DB request (if user field is deferred):
 
 ```json
@@ -211,7 +204,7 @@ use GraphQL\Validator\Rules;
 $myValidationRules = array_merge(
     GraphQL::getStandardValidationRules(),
     [
-        new Rules\QueryComplexity(100),
+        new Rules\QueryDepth(10),
         new Rules\DisableIntrospection()
     ]
 );

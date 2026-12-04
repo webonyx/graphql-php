@@ -53,20 +53,17 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
 /**
  * Implements the "Validation" section of the spec.
  *
- * Validation runs synchronously, returning an array of encountered errors, or
- * an empty array if no errors were encountered and the document is valid.
+ * Validation runs synchronously, returning an array of encountered errors, or an empty array if no errors were encountered and the document is valid.
  *
- * A list of specific validation rules may be provided. If not provided, the
- * default list of rules defined by the GraphQL specification will be used.
+ * A list of specific validation rules may be provided.
+ * If not provided, the default list of rules defined by the GraphQL specification will be used.
  *
- * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule
- * which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
+ * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
  *
- * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror),
- * or array of such instances when invalid.
+ * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror), or array of such instances when invalid.
  *
- * Optionally a custom TypeInfo instance may be provided. If not provided, one
- * will be created from the provided schema.
+ * Optionally a custom TypeInfo instance may be provided.
+ * If not provided, one will be created from the provided schema.
  * Do not reuse a TypeInfo after validation aborted.
  *
  * @phpstan-type ValidationOptions array{

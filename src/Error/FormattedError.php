@@ -10,8 +10,7 @@ use PHPUnit\Framework\Test;
 
 /**
  * This class is used for [default error formatting](error-handling.md).
- * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors)
- * and provides tools for error debugging.
+ * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors) and provides tools for error debugging.
  *
  * @see ExecutionResult
  *
@@ -35,10 +34,7 @@ class FormattedError
         self::$internalErrorMessage = $msg;
     }
 
-    /**
-     * Prints a GraphQLError to a string, representing useful location information
-     * about the error's position in the source.
-     */
+    /** Prints a GraphQLError to a string, representing useful location information about the error's position in the source. */
     public static function printError(Error $error): string
     {
         $printedLocations = [];
@@ -69,10 +65,7 @@ class FormattedError
             : implode("\n\n", array_merge([$error->getMessage()], $printedLocations)) . "\n";
     }
 
-    /**
-     * Render a helpful description of the location of the error in the GraphQL
-     * Source document.
-     */
+    /** Render a helpful description of the location of the error in the GraphQL Source document. */
     private static function highlightSourceAtLocation(Source $source, SourceLocation $location): string
     {
         $line = $location->line;
@@ -129,8 +122,7 @@ class FormattedError
     /**
      * Convert any exception to a GraphQL spec compliant array.
      *
-     * This method only exposes the exception message when the given exception
-     * implements the ClientAware interface, or when debug flags are passed.
+     * This method only exposes the exception message when the given exception implements the ClientAware interface, or when debug flags are passed.
      *
      * For a list of available debug flags @see \GraphQL\Error\DebugFlag constants.
      *

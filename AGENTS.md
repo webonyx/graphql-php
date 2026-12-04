@@ -22,11 +22,15 @@ make bench          # Count CPU instructions
 make docs           # Generate class reference docs
 ```
 
-Run tests via `make test` (or `composer test`), never bare `vendor/bin/phpunit` — the composer script sets ini options (`zend.assertions`, `assert.exception`, `zend.exception_ignore_args`) that tests rely on, so a bare run fails on tests that pass under `make test`.
+Run tests via `make test` (or `composer test`), never bare `vendor/bin/phpunit`.
+The composer script sets ini options (`zend.assertions`, `assert.exception`, `zend.exception_ignore_args`) that tests rely on.
+A bare run fails on tests that pass under `make test`.
 
 `make stan` prints nothing when analysis succeeds; judge it by exit code, not output.
 
-`composer.lock` is gitignored, so there is no lock file to install from — use `composer update` to sync dependencies after switching to a branch that changes `composer.json`.
+`composer.lock` is gitignored.
+There is no lock file to install from.
+Use `composer update` to sync dependencies after switching to a branch that changes `composer.json`.
 CI does the same via `ramsey/composer-install` with `dependency-versions: highest`/`lowest`.
 
 ## Public API
@@ -53,6 +57,7 @@ graphql-js mirrors this layout:
 - Preserve backward compatibility for public APIs unless explicitly requested.
 - Add or update tests when behavior changes, in the existing test class covering the code under test, such as `tests/Language/BlockStringTest.php` for `src/Language/BlockString.php`.
 - Run `make it` before pushing a change to `src`.
+- Put each sentence on its own line in PHPDoc, code comments and Markdown, as in [One Sentence per Line](CONTRIBUTING.md#one-sentence-per-line).
 
 Read:
 
