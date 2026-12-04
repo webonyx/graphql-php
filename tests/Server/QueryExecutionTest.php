@@ -376,6 +376,27 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertSame($expected, $result->toArray());
     }
 
+    public function testRejectsDuplicateOperationNamesWithoutValidation(): void
+    {
+        $this->config->setValidationRules([]);
+
+        $op = OperationParams::create(
+            [
+                'query' => 'query A { f1 } mutation A { a }',
+                'operationName' => 'A',
+            ]
+        );
+        $result = (new Helper())->executeOperation($this->config, $op);
+        self::assertInstanceOf(ExecutionResult::class, $result);
+
+        $expected = [
+            'errors' => [
+                ['message' => 'Failed to determine operation type'],
+            ],
+        ];
+        self::assertSame($expected, $result->toArray());
+    }
+
     public function testAllowsPersistedQueries(): void
     {
         $called = false;
