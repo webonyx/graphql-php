@@ -164,6 +164,7 @@ $mustBeArrayOfStringsToInts = identity(['foo' => 42]);
 We benchmark performance critical code in [benchmarks](benchmarks) with [Tally](https://github.com/phpstan/tally).
 Tally counts the instructions, cycles and memory of each benchmark under a CPU simulation, so the numbers do not depend on the speed of the machine.
 The expected numbers are committed in `#[Expected]` attributes, and CI fails when a benchmark gets slower.
+Keep benchmarks few, each covering a broad workflow such as parsing or validating a query.
 
 Tally needs a newer PHP than this library, so it runs in Docker with its own Composer project in `benchmarks`.
 
