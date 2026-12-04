@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.0
+
+### Added
+
+- Pass parser and validation options in the `executionOptions` of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2049
+- Type the options of `SchemaExtender::extend()` as `SchemaExtenderOptions` https://github.com/webonyx/graphql-php/pull/2049
+
 ## v15.51.0
 
 ### Added
