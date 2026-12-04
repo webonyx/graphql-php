@@ -61,11 +61,11 @@ class Token
     public ?Token $next = null;
 
     /**
-     * Tokens listed by an outer token's serialization, with the link that points back toward it.
+     * Tokens listed by an outer token's serialization, which therefore omit their links.
      *
-     * @var array<int, array{\WeakReference<Token>, 'prev'|'next'}>
+     * @var array<int, \WeakReference<Token>>
      */
-    private static array $pendingLinks = [];
+    private static array $pendingTokens = [];
 
     public function __construct(string $kind, int $start, int $end, int $line, int $column, ?Token $previous = null, ?string $value = null)
     {
@@ -86,22 +86,32 @@ class Token
                 : " \"{$this->value}\"");
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{
+     *   kind: string,
+     *   start: int,
+     *   end: int,
+     *   line: int,
+     *   column: int,
+     *   value: string|null,
+     *   prevTokens?: list<Token>,
+     *   nextTokens?: list<Token>,
+     * }
+     */
     public function __serialize(): array
     {
-        $data = \Closure::bind(fn (): array => get_object_vars($this), $this, static::class)();
-        unset($data['prev'], $data['next']);
+        $data = [
+            'kind' => $this->kind,
+            'start' => $this->start,
+            'end' => $this->end,
+            'line' => $this->line,
+            'column' => $this->column,
+            'value' => $this->value,
+        ];
 
         $id = spl_object_id($this);
-        $pending = self::$pendingLinks[$id] ?? null;
-        if ($pending !== null && $pending[0]->get() === $this) {
-            unset(self::$pendingLinks[$id]);
-
-            // The listing token is already serialized, so linking back keeps nesting flat.
-            $linkBack = $pending[1];
-            $data[$linkBack] = $linkBack === 'prev'
-                ? $this->prev
-                : $this->next;
+        if (isset(self::$pendingTokens[$id]) && self::$pendingTokens[$id]->get() === $this) {
+            unset(self::$pendingTokens[$id]);
 
             return $data;
         }
@@ -121,32 +131,42 @@ class Token
         return $data;
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Also accepts the direct prev and next links of documents serialized before the token lists.
+     *
+     * @param array{
+     *   kind: string,
+     *   start: int,
+     *   end: int,
+     *   line: int,
+     *   column: int,
+     *   value: string|null,
+     *   prev?: Token|null,
+     *   next?: Token|null,
+     *   prevTokens?: list<Token>,
+     *   nextTokens?: list<Token>,
+     * } $data
+     */
     public function __unserialize(array $data): void
     {
-        /** @var list<Token> $prevTokens */
-        $prevTokens = $data['prevTokens'] ?? [];
-        /** @var list<Token> $nextTokens */
-        $nextTokens = $data['nextTokens'] ?? [];
-        unset($data['prevTokens'], $data['nextTokens']);
-
-        \Closure::bind(function () use ($data): void {
-            foreach ($data as $property => $value) {
-                $this->{$property} = $value; // @phpstan-ignore property.dynamicName
-            }
-        }, $this, static::class)();
-
-        $this->prev ??= null;
+        $this->kind = $data['kind'];
+        $this->start = $data['start'];
+        $this->end = $data['end'];
+        $this->line = $data['line'];
+        $this->column = $data['column'];
+        $this->value = $data['value'];
+        $this->prev ??= $data['prev'] ?? null;
+        $this->next ??= $data['next'] ?? null;
 
         $current = $this;
-        foreach ($prevTokens as $prevToken) {
+        foreach ($data['prevTokens'] ?? [] as $prevToken) {
             $current->prev = $prevToken;
             $prevToken->next = $current;
             $current = $prevToken;
         }
 
         $current = $this;
-        foreach ($nextTokens as $nextToken) {
+        foreach ($data['nextTokens'] ?? [] as $nextToken) {
             $current->next = $nextToken;
             $nextToken->prev = $current;
             $current = $nextToken;
@@ -161,10 +181,6 @@ class Token
      */
     private function listPending(string $direction, array &$seen): array
     {
-        $linkBack = $direction === 'prev'
-            ? 'next'
-            : 'prev';
-
         $tokens = [];
         $current = $this->{$direction};
         while ($current !== null) {
@@ -174,7 +190,7 @@ class Token
             }
             $seen[$id] = true;
 
-            self::$pendingLinks[$id] = [\WeakReference::create($current), $linkBack];
+            self::$pendingTokens[$id] = \WeakReference::create($current);
             $tokens[] = $current;
             $current = $current->{$direction};
         }
