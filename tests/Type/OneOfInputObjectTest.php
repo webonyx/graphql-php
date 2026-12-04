@@ -251,10 +251,7 @@ final class OneOfInputObjectTest extends TestCaseBase
         self::assertEquals('OneOf input object "OneOfInput" field "stringField" must be non-null.', $nullFieldResult['errors'][0]->getMessage());
     }
 
-    /**
-     * When a nullable @oneOf field is passed as null via variables,
-     * no @oneOf validation should trigger.
-     */
+    /** When a nullable @oneOf field is passed as null via variables, no @oneOf validation should trigger. */
     public function testNullableOneOfFieldPassedAsNullVariable(): void
     {
         $schema = $this->buildOneOfSchema();
@@ -270,10 +267,7 @@ final class OneOfInputObjectTest extends TestCaseBase
         ));
     }
 
-    /**
-     * When a nullable @oneOf field is omitted entirely,
-     * no @oneOf validation should trigger.
-     */
+    /** When a nullable @oneOf field is omitted entirely, no @oneOf validation should trigger. */
     public function testNullableOneOfFieldOmittedFromInput(): void
     {
         $schema = $this->buildOneOfSchema();
@@ -289,11 +283,7 @@ final class OneOfInputObjectTest extends TestCaseBase
         ));
     }
 
-    /**
-     * When both @oneOf fields are provided (one non-null, one null), the count
-     * check should take precedence over the null check, producing the more
-     * actionable "must specify exactly one field" error.
-     */
+    /** When both @oneOf fields are provided (one non-null, one null), the count check should take precedence over the null check, producing the more actionable "must specify exactly one field" error. */
     public function testOneOfCoercionWithMultipleFieldsReportsCountErrorOverNullError(): void
     {
         $oneOfType = new InputObjectType([

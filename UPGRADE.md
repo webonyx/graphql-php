@@ -2,8 +2,8 @@
 
 ### BREAKING: Removed error extension field `category`
 
-The formatting of errors that implement the `ClientAware` interface no longer
-contains the key `category`. This includes both built-in and user-defined errors.
+The formatting of errors that implement the `ClientAware` interface no longer contains the key `category`.
+This includes both built-in and user-defined errors.
 
 ```php
 throw new \GraphQL\Error\Error('msg');
@@ -51,8 +51,7 @@ class MyException extends \Exception implements ClientAware
 }
 ```
 
-You can always switch to [custom error formatting](https://webonyx.github.io/graphql-php/error-handling/#custom-error-handling-and-formatting)
-to revert to the old format.
+You can always switch to [custom error formatting](https://webonyx.github.io/graphql-php/error-handling/#custom-error-handling-and-formatting) to revert to the old format.
 
 ### `exit` yourself
 
@@ -203,11 +202,12 @@ float(0)
 
 **Impact: Medium**
 
-- Dropped previously deprecated `GraphQL\Schema`. Use `GraphQL\Type\Schema`.
+- Dropped previously deprecated `GraphQL\Schema`.
+  Use `GraphQL\Type\Schema`.
 - Renamed `GraphQL\Error\Debug` to `GraphQL\Error\DebugFlag`.
-- Debug flags in `GraphQL\Executor\ExecutionResult`, `GraphQL\Error\FormattedError` and `GraphQL\Server\ServerConfig`
-  do not accept `boolean` value anymore but `int` only (pass values of `GraphQL\Error\DebugFlag` constants)
-- `$positions` in `GraphQL\Error\Error` are not nullable anymore. Same can be expressesed by passing empty array.
+- Debug flags in `GraphQL\Executor\ExecutionResult`, `GraphQL\Error\FormattedError` and `GraphQL\Server\ServerConfig` do not accept `boolean` value anymore but `int` only (pass values of `GraphQL\Error\DebugFlag` constants)
+- `$positions` in `GraphQL\Error\Error` are not nullable anymore.
+  Same can be expressesed by passing empty array.
 
 ### BREAKING: Removed deprecated directive introspection fields (onOperation, onFragment, onField)
 
@@ -220,7 +220,8 @@ Replaced with [Directive Locations](https://spec.graphql.org/June2018/#sec-Type-
 
 **Impact: Minor**
 
-- Removal of `VariablesDefaultValueAllowed` validation rule. All variables may now specify a default value.
+- Removal of `VariablesDefaultValueAllowed` validation rule.
+  All variables may now specify a default value.
 - Renamed `ProvidedNonNullArguments` to `ProvidedRequiredArguments` (no longer require values to be provided to non-null arguments which provide a default value).
 
 Could affect projects using custom sets of validation rules.
@@ -257,8 +258,7 @@ Use `GraphQL\Error\Error->getMessage()` instead.
 
 **Impact: Minor**
 
-The constants in `\GraphQL\Type\TypeKind` were partly renamed and their values
-have been changed to match their name instead of a numeric index.
+The constants in `\GraphQL\Type\TypeKind` were partly renamed and their values have been changed to match their name instead of a numeric index.
 
 ### Breaking: some error messages were changed
 
@@ -329,7 +329,8 @@ You can always switch to [custom error formatting](https://webonyx.github.io/gra
 
 ### Try it: Experimental Executor with improved performance
 
-It is disabled by default. To enable it, do the following
+It is disabled by default.
+To enable it, do the following
 
 ```php
 use GraphQL\Executor\Executor;
@@ -379,13 +380,13 @@ Parser::parse($source, [ 'allowLegacySDLImplementsInterfaces' => true])
 
 ### Breaking: Minimum supported version is PHP5.6
 
-Dropped support for PHP 5.5. This release still supports PHP 5.6 and PHP 7.0
+Dropped support for PHP 5.5.
+This release still supports PHP 5.6 and PHP 7.0
 **But the next major release will require PHP7.1+**
 
 ### Breaking: Custom scalar types need to throw on invalid value
 
-As null might be a valid value custom types need to throw an
-Exception inside `parseLiteral()`, `parseValue()` and `serialize()`.
+As null might be a valid value custom types need to throw an Exception inside `parseLiteral()`, `parseValue()` and `serialize()`.
 
 Returning null from any of these methods will now be treated as valid result.
 
@@ -421,9 +422,8 @@ class MyType extends ScalarType {
 
 ### Breaking: Descriptions in comments are not used as descriptions by default anymore
 
-Descriptions now need to be inside Strings or BlockStrings in order to be picked up as
-description. If you want to keep the old behavior you can supply the option `commentDescriptions`
-to BuildSchema::buildAST(), BuildSchema::build() or Printer::doPrint().
+Descriptions now need to be inside Strings or BlockStrings in order to be picked up as description.
+If you want to keep the old behavior you can supply the option `commentDescriptions` to BuildSchema::buildAST(), BuildSchema::build() or Printer::doPrint().
 
 Here is the official way now to define descriptions in the graphQL language:
 
@@ -487,8 +487,8 @@ This naming is aligned with graphql-express version.
 
 ### Possibly Breaking: AST to array serialization excludes nulls
 
-Most users won't be affected. It _may_ affect you only if you do your own manipulations
-with exported AST.
+Most users won't be affected.
+It _may_ affect you only if you do your own manipulations with exported AST.
 
 Example of json-serialized AST before the change:
 
@@ -531,17 +531,16 @@ It allows us to leverage `::class` constant, `generators` and other features of 
 ### Breaking: default error formatting
 
 By default exceptions thrown in resolvers will be reported with generic message `"Internal server error"`.
-Only exceptions implementing interface `GraphQL\Error\ClientAware` and claiming themselves as `safe` will
-be reported with full error message.
+Only exceptions implementing interface `GraphQL\Error\ClientAware` and claiming themselves as `safe` will be reported with full error message.
 
-This breaking change is done to avoid information leak in production when unhandled
-exceptions were reported to clients (e.g. database connection errors, file access errors, etc).
+This breaking change is done to avoid information leak in production when unhandled exceptions were reported to clients (e.g. database connection errors, file access errors, etc).
 
 Also every error reported to client now has new `category` key which is either `graphql` or `internal`.
 Exceptions implementing `ClientAware` interface may define their own custom categories.
 
-During development or debugging use `$executionResult->toArray(true)`. It will add `debugMessage` key to
-each error entry in result. If you also want to add `trace` for each error - pass flags instead:
+During development or debugging use `$executionResult->toArray(true)`.
+It will add `debugMessage` key to each error entry in result.
+If you also want to add `trace` for each error - pass flags instead:
 
 ```
 use GraphQL\Error\FormattedError;
@@ -555,8 +554,8 @@ To change default `"Internal server error"` message to something else, use:
 GraphQL\Error\FormattedError::setInternalErrorMessage("Unexpected error");
 ```
 
-**This change only affects default error reporting mechanism. If you set your own error formatter using
-`$executionResult->setErrorFormatter($myFormatter)` you won't be affected by this change.**
+**This change only affects default error reporting mechanism.
+If you set your own error formatter using `$executionResult->setErrorFormatter($myFormatter)` you won't be affected by this change.**
 
 If you need to revert to old behavior temporary, use:
 
@@ -568,16 +567,14 @@ GraphQL::executeAndReturnResult(/**/)
 
 But note that this is deprecated format and will be removed in future versions.
 
-In general, if new default formatting doesn't work for you - just set [your own error
-formatter](https://webonyx.github.io/graphql-php/error-handling/#custom-error-handling-and-formatting).
+In general, if new default formatting doesn't work for you - just set [your own error formatter](https://webonyx.github.io/graphql-php/error-handling/#custom-error-handling-and-formatting).
 
 ### Breaking: Validation rules now have abstract base class
 
-Previously any callable was accepted by DocumentValidator as validation rule. Now only instances of
-`GraphQL\Validator\Rules\AbstractValidationRule` are allowed.
+Previously any callable was accepted by DocumentValidator as validation rule.
+Now only instances of `GraphQL\Validator\Rules\AbstractValidationRule` are allowed.
 
-If you were using custom validation rules, just wrap them with
-`GraphQL\Validator\Rules\CustomValidationRule` (created for backwards compatibility).
+If you were using custom validation rules, just wrap them with `GraphQL\Validator\Rules\CustomValidationRule` (created for backwards compatibility).
 
 Before:
 
@@ -620,8 +617,8 @@ DocumentValidator::addRule($myRule);
 
 ### Breaking: AST now uses `NodeList` vs array for lists of nodes
 
-It helps us unserialize AST from array lazily. This change affects you only if you use `array_`
-functions with AST or mutate AST directly.
+It helps us unserialize AST from array lazily.
+This change affects you only if you use `array_` functions with AST or mutate AST directly.
 
 Before the change:
 
@@ -641,11 +638,10 @@ new GraphQL\Language\AST\DocumentNode([
 
 ### Breaking: scalar types now throw different exceptions when parsing and serializing
 
-On invalid client input (`parseValue` and `parseLiteral`) they throw standard `GraphQL\Error\Error`
-but when they encounter invalid output (in `serialize`) they throw `GraphQL\Error\InvariantViolation`.
+On invalid client input (`parseValue` and `parseLiteral`) they throw standard `GraphQL\Error\Error` but when they encounter invalid output (in `serialize`) they throw `GraphQL\Error\InvariantViolation`.
 
-Previously they were throwing `GraphQL\Error\UserError`. This exception is no longer used so make sure
-to adjust if you were checking for this error in your custom error formatters.
+Previously they were throwing `GraphQL\Error\UserError`.
+This exception is no longer used so make sure to adjust if you were checking for this error in your custom error formatters.
 
 ### Breaking: removed previously deprecated ability to define type as callable
 
@@ -653,8 +649,8 @@ See https://github.com/webonyx/graphql-php/issues/35
 
 ### Deprecated: `GraphQL\GraphQL::executeAndReturnResult`
 
-Method is renamed to `GraphQL\GraphQL::executeQuery`. Old method name is still available,
-but will trigger deprecation warning in the next version.
+Method is renamed to `GraphQL\GraphQL::executeQuery`.
+Old method name is still available, but will trigger deprecation warning in the next version.
 
 ### Deprecated: `GraphQL\GraphQL::execute`
 
@@ -698,8 +694,7 @@ Use schema [**typeLoader** option](docs/schema-definition.md#lazy-loading-of-typ
 When using the library on async platforms use separate method `GraphQL::promiseToExecute()`.
 It requires promise adapter in it's first argument and always returns a `Promise`.
 
-Old methods `GraphQL::execute` and `GraphQL::executeAndReturnResult` still work in backwards-compatible manner,
-but they are deprecated and will be removed eventually.
+Old methods `GraphQL::execute` and `GraphQL::executeAndReturnResult` still work in backwards-compatible manner, but they are deprecated and will be removed eventually.
 
 Same applies to Executor: use `Executor::promiseToExecute()` vs `Executor::execute()`.
 
@@ -710,9 +705,8 @@ If you only use the library and don't try to extend it - everything should work 
 
 ### Breaking: Custom directives handling
 
-When passing custom directives to schema, default directives (like `@skip` and `@include`)
-are not added to schema automatically anymore. If you need them - add them explicitly with
-your other directives.
+When passing custom directives to schema, default directives (like `@skip` and `@include`) are not added to schema automatically anymore.
+If you need them - add them explicitly with your other directives.
 
 Before the change:
 
@@ -739,8 +733,7 @@ Please use public interface instead.
 
 ### Breaking: Node kind constants
 
-Node kind constants were extracted from `GraphQL\Language\AST\Node` to
-separate class `GraphQL\Language\AST\NodeKind`
+Node kind constants were extracted from `GraphQL\Language\AST\Node` to separate class `GraphQL\Language\AST\NodeKind`
 
 ### Non-breaking: AST node classes renamed
 
@@ -760,21 +753,18 @@ This file is included automatically when using composer autoloading.
 
 There are several deprecations which still work, but trigger `E_USER_DEPRECATED` when used.
 
-For example `GraphQL\Executor\Executor::setDefaultResolveFn()` is renamed to `setDefaultResolver()`
-but still works with old name.
+For example `GraphQL\Executor\Executor::setDefaultResolveFn()` is renamed to `setDefaultResolver()` but still works with old name.
 
 ## Upgrade v0.6.x > v0.7.x
 
-There are a few new breaking changes in v0.7.0 that were added to the graphql-js reference implementation
-with the spec of April2016
+There are a few new breaking changes in v0.7.0 that were added to the graphql-js reference implementation with the spec of April2016
 
 ### 1. Context for resolver
 
 You can now pass a custom context to the `GraphQL::execute` function that is available in all resolvers as 3rd argument.
 This can for example be used to pass the current user etc.
 
-Make sure to update all calls to `GraphQL::execute`, `GraphQL::executeAndReturnResult`, `Executor::execute` and all
-`'resolve'` callbacks in your app.
+Make sure to update all calls to `GraphQL::execute`, `GraphQL::executeAndReturnResult`, `Executor::execute` and all `'resolve'` callbacks in your app.
 
 Before v0.7.0 `GraphQL::execute` signature looked this way:
 
@@ -853,12 +843,10 @@ $schema = new Schema([
 ### 3. Types can be directly passed to schema
 
 There are edge cases when GraphQL cannot infer some types from your schema.
-One example is when you define a field of interface type and object types implementing
-this interface are not referenced anywhere else.
+One example is when you define a field of interface type and object types implementing this interface are not referenced anywhere else.
 
-In such case object types might not be available when an interface is queried and query
-validation will fail. In that case, you need to pass the types that implement the
-interfaces directly to the schema, so that GraphQL knows of their existence during query validation.
+In such case object types might not be available when an interface is queried and query validation will fail.
+In that case, you need to pass the types that implement the interfaces directly to the schema, so that GraphQL knows of their existence during query validation.
 
 For example:
 
@@ -870,8 +858,7 @@ $schema = new Schema([
 ]);
 ```
 
-Note that you don't need to pass all types here - only those types that GraphQL "doesn't see"
-automatically. Before v7.0.0 the workaround for this was to create a dumb (non-used) field per
-each "invisible" object type.
+Note that you don't need to pass all types here - only those types that GraphQL "doesn't see" automatically.
+Before v7.0.0 the workaround for this was to create a dumb (non-used) field per each "invisible" object type.
 
 Also see [webonyx/graphql-php#38](https://github.com/webonyx/graphql-php/issues/38)

@@ -148,9 +148,7 @@ class ASTDefinitionBuilder
         /** @var array<string, UnnamedInputObjectFieldConfig> $map */
         $map = [];
         foreach ($values as $value) {
-            // Note: While this could make assertions to get the correctly typed
-            // value, that would throw immediately while type system validation
-            // with validateSchema() will produce more actionable results.
+            // Note: While this could make assertions to get the correctly typed value, that would throw immediately while type system validation with validateSchema() will produce more actionable results.
             /** @var Type&InputType $type */
             $type = $this->buildWrappedType($value->type);
 
@@ -237,8 +235,7 @@ class ASTDefinitionBuilder
     /**
      * Calling this method is an equivalent of `typeMap[typeName]` in `graphql-js`.
      * It is legal to access a type from the map of already-built types that doesn't exist in the map.
-     * Since we build types lazily, and we don't have a such map of built types,
-     * this method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
+     * Since we build types lazily, and we don't have a such map of built types, this method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
      *
      * @throws \Exception
      * @throws \ReflectionException
@@ -386,9 +383,7 @@ class ASTDefinitionBuilder
      */
     public function buildField(FieldDefinitionNode $field, object $node): array
     {
-        // Note: While this could make assertions to get the correctly typed
-        // value, that would throw immediately while type system validation
-        // with validateSchema() will produce more actionable results.
+        // Note: While this could make assertions to get the correctly typed value, that would throw immediately while type system validation with validateSchema() will produce more actionable results.
         /** @var OutputType&Type $type */
         $type = $this->buildWrappedType($field->type);
 
@@ -408,8 +403,7 @@ class ASTDefinitionBuilder
     }
 
     /**
-     * Given a collection of directives, returns the string value for the
-     * deprecation reason.
+     * Given a collection of directives, returns the string value for the deprecation reason.
      *
      * @param EnumValueDefinitionNode|FieldDefinitionNode|InputValueDefinitionNode $node
      *
@@ -427,9 +421,7 @@ class ASTDefinitionBuilder
     }
 
     /**
-     * Returns the specifiedBy URL from a scalar type's definition and extension directives,
-     * reading directly from the AST to safely handle custom @specifiedBy directive definitions
-     * with different argument shapes.
+     * Returns the specifiedBy URL from a scalar type's definition and extension directives, reading directly from the AST to safely handle custom @specifiedBy directive definitions with different argument shapes.
      *
      * @param array<ScalarTypeExtensionNode> $extensionNodes
      */
@@ -464,9 +456,7 @@ class ASTDefinitionBuilder
      */
     private function makeImplementedInterfaces(array $nodes): array
     {
-        // Note: While this could make early assertions to get the correctly
-        // typed values, that would throw immediately while type system
-        // validation with validateSchema() will produce more actionable results.
+        // Note: While this could make early assertions to get the correctly typed values, that would throw immediately while type system validation with validateSchema() will produce more actionable results.
 
         $interfaces = [];
         foreach ($nodes as $node) {
@@ -538,9 +528,7 @@ class ASTDefinitionBuilder
         return new UnionType([
             'name' => $name,
             'description' => $def->description->value ?? null,
-            // Note: While this could make assertions to get the correctly typed
-            // values below, that would throw immediately while type system
-            // validation with validateSchema() will produce more actionable results.
+            // Note: While this could make assertions to get the correctly typed values below, that would throw immediately while type system validation with validateSchema() will produce more actionable results.
             'types' => function () use ($def, $extensionASTNodes): array {
                 $types = [];
                 foreach ([$def, ...$extensionASTNodes] as $node) {

@@ -804,8 +804,7 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         $startToken = $lexer->token;
         do {
             $endToken = $lexer->advance();
-            // Lexer advances over ignored comment tokens to make writing parsers
-            // easier, but will include them in the linked list result.
+            // Lexer advances over ignored comment tokens to make writing parsers easier, but will include them in the linked list result.
             self::assertNotSame('Comment', $endToken->kind);
         } while ($endToken->kind !== '<EOF>');
 

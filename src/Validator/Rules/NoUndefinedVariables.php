@@ -9,8 +9,7 @@ use GraphQL\Language\AST\VariableDefinitionNode;
 use GraphQL\Validator\QueryValidationContext;
 
 /**
- * A GraphQL operation is only valid if all variables encountered, both directly
- * and via fragment spreads, are defined by that operation.
+ * A GraphQL operation is only valid if all variables encountered, both directly and via fragment spreads, are defined by that operation.
  */
 class NoUndefinedVariables extends ValidationRule
 {

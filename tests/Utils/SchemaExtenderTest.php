@@ -96,8 +96,7 @@ final class SchemaExtenderTest extends TestCaseBase
     }
 
     /**
-     * graphql-js uses printASTNode() everywhere, but our Schema doesn't have astNode property,
-     * hence this helper method that calls getAstNode() instead.
+     * graphql-js uses printASTNode() everywhere, but our Schema doesn't have astNode property, hence this helper method that calls getAstNode() instead.
      *
      * @throws \JsonException
      */
@@ -484,10 +483,7 @@ GRAPHQL,
         );
     }
 
-    /**
-     * Verifies that overriding @specifiedBy with a custom directive (no url arg)
-     * and using it in an extension does not throw.
-     */
+    /** Verifies that overriding @specifiedBy with a custom directive (no url arg) and using it in an extension does not throw. */
     public function testExtendsScalarsWithCustomSpecifiedByOverrideShouldNotThrow(): void
     {
         $schema = BuildSchema::build('

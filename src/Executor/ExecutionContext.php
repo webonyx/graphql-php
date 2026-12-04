@@ -12,8 +12,7 @@ use GraphQL\Type\Schema;
 /**
  * Data that must be available at all points during query execution.
  *
- * Namely, schema of the type system that is currently executing,
- * and the fragments defined in the query document.
+ * Namely, schema of the type system that is currently executing, and the fragments defined in the query document.
  *
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type ArgsMapper from Executor

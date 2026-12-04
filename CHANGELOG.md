@@ -2,8 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
@@ -1273,7 +1272,8 @@ Fixes:
 
 ## v14.0.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 - **BREAKING/BUGFIX:** Strict coercion of scalar types (https://github.com/webonyx/graphql-php/issues/278)
 - **BREAKING/BUGFIX:** Spec-compliance: Fixed ambiguity with null variable values and default values (https://github.com/webonyx/graphql-php/issues/274)
@@ -1282,7 +1282,8 @@ This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.
 - **BREAKING:** renamed several types of dangerous/breaking changes (returned by `BreakingChangesFinder`)
 - **BREAKING:** Renamed `GraphQL\Error\Debug` to `GraphQL\Error\DebugFlag`.
 - **BREAKING:** Debug flags in `GraphQL\Executor\ExecutionResult`, `GraphQL\Error\FormattedError` and `GraphQL\Server\ServerConfig` do not accept `boolean` value anymore but `int` only.
-- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore. Same can be expressed by passing an empty array.
+- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore.
+  Same can be expressed by passing an empty array.
 
 ### Added
 
@@ -1359,7 +1360,8 @@ Special thanks to @simPod, @spawnia and @shmax for their major contributions!
 
 ## v0.13.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1368,8 +1370,7 @@ New features and notable changes:
 - New experimental executor with improved performance (https://github.com/webonyx/graphql-php/issues/314).<br>
   It is a one-line switch: `GraphQL::useExperimentalExecutor()`.<br>
   <br>
-  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397**
-  (as it may become the default one in future)
+  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397** (as it may become the default one in future)
   <br>
   <br>
 - Ported `extendSchema` from the reference implementation under `GraphQL\Utils\SchemaExtender` (https://github.com/webonyx/graphql-php/issues/362)
@@ -1445,9 +1446,8 @@ This release brings little changes but there are two reasons why it is released 
 1. To follow reference implementation versions (it matches 0.11.x series of graphql-js)
 2. It may break existing applications because scalar input coercion rules are stricter now:<br>
    In previous versions sloppy client input could leak through with unexpected results.
-   For example string `"false"` accidentally sent in variables was converted to boolean `true`
-   and passed to field arguments. In the new version, such input will produce an error
-   (which is a spec-compliant behavior).
+   For example string `"false"` accidentally sent in variables was converted to boolean `true` and passed to field arguments.
+   In the new version, such input will produce an error (which is a spec-compliant behavior).
 
 Improvements:
 
@@ -1465,7 +1465,8 @@ Improvements:
 
 ## v0.10.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1532,8 +1533,7 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.9.4
 
-- Tools to help building schema out of Schema definition language as well as printing existing
-  schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
+- Tools to help building schema out of Schema definition language as well as printing existing schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
 
 ## v0.9.3
 
@@ -1555,7 +1555,8 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.8.0
 
-This release brings several minor breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several minor breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features:
 

@@ -43,17 +43,14 @@ use Psr\Http\Message\StreamInterface;
 class Helper
 {
     /**
-     * Parses HTTP request using PHP globals and returns GraphQL OperationParams
-     * contained in this request. For batched requests it returns an array of OperationParams.
+     * Parses HTTP request using PHP globals and returns GraphQL OperationParams contained in this request.
+     * For batched requests it returns an array of OperationParams.
      *
-     * This function does not check validity of these params
-     * (validation is performed separately in validateOperationParams() method).
+     * This function does not check validity of these params (validation is performed separately in validateOperationParams() method).
      *
-     * If $readRawBodyFn argument is not provided - will attempt to read raw request body
-     * from `php://input` stream.
+     * If $readRawBodyFn argument is not provided - will attempt to read raw request body from `php://input` stream.
      *
-     * Internally it normalizes input to $method, $bodyParams and $queryParams and
-     * calls `parseRequestParams()` to produce actual return value.
+     * Internally it normalizes input to $method, $bodyParams and $queryParams and calls `parseRequestParams()` to produce actual return value.
      *
      * For PSR-7 request parsing use `parsePsrRequest()` instead.
      *
@@ -101,8 +98,7 @@ class Helper
     }
 
     /**
-     * Parses normalized request params and returns instance of OperationParams
-     * or array of OperationParams in case of batch operation.
+     * Parses normalized request params and returns instance of OperationParams or array of OperationParams in case of batch operation.
      *
      * Returned value is a suitable input for `executeOperation` or `executeBatch` (if array)
      *
@@ -143,8 +139,7 @@ class Helper
     }
 
     /**
-     * Checks validity of OperationParams extracted from HTTP request and returns an array of errors
-     * if params are invalid (or empty array when params are valid).
+     * Checks validity of OperationParams extracted from HTTP request and returns an array of errors if params are invalid (or empty array when params are valid).
      *
      * @return list<RequestError>
      *
@@ -191,8 +186,7 @@ class Helper
     }
 
     /**
-     * Executes GraphQL operation with given server configuration and returns execution result
-     * (or promise when promise adapter is different from SyncPromiseAdapter).
+     * Executes GraphQL operation with given server configuration and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
      *
      * @throws \Exception
      * @throws InvariantViolation
@@ -214,8 +208,7 @@ class Helper
     }
 
     /**
-     * Executes batched GraphQL operations with shared promise queue
-     * (thus, effectively batching deferreds|promises of all queries at once).
+     * Executes batched GraphQL operations with shared promise queue (thus, effectively batching deferreds|promises of all queries at once).
      *
      * @param array<OperationParams> $operations
      *

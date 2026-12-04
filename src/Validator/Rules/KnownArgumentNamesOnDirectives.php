@@ -19,8 +19,7 @@ use GraphQL\Validator\ValidationContext;
 /**
  * Known argument names on directives.
  *
- * A GraphQL directive is only valid if all supplied arguments are defined by
- * that field.
+ * A GraphQL directive is only valid if all supplied arguments are defined by that field.
  *
  * @phpstan-import-type VisitorArray from Visitor
  */

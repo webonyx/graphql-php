@@ -693,11 +693,7 @@ final class VariablesTest extends TestCase
     /** @see it('reports error for non-provided variables for non-nullable inputs') */
     public function testReportsErrorForNonProvidedVariablesForNonNullableInputs(): void
     {
-        // Note: this test would typically fail validation before encountering
-        // this execution error, however for queries which previously validated
-        // and are being run against a new schema which have introduced a breaking
-        // change to make a formerly non-required argument required, this asserts
-        // failure before allowing the underlying code to receive a non-null value.
+        // Note: this test would typically fail validation before encountering this execution error, however for queries which previously validated and are being run against a new schema which have introduced a breaking change to make a formerly non-required argument required, this asserts failure before allowing the underlying code to receive a non-null value.
         $result = $this->executeQuery('
       {
         fieldWithNonNullableStringInput(input: $foo)

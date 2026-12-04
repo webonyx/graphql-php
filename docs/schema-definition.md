@@ -1,7 +1,6 @@
 # Schema Definition
 
-The schema is a container of your type hierarchy, which accepts root types in a constructor and provides
-methods for receiving information about your types to internal GraphQL tools.
+The schema is a container of your type hierarchy, which accepts root types in a constructor and provides methods for receiving information about your types to internal GraphQL tools.
 
 In **graphql-php**, the schema is an instance of [`GraphQL\Type\Schema`](class-reference.md#graphqltypeschema):
 
@@ -23,8 +22,7 @@ The schema consists of two root types:
 - **Query** type is a surface of your read API
 - **Mutation** type (optional) exposes write API by declaring all possible mutations in your app.
 
-Query and Mutation types are regular [object types](type-definitions/object-types.md) containing root-level fields
-of your API:
+Query and Mutation types are regular [object types](type-definitions/object-types.md) containing root-level fields of your API:
 
 ```php
 use GraphQL\Type\Definition\ObjectType;
@@ -65,18 +63,15 @@ $mutationType = new ObjectType([
 ]);
 ```
 
-Keep in mind that other than the special meaning of declaring a surface area of your API,
-those types are the same as any other [object type](type-definitions/object-types.md), and their fields work
-exactly the same way.
+Keep in mind that other than the special meaning of declaring a surface area of your API, those types are the same as any other [object type](type-definitions/object-types.md), and their fields work exactly the same way.
 
-**Mutation** type is also just a regular object type. The difference is in semantics.
-Field names of Mutation type are usually verbs and they almost always have arguments - quite often
-with complex input values (see [Mutations and Input Types](type-definitions/inputs.md) for details).
+**Mutation** type is also just a regular object type.
+The difference is in semantics.
+Field names of Mutation type are usually verbs and they almost always have arguments - quite often with complex input values (see [Mutations and Input Types](type-definitions/inputs.md) for details).
 
 ## Configuration Options
 
-The schema constructor expects an instance of [`GraphQL\Type\SchemaConfig`](class-reference.md#graphqltypeschemaconfig)
-or an array with the following options:
+The schema constructor expects an instance of [`GraphQL\Type\SchemaConfig`](class-reference.md#graphqltypeschemaconfig) or an array with the following options:
 
 | Option          | Type                                                | Notes                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -90,8 +85,7 @@ or an array with the following options:
 
 ### Using config class
 
-If you prefer a fluid interface for the config with auto-completion in IDE and static time validation,
-use [`GraphQL\Type\SchemaConfig`](class-reference.md#graphqltypeschemaconfig) instead of an array:
+If you prefer a fluid interface for the config with auto-completion in IDE and static time validation, use [`GraphQL\Type\SchemaConfig`](class-reference.md#graphqltypeschemaconfig) instead of an array:
 
 ```php
 use GraphQL\Type\SchemaConfig;
@@ -249,8 +243,7 @@ A working demonstration of this kind of architecture can be found in the [01-blo
 By default, the schema is created with only shallow validation of type and field definitions  
 (because validation requires a full schema scan and is very costly on bigger schemas).
 
-There is a special method **assertValid()** on the schema instance which throws
-`GraphQL\Error\InvariantViolation` exception when it encounters any error, like:
+There is a special method **assertValid()** on the schema instance which throws `GraphQL\Error\InvariantViolation` exception when it encounters any error, like:
 
 - Invalid types used for fields/arguments
 - Missing interface implementations

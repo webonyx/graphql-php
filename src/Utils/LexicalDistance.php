@@ -5,14 +5,10 @@ namespace GraphQL\Utils;
 /**
  * Computes the lexical distance between strings A and B.
  *
- * The "distance" between two strings is given by counting the minimum number
- * of edits needed to transform string A into string B. An edit can be an
- * insertion, deletion, or substitution of a single character, or a swap of two
- * adjacent characters.
+ * The "distance" between two strings is given by counting the minimum number of edits needed to transform string A into string B.
+ * An edit can be an insertion, deletion, or substitution of a single character, or a swap of two adjacent characters.
  *
- * Includes a custom alteration from Damerau-Levenshtein to treat case changes
- * as a single edit which helps identify mis-cased values with an edit distance
- * of 1.
+ * Includes a custom alteration from Damerau-Levenshtein to treat case changes as a single edit which helps identify mis-cased values with an edit distance of 1.
  *
  * This distance can be useful for detecting typos in input or sorting
  *

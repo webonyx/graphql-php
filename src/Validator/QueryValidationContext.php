@@ -25,9 +25,7 @@ use GraphQL\Type\Schema;
 use GraphQL\Utils\TypeInfo;
 
 /**
- * An instance of this class is passed as the "this" context to all validators,
- * allowing access to commonly useful contextual information from within a
- * validation rule.
+ * An instance of this class is passed as the "this" context to all validators, allowing access to commonly useful contextual information from within a validation rule.
  *
  * @phpstan-type VariableUsage array{node: VariableNode, type: (Type&InputType)|null, defaultValue: mixed}
  *

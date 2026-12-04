@@ -1,7 +1,7 @@
 ## Prerequisites
 
-This documentation assumes your familiarity with GraphQL concepts. If it is not the case -
-first learn about GraphQL on [the official website](https://graphql.org/learn).
+This documentation assumes your familiarity with GraphQL concepts.
+If it is not the case - first learn about GraphQL on [the official website](https://graphql.org/learn).
 
 ## Installation
 
@@ -18,20 +18,16 @@ For breaking changes we provide [upgrade instructions](https://github.com/webony
 
 ## Install Tools (optional)
 
-While it is possible to communicate with GraphQL API using regular HTTP tools it is way
-more convenient for humans to use [GraphiQL](https://github.com/graphql/graphiql) - an in-browser
-IDE for exploring GraphQL APIs.
+While it is possible to communicate with GraphQL API using regular HTTP tools it is way more convenient for humans to use [GraphiQL](https://github.com/graphql/graphiql) - an in-browser IDE for exploring GraphQL APIs.
 
-It provides syntax-highlighting, auto-completion and auto-generated documentation for
-GraphQL API.
+It provides syntax-highlighting, auto-completion and auto-generated documentation for GraphQL API.
 
 The easiest way to use it is to install one of the existing Google Chrome extensions:
 
 - [ChromeiQL](https://chrome.google.com/webstore/detail/chromeiql/fkkiamalmpiidkljmicmjfbieiclmeij)
 - [GraphiQL Feen](https://chrome.google.com/webstore/detail/graphiql-feen/mcbfdonlkfpbfdpimkjilhdneikhfklp)
 
-Alternatively, you can follow instructions on [the GraphiQL](https://github.com/graphql/graphiql)
-page and install it locally.
+Alternatively, you can follow instructions on [the GraphiQL](https://github.com/graphql/graphiql) page and install it locally.
 
 ## Hello World
 
@@ -66,10 +62,9 @@ $queryType = new ObjectType([
 
 (Note: type definition can be expressed in [different styles](type-definitions/index.md#definition-styles))
 
-The interesting piece here is the **resolve** option of the field definition. It is responsible for returning
-a value of our field. Values of **scalar** fields will be directly included in the response while values of
-**composite** fields (objects, interfaces, unions) will be passed down to nested field resolvers
-(not in this example though).
+The interesting piece here is the **resolve** option of the field definition.
+It is responsible for returning a value of our field.
+Values of **scalar** fields will be directly included in the response while values of **composite** fields (objects, interfaces, unions) will be passed down to nested field resolvers (not in this example though).
 
 Now when our type is ready, let's create a GraphQL endpoint file for it **graphql.php**:
 
@@ -103,25 +98,23 @@ header('Content-Type: application/json');
 echo json_encode($output, JSON_THROW_ON_ERROR);
 ```
 
-Our example is finished. Try it by running:
+Our example is finished.
+Try it by running:
 
 ```sh
 php -S localhost:8080 graphql.php
 curl http://localhost:8080 -d '{"query": "query { echo(message: \"Hello World\") }" }'
 ```
 
-Check out the full [source code](https://github.com/webonyx/graphql-php/blob/master/examples/00-hello-world) of this example
-which also includes simple mutation.
+Check out the full [source code](https://github.com/webonyx/graphql-php/blob/master/examples/00-hello-world) of this example which also includes simple mutation.
 
-Check out [the blog example](https://github.com/webonyx/graphql-php/blob/master/examples/01-blog) for something
-which is closer to real-world apps or read about the details of [schema definition](schema-definition.md).
+Check out [the blog example](https://github.com/webonyx/graphql-php/blob/master/examples/01-blog) for something which is closer to real-world apps or read about the details of [schema definition](schema-definition.md).
 
 ## Next Steps
 
 Obviously hello world only scratches the surface of what is possible.
 
-To learn by example, check out the [blog example](https://github.com/webonyx/graphql-php/tree/master/examples/01-blog)
-which is quite close to real-world GraphQL hierarchies.
+To learn by example, check out the [blog example](https://github.com/webonyx/graphql-php/tree/master/examples/01-blog) which is quite close to real-world GraphQL hierarchies.
 
 For a deeper understanding of GraphQL in general, check out [concepts](concepts.md).
 

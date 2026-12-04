@@ -101,10 +101,9 @@ class QueryComplexity extends QuerySecurityRule
                             $this->fragmentComplexities = [];
                             $this->queryComplexity = $this->fieldComplexity($definition->selectionSet);
 
-                            // Without usable variable values the computed complexity is
-                            // meaningless: it is a partial sum of whatever was visited
-                            // before coercion failed. Reset it so `getQueryComplexity()`
-                            // does not expose it. The coercion errors were reported.
+                            // Without usable variable values the computed complexity is meaningless: it is a partial sum of whatever was visited before coercion failed.
+                            // Reset it so `getQueryComplexity()` does not expose it.
+                            // The coercion errors were reported.
                             if ($this->variableCoercionFailed) {
                                 $this->queryComplexity = 0;
 
@@ -303,8 +302,7 @@ class QueryComplexity extends QuerySecurityRule
     /**
      * Coerce variable values once per operation and cache them.
      *
-     * Returns `null` when coercion failed, in which case the coercion errors have been
-     * reported to the validation context.
+     * Returns `null` when coercion failed, in which case the coercion errors have been reported to the validation context.
      *
      * @throws \Exception
      * @throws InvariantViolation
@@ -387,17 +385,16 @@ class QueryComplexity extends QuerySecurityRule
         return $this->maxQueryComplexity;
     }
 
-    /**
-     * Complexity of the first operation exceeding the defined limit, or, in case no operation
-     * exceeds the limit, complexity of the last defined operation.
-     */
+    /** Complexity of the first operation exceeding the defined limit, or, in case no operation exceeds the limit, complexity of the last defined operation. */
     public function getQueryComplexity(): int
     {
         return $this->queryComplexity;
     }
 
     /**
-     * Set max query complexity. If equal to 0 no check is done. Must be greater or equal to 0.
+     * Set max query complexity.
+     * If equal to 0 no check is done.
+     * Must be greater or equal to 0.
      *
      * @throws \InvalidArgumentException
      */
