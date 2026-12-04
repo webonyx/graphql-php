@@ -6,6 +6,8 @@ use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\ObjectTypeDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Token;
+use GraphQL\Tests\Language\TokenTest\LabeledToken;
+use GraphQL\Tests\Language\TokenTest\ThrowOnceToken;
 use GraphQL\Utils\AST;
 use PHPUnit\Framework\TestCase;
 
@@ -165,5 +167,79 @@ final class TokenTest extends TestCase
         self::assertInstanceOf(Token::class, $normal->prev);
         self::assertSame(Token::SOF, $normal->prev->kind);
         self::assertSame($normal, $normal->prev->next);
+    }
+
+    public function testUnserializeTokenChainSerializedBeforeIterativeFormat(): void
+    {
+        $legacy = 'O:22:"GraphQL\\Language\\Token":8:{s:4:"kind";s:4:"Name";s:5:"start";i:0;s:3:"end";i:3;s:4:"line";i:1;s:6:"column";i:1;s:5:"value";s:3:"foo";s:4:"prev";O:22:"GraphQL\\Language\\Token":8:{s:4:"kind";s:5:"<SOF>";s:5:"start";i:0;s:3:"end";i:0;s:4:"line";i:0;s:6:"column";i:0;s:5:"value";N;s:4:"prev";N;s:4:"next";r:1;}s:4:"next";O:22:"GraphQL\\Language\\Token":8:{s:4:"kind";s:5:"<EOF>";s:5:"start";i:3;s:3:"end";i:3;s:4:"line";i:1;s:6:"column";i:4;s:5:"value";N;s:4:"prev";r:1;s:4:"next";N;}}';
+
+        $token = unserialize($legacy);
+        self::assertInstanceOf(Token::class, $token);
+        self::assertSame('foo', $token->value);
+
+        $prev = $token->prev;
+        self::assertInstanceOf(Token::class, $prev);
+        self::assertSame(Token::SOF, $prev->kind);
+        self::assertNull($prev->prev);
+        self::assertSame($token, $prev->next);
+
+        $next = $token->next;
+        self::assertInstanceOf(Token::class, $next);
+        self::assertSame(Token::EOF, $next->kind);
+        self::assertSame($token, $next->prev);
+        self::assertNull($next->next);
+    }
+
+    public function testSerializePreservesSubclassState(): void
+    {
+        $t0 = new LabeledToken(Token::SOF, 0, 0, 0, 0);
+        $t0->label = 'start';
+        $t0->setSecret('s0');
+        $t1 = new LabeledToken(Token::EOF, 0, 0, 1, 1, $t0);
+        $t1->label = 'end';
+        $t1->setSecret('s1');
+        $t0->next = $t1;
+
+        $unserialized = unserialize(serialize($t0));
+        self::assertInstanceOf(LabeledToken::class, $unserialized);
+        self::assertSame('start', $unserialized->label);
+        self::assertSame('s0', $unserialized->getSecret());
+
+        $next = $unserialized->next;
+        self::assertInstanceOf(LabeledToken::class, $next);
+        self::assertSame('end', $next->label);
+        self::assertSame('s1', $next->getSecret());
+        self::assertSame($unserialized, $next->prev);
+    }
+
+    public function testInterruptedSerializeDoesNotAffectLaterSerialize(): void
+    {
+        $a = new Token(Token::SOF, 0, 0, 0, 0);
+        $b = new ThrowOnceToken(Token::NAME, 0, 1, 1, 1, $a, 'b');
+        $a->next = $b;
+        $c = new Token(Token::EOF, 1, 1, 1, 2, $b);
+        $b->next = $c;
+
+        try {
+            serialize($a);
+            self::fail('Expected serialize() to be interrupted');
+        } catch (\RuntimeException $e) {
+            self::assertSame('Interrupted', $e->getMessage());
+        }
+
+        $unserialized = unserialize(serialize($c));
+        self::assertInstanceOf(Token::class, $unserialized);
+        self::assertSame(Token::EOF, $unserialized->kind);
+        self::assertNull($unserialized->next);
+
+        $prev = $unserialized->prev;
+        self::assertInstanceOf(ThrowOnceToken::class, $prev);
+        self::assertSame($unserialized, $prev->next);
+
+        $head = $prev->prev;
+        self::assertInstanceOf(Token::class, $head);
+        self::assertSame(Token::SOF, $head->kind);
+        self::assertSame($prev, $head->next);
+        self::assertNull($head->prev);
     }
 }
