@@ -94,6 +94,8 @@ class Token
      *   line: int,
      *   column: int,
      *   value: string|null,
+     *   prev?: Token,
+     *   next?: Token,
      *   prevTokens?: list<Token>,
      *   nextTokens?: list<Token>,
      * }
@@ -108,6 +110,13 @@ class Token
             'column' => $this->column,
             'value' => $this->value,
         ];
+
+        if ($this->prev !== null && $this->prev->next !== $this) {
+            $data['prev'] = $this->prev;
+        }
+        if ($this->next !== null && $this->next->prev !== $this) {
+            $data['next'] = $this->next;
+        }
 
         $id = spl_object_id($this);
         if (isset(self::$pendingTokens[$id]) && self::$pendingTokens[$id]->get() === $this) {
@@ -132,7 +141,7 @@ class Token
     }
 
     /**
-     * Also accepts the direct prev and next links of documents serialized before the token lists.
+     * A direct prev or next link is one-way, or comes from a document serialized before the token lists.
      *
      * @param array{
      *   kind: string,
@@ -181,9 +190,14 @@ class Token
      */
     private function listPending(string $direction, array &$seen): array
     {
+        $linkBack = $direction === 'prev'
+            ? 'next'
+            : 'prev';
+
         $tokens = [];
+        $previous = $this;
         $current = $this->{$direction};
-        while ($current !== null) {
+        while ($current !== null && $current->{$linkBack} === $previous) {
             $id = spl_object_id($current);
             if (isset($seen[$id])) {
                 break;
@@ -192,6 +206,7 @@ class Token
 
             self::$pendingTokens[$id] = \WeakReference::create($current);
             $tokens[] = $current;
+            $previous = $current;
             $current = $current->{$direction};
         }
 

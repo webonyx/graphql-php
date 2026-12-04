@@ -187,4 +187,30 @@ final class TokenTest extends TestCase
         self::assertSame($token, $next->prev);
         self::assertNull($next->next);
     }
+
+    public function testSerializePreservesOneWayLinks(): void
+    {
+        $a = new Token(Token::SOF, 0, 0, 0, 0);
+        $b = new Token(Token::NAME, 0, 1, 1, 1, $a, 'b');
+        $c = new Token(Token::EOF, 1, 1, 1, 2, $b);
+
+        $unserialized = unserialize(serialize([$a, $b, $c]));
+        self::assertIsArray($unserialized);
+        [$ua, $ub, $uc] = $unserialized;
+        self::assertInstanceOf(Token::class, $ua);
+        self::assertInstanceOf(Token::class, $ub);
+        self::assertInstanceOf(Token::class, $uc);
+        self::assertNull($ua->prev);
+        self::assertNull($ua->next);
+        self::assertSame($ua, $ub->prev);
+        self::assertNull($ub->next);
+        self::assertSame($ub, $uc->prev);
+        self::assertNull($uc->next);
+
+        $unserializedB = unserialize(serialize($b));
+        self::assertInstanceOf(Token::class, $unserializedB);
+        self::assertInstanceOf(Token::class, $unserializedB->prev);
+        self::assertSame(Token::SOF, $unserializedB->prev->kind);
+        self::assertNull($unserializedB->prev->next);
+    }
 }
