@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
-## Unreleased
+## v15.50.0
 
 ### Added
 
 - Configure the limit of `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` with the `maxLookAheadFields` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2035
+
+### Fixed
+
+- Serialize and unserialize `GraphQL\Language\Token` doubly-linked lists iteratively so large ASTs do not exceed PHP's `unserialize_max_depth` limit https://github.com/webonyx/graphql-php/pull/2018
 
 ## v15.49.3
 
