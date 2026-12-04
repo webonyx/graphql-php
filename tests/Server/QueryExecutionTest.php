@@ -376,15 +376,26 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertSame($expected, $result->toArray());
     }
 
-    public function testRejectsDuplicateOperationNamesWithoutValidation(): void
+    /** @dataProvider readonlyModes */
+    public function testRejectsDuplicateOperationNamesWithoutValidation(bool $readonly): void
     {
-        $this->config->setValidationRules([]);
+        $mutationExecuted = false;
+        $this->config
+            ->setValidationRules([])
+            ->setRootValue([
+                'm1' => static function () use (&$mutationExecuted): array {
+                    $mutationExecuted = true;
+
+                    return ['result' => 'executed'];
+                },
+            ]);
 
         $op = OperationParams::create(
             [
-                'query' => 'query A { f1 } mutation A { a }',
+                'query' => 'query A { f1 } mutation A { m1 { result } }',
                 'operationName' => 'A',
-            ]
+            ],
+            $readonly
         );
         $result = (new Helper())->executeOperation($this->config, $op);
         self::assertInstanceOf(ExecutionResult::class, $result);
@@ -395,6 +406,14 @@ final class QueryExecutionTest extends ServerTestCase
             ],
         ];
         self::assertSame($expected, $result->toArray());
+        self::assertFalse($mutationExecuted);
+    }
+
+    /** @return iterable<array{bool}> */
+    public static function readonlyModes(): iterable
+    {
+        yield 'GET' => [true];
+        yield 'POST' => [false];
     }
 
     public function testAllowsPersistedQueries(): void
