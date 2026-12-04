@@ -2098,16 +2098,28 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
-Do not reuse a TypeInfo after validation aborted at the error limit.
+Do not reuse a TypeInfo after validation aborted.
 
 ```php
 @phpstan-type ValidationOptions array{
   maxErrors?: int,
+  maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
 }
 ```
 
 - **maxErrors**:
   Validation aborts with an additional error once it finds more errors than this.
+  Defaults to 100.
+- **maxFragmentWork**:
+  Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+  Defaults to 50000.
+- **maxFieldComparisonWork**:
+  Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+  Defaults to 1000000.
+- **maxFieldConflicts**:
+  Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
   Defaults to 100.
 
 ### GraphQL\Validator\DocumentValidator Methods

@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.49.3
+
+### Fixed
+
+- Reject documents with duplicate names of the requested operation in `Server\Helper`, so GET cannot run a mutation behind a query of the same name https://github.com/webonyx/graphql-php/pull/2048
+
+## v15.49.2
+
+### Fixed
+
+- Report a validation error instead of throwing when a query document contains a directive definition https://github.com/webonyx/graphql-php/pull/2046
+- Return execution errors instead of throwing when an operation root type is missing in direct `Executor::execute()` and `Executor::promiseToExecute()` calls https://github.com/webonyx/graphql-php/pull/2031
+
+## v15.49.1
+
+### Fixed
+
+- Stack overflow in `OverlappingFieldsCanBeMerged` validation through deep chains of nested fragment spreads, fixed by aborting validation with `Field comparison depth limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-64g5-xmf8-4gxm
+
+## v15.49.0
+
+### Added
+
+- `maxFieldComparisonWork` and `maxFieldConflicts` options of `DocumentValidator::validate()` to change the limits of `OverlappingFieldsCanBeMerged` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Changed
+
+- Spend the `OverlappingFieldsCanBeMerged` comparison budget like graphql-js, raising it to 1000000 and removing the rule's constructor argument in favor of `maxFieldComparisonWork` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Fixed
+
+- Denial of Service via quadratic complexity in `OverlappingFieldsCanBeMerged` validation through conflicting fields and fragment comparisons, fixed by aborting validation with `Field comparison work limit reached. Validation aborted.` or, after 100 conflicts, `Field conflict limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+## v15.48.0
+
+### Added
+
+- Support PHP 8.6 https://github.com/webonyx/graphql-php/pull/2041
+
+## v15.47.0
+
+### Added
+
+- `maxFragmentWork` option of `DocumentValidator::validate()` to raise the fragment work limit, for example when validating a whole persisted query store at once https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff
+
+### Fixed
+
+- Denial of Service via validation cost growing with operations times document size, fixed by sharing fragment collection across operations and aborting validation with `Fragment work limit reached. Validation aborted.` once its rules walk more than 50000 selections, fragment spreads, directives, argument values and variable usages while following fragments, `QueryComplexity` included https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff https://github.com/webonyx/graphql-php/security/advisories/GHSA-8vf2-xc29-jgjh
+
 ## v15.46.0
 
 ### Added

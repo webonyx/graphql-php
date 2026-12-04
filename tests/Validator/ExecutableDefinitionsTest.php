@@ -75,6 +75,25 @@ final class ExecutableDefinitionsTest extends ValidatorTestCase
         );
     }
 
+    public function testWithDirectiveDefinition(): void
+    {
+        $this->expectFailsRule(
+            new ExecutableDefinitions(),
+            '
+      query Foo {
+        dog {
+          name
+        }
+      }
+
+      directive @cow on FIELD
+        ',
+            [
+                $this->nonExecutableDefinition('"cow"', 8, 7),
+            ]
+        );
+    }
+
     /** @phpstan-return ErrorArray */
     private function nonExecutableDefinition(string $defName, int $line, int $column): array
     {

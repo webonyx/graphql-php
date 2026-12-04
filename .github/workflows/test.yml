@@ -24,6 +24,7 @@ jobs:
           - "8.3"
           - "8.4"
           - "8.5"
+          - "8.6"
         dependencies:
           - highest
         include:
@@ -73,7 +74,7 @@ jobs:
       - name: Install PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.5"
+          php-version: "8.6"
           ini-values: default_charset=UTF-16, precision=5, serialize_precision=5
 
       - name: Install dependencies with Composer

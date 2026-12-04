@@ -67,19 +67,35 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  *
  * Optionally a custom TypeInfo instance may be provided. If not provided, one
  * will be created from the provided schema.
- * Do not reuse a TypeInfo after validation aborted at the error limit.
+ * Do not reuse a TypeInfo after validation aborted.
  *
  * @phpstan-type ValidationOptions array{
  *   maxErrors?: int,
+ *   maxFragmentWork?: int,
+ *   maxFieldComparisonWork?: int,
+ *   maxFieldConflicts?: int,
  * }
  *
  * - **maxErrors**:
  *   Validation aborts with an additional error once it finds more errors than this.
  *   Defaults to 100.
+ * - **maxFragmentWork**:
+ *   Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+ *   Defaults to 50000.
+ * - **maxFieldComparisonWork**:
+ *   Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+ *   Defaults to 1000000.
+ * - **maxFieldConflicts**:
+ *   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
+ *   Defaults to 100.
  */
 class DocumentValidator
 {
     public const DEFAULT_MAX_ERRORS = 100;
+    public const DEFAULT_MAX_FRAGMENT_WORK = 50000;
+    /** TODO lower to 500_000 like graphql-js in v16 */
+    public const DEFAULT_MAX_FIELD_COMPARISON_WORK = 1_000_000;
+    public const DEFAULT_MAX_FIELD_CONFLICTS = 100;
 
     /** @var array<string, ValidationRule> */
     private static array $rules = [];
@@ -122,7 +138,7 @@ class DocumentValidator
 
         $typeInfo ??= new TypeInfo($schema);
 
-        $context = new QueryValidationContext($schema, $ast, $typeInfo, $options['maxErrors'] ?? self::DEFAULT_MAX_ERRORS);
+        $context = new QueryValidationContext($schema, $ast, $typeInfo, $options);
 
         try {
             $visitors = [];

@@ -54,6 +54,14 @@ abstract class ValidatorTestCase extends TestCase
         );
     }
 
+    protected static function operationsSpreadingDistinctFragmentsAndOneLargeFragment(): string
+    {
+        $operations = implode(' ', array_map(static fn (int $i): string => "query Q{$i} { ...Large ...F{$i} } fragment F{$i} on QueryRoot { dog { name } }", range(1, 100)));
+        $spreads = str_repeat('...Leaf ', 1000);
+
+        return "{$operations} fragment Large on QueryRoot { {$spreads} } fragment Leaf on QueryRoot { dog { name } }";
+    }
+
     /** @throws InvariantViolation */
     public static function getTestSchema(): Schema
     {

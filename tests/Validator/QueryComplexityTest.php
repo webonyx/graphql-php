@@ -585,4 +585,74 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         self::assertSame([], DocumentValidator::validate($schema, $ast, [$rule]));
         self::assertSame(3, $rule->getQueryComplexity());
     }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testAbortsRepeatedFragmentWork(): void
+    {
+        $operations = implode(' ', array_map(static fn (int $i): string => "query Q{$i} { ...F }", range(1, 600)));
+        $fields = str_repeat('human { firstName } ', 100);
+
+        $errors = DocumentValidator::validate(
+            QuerySecuritySchema::buildSchema(),
+            Parser::parse("{$operations} fragment F on QueryRoot { {$fields} }"),
+            [$this->getRule(1000000)]
+        );
+
+        self::assertSame(['Fragment work limit reached. Validation aborted.'], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testAbortsRepeatedFragmentDirectiveWork(): void
+    {
+        $operations = implode(' ', array_map(static fn (int $i): string => "query Q{$i} { ...F }", range(1, 600)));
+        $directives = str_repeat('@include(if: true) ', 100);
+
+        $errors = DocumentValidator::validate(
+            QuerySecuritySchema::buildSchema(),
+            Parser::parse("{$operations} fragment F on QueryRoot { human {$directives} { firstName } }"),
+            [$this->getRule(1000000)]
+        );
+
+        self::assertSame(['Fragment work limit reached. Validation aborted.'], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
+    }
+
+    public function testSpendsNoFragmentWorkOutsideFragments(): void
+    {
+        $errors = DocumentValidator::validate(
+            QuerySecuritySchema::buildSchema(),
+            Parser::parse('{ a: human { firstName } b: human { firstName } }'),
+            [$this->getRule(1000000)],
+            null,
+            ['maxFragmentWork' => 0]
+        );
+
+        self::assertSame([], $errors);
+    }
+
+    public function testSpendsNoFragmentWorkOnSelectionsAfterFragment(): void
+    {
+        $errors = DocumentValidator::validate(
+            QuerySecuritySchema::buildSchema(),
+            Parser::parse('{ ...F b: human { firstName } } fragment F on QueryRoot { human { firstName } }'),
+            [$this->getRule(1000000)],
+            null,
+            ['maxFragmentWork' => 2]
+        );
+
+        self::assertSame([], $errors);
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testSpendsFragmentWorkPerArgumentValueNode(): void
+    {
+        $errors = DocumentValidator::validate(
+            QuerySecuritySchema::buildSchema(),
+            Parser::parse('{ ...F } fragment F on QueryRoot { human(name: ["a", "b", "c"]) { firstName } }'),
+            [$this->getRule(1000000)],
+            null,
+            ['maxFragmentWork' => 5]
+        );
+
+        self::assertSame(['Fragment work limit reached. Validation aborted.'], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
+    }
 }
