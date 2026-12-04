@@ -9,7 +9,7 @@ namespace GraphQL\Utils;
 class PairSet
 {
     /** @var array<string, array<string, bool>> */
-    private array $data = [];
+    protected array $data = [];
 
     public function has(string $a, string $b, bool $areMutuallyExclusive): bool
     {

@@ -41,37 +41,37 @@ class QueryValidationContext implements ValidationContext
     /** @var list<Error> */
     protected array $errors = [];
 
-    private TypeInfo $typeInfo;
+    protected TypeInfo $typeInfo;
 
-    private int $maxErrors;
+    protected int $maxErrors;
 
-    private bool $aborted = false;
+    protected bool $aborted = false;
 
-    private int $remainingFragmentWork;
+    protected int $remainingFragmentWork;
 
-    private int $remainingFieldComparisonWork;
+    protected int $remainingFieldComparisonWork;
 
-    private int $remainingFieldConflicts;
+    protected int $remainingFieldConflicts;
 
-    private int $fieldComparisonDepth = 0;
+    protected int $fieldComparisonDepth = 0;
 
     /** @var array<string, FragmentDefinitionNode> */
-    private array $fragments;
+    protected array $fragments;
 
     /** @var \SplObjectStorage<HasSelectionSet, array<int, FragmentSpreadNode>> */
-    private \SplObjectStorage $fragmentSpreads;
+    protected \SplObjectStorage $fragmentSpreads;
 
     /** @var array<string, array<int, FragmentDefinitionNode>> */
-    private array $recursivelyReferencedFragments = [];
+    protected array $recursivelyReferencedFragments = [];
 
     /** @var array<string, array<int, VariableUsage>> */
-    private array $recursiveFragmentVariableUsages = [];
+    protected array $recursiveFragmentVariableUsages = [];
 
     /** @var \SplObjectStorage<HasSelectionSet, array<int, VariableUsage>> */
-    private \SplObjectStorage $variableUsages;
+    protected \SplObjectStorage $variableUsages;
 
     /** @var \SplObjectStorage<HasSelectionSet, array<int, VariableUsage>> */
-    private \SplObjectStorage $recursiveVariableUsages;
+    protected \SplObjectStorage $recursiveVariableUsages;
 
     /** @param ValidationOptions $options */
     public function __construct(
@@ -185,7 +185,7 @@ class QueryValidationContext implements ValidationContext
     }
 
     /** @throws ValidationAborted */
-    private function abort(Error $error): void
+    protected function abort(Error $error): void
     {
         if (! $this->aborted) {
             $this->errors[] = $error;
@@ -240,7 +240,7 @@ class QueryValidationContext implements ValidationContext
      *
      * @phpstan-return array<int, VariableUsage>
      */
-    private function computeFragmentVariableUsages(OperationDefinitionNode $operation): array
+    protected function computeFragmentVariableUsages(OperationDefinitionNode $operation): array
     {
         $fragments = $this->getRecursivelyReferencedFragments($operation);
 
@@ -261,7 +261,7 @@ class QueryValidationContext implements ValidationContext
      *
      * @phpstan-return array<int, VariableUsage>
      */
-    private function getVariableUsages(HasSelectionSet $node): array
+    protected function getVariableUsages(HasSelectionSet $node): array
     {
         return $this->variableUsages[$node] ??= $this->computeVariableUsages($node);
     }
@@ -344,7 +344,7 @@ class QueryValidationContext implements ValidationContext
      *
      * @return array<int, FragmentDefinitionNode>
      */
-    private function computeRecursivelyReferencedFragmentsForOperations(array $operations): array
+    protected function computeRecursivelyReferencedFragmentsForOperations(array $operations): array
     {
         $collectedNames = $this->spreadFragmentNames($operations);
         $this->spendFragmentWork(count($collectedNames));
@@ -373,7 +373,7 @@ class QueryValidationContext implements ValidationContext
     }
 
     /** @param array<int, OperationDefinitionNode> $operations */
-    private function fragmentNamesKey(array $operations): string
+    protected function fragmentNamesKey(array $operations): string
     {
         $fragmentNames = $this->spreadFragmentNames($operations);
         ksort($fragmentNames);
@@ -386,7 +386,7 @@ class QueryValidationContext implements ValidationContext
      *
      * @return array<string, true>
      */
-    private function spreadFragmentNames(array $operations): array
+    protected function spreadFragmentNames(array $operations): array
     {
         $fragmentNames = [];
         foreach ($operations as $operation) {

@@ -17,18 +17,18 @@ namespace GraphQL\Utils;
  */
 class LexicalDistance
 {
-    private string $input;
+    protected string $input;
 
-    private string $inputLowerCase;
+    protected string $inputLowerCase;
 
-    private int $inputLength;
+    protected int $inputLength;
 
     /**
      * List of char codes in the input string.
      *
      * @var array<int>|null
      */
-    private ?array $inputArray = null;
+    protected ?array $inputArray = null;
 
     public function __construct(string $input)
     {
@@ -117,7 +117,7 @@ class LexicalDistance
      *
      * @return array<int>
      */
-    private static function stringToArray(string $str): array
+    protected static function stringToArray(string $str): array
     {
         $array = [];
         foreach (mb_str_split($str, 1, 'UTF-8') as $char) {

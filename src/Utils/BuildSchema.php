@@ -46,31 +46,31 @@ use GraphQL\Validator\DocumentValidator;
  */
 class BuildSchema
 {
-    private DocumentNode $ast;
+    protected DocumentNode $ast;
 
     /**
      * @var callable|null
      *
      * @phpstan-var TypeConfigDecorator|null
      */
-    private $typeConfigDecorator;
+    protected $typeConfigDecorator;
 
     /**
      * @var callable|null
      *
      * @phpstan-var FieldConfigDecorator|null
      */
-    private $fieldConfigDecorator;
+    protected $fieldConfigDecorator;
 
     /**
      * @var array<string, bool>
      *
      * @phpstan-var BuildSchemaOptions
      */
-    private array $options;
+    protected array $options;
 
     /** @var iterable<Type&NamedType> */
-    private iterable $types;
+    protected iterable $types;
 
     /**
      * @param array<string, bool> $options
@@ -302,7 +302,7 @@ class BuildSchema
     }
 
     /** @return array<string, string> */
-    private function getOperationTypes(SchemaDefinitionNode $schemaDef): array
+    protected function getOperationTypes(SchemaDefinitionNode $schemaDef): array
     {
         /** @var array<string, string> $operationTypes */
         $operationTypes = [];

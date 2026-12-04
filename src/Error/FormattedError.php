@@ -21,7 +21,7 @@ use PHPUnit\Framework\Test;
  */
 class FormattedError
 {
-    private static string $internalErrorMessage = 'Internal server error';
+    protected static string $internalErrorMessage = 'Internal server error';
 
     /**
      * Set default error message for internal errors formatted using createFormattedError().
@@ -66,7 +66,7 @@ class FormattedError
     }
 
     /** Render a helpful description of the location of the error in the GraphQL Source document. */
-    private static function highlightSourceAtLocation(Source $source, SourceLocation $location): string
+    protected static function highlightSourceAtLocation(Source $source, SourceLocation $location): string
     {
         $line = $location->line;
         $lineOffset = $source->locationOffset->line - 1;
@@ -102,19 +102,19 @@ class FormattedError
             : $text;
     }
 
-    private static function getColumnOffset(Source $source, SourceLocation $location): int
+    protected static function getColumnOffset(Source $source, SourceLocation $location): int
     {
         return $location->line === 1
             ? $source->locationOffset->column - 1
             : 0;
     }
 
-    private static function spaces(int $length): string
+    protected static function spaces(int $length): string
     {
         return str_repeat(' ', $length);
     }
 
-    private static function leftPad(int $length, string $str): string
+    protected static function leftPad(int $length, string $str): string
     {
         return self::spaces($length - mb_strlen($str, 'UTF-8')) . $str;
     }

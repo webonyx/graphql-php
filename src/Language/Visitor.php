@@ -467,7 +467,7 @@ class Visitor
      *
      * @return array<int, callable>
      */
-    private static function extractVisitFns(array $visitors, string $kind, bool $isLeaving): array
+    protected static function extractVisitFns(array $visitors, string $kind, bool $isLeaving): array
     {
         $visitFns = [];
         foreach ($visitors as $i => $visitor) {

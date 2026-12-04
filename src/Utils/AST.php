@@ -44,7 +44,7 @@ use GraphQL\Type\Schema;
  */
 class AST
 {
-    private const ROUND_TRIP_SIGNIFICANT_DIGITS = 17;
+    protected const ROUND_TRIP_SIGNIFICANT_DIGITS = 17;
 
     /**
      * Convert representation of AST as an associative array to instance of GraphQL\Language\AST\Node.
@@ -472,7 +472,7 @@ class AST
      * @param ValueNode&Node $valueNode
      * @param array<string, mixed>|null $variables
      */
-    private static function isMissingVariable(ValueNode $valueNode, ?array $variables): bool
+    protected static function isMissingVariable(ValueNode $valueNode, ?array $variables): bool
     {
         return $valueNode instanceof VariableNode
             && ($variables === null || ! array_key_exists($valueNode->name->value, $variables));

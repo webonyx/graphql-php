@@ -48,30 +48,30 @@ use GraphQL\Utils\Utils;
  */
 class Schema
 {
-    private SchemaConfig $config;
+    protected SchemaConfig $config;
 
     /**
      * Contains currently resolved schema types.
      *
      * @var array<string, Type&NamedType>
      */
-    private array $resolvedTypes = [];
+    protected array $resolvedTypes = [];
 
     /**
      * Lazily initialised.
      *
      * @var array<string, InterfaceImplementations>
      */
-    private array $implementationsMap;
+    protected array $implementationsMap;
 
     /** True when $resolvedTypes contains all possible schema types. */
-    private bool $fullyLoaded = false;
+    protected bool $fullyLoaded = false;
 
     /** @var array<string, ScalarType>|null Lazily initialised by getScalarOverrides(). */
-    private ?array $scalarOverrides = null;
+    protected ?array $scalarOverrides = null;
 
     /** @var array<int, Error> */
-    private array $validationErrors;
+    protected array $validationErrors;
 
     public ?string $description;
 
@@ -336,7 +336,7 @@ class Schema
      *
      * @return (Type&NamedType)|null
      */
-    private function loadType(string $typeName): ?Type
+    protected function loadType(string $typeName): ?Type
     {
         $typeLoader = $this->config->typeLoader;
 
@@ -367,7 +367,7 @@ class Schema
     }
 
     /** @return array<string, ScalarType> */
-    private function getScalarOverrides(): array
+    protected function getScalarOverrides(): array
     {
         if ($this->scalarOverrides === null) {
             // When overrides are given explicitly, the scan of types is unnecessary.
@@ -400,7 +400,7 @@ class Schema
      *
      * @return array<Type|callable(): Type>
      */
-    private function materializeTypes(): array
+    protected function materializeTypes(): array
     {
         $types = $this->config->types;
         if (is_callable($types)) {
@@ -478,7 +478,7 @@ class Schema
      *
      * @return array<string, InterfaceImplementations>
      */
-    private function collectImplementations(): array
+    protected function collectImplementations(): array
     {
         if (! isset($this->implementationsMap)) {
             $this->implementationsMap = [];

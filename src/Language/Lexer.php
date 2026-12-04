@@ -18,32 +18,32 @@ use GraphQL\Utils\Utils;
 class Lexer
 {
     // https://spec.graphql.org/October2021/#sec-Punctuators
-    private const TOKEN_BANG = 33;
-    private const TOKEN_DOLLAR = 36;
-    private const TOKEN_AMP = 38;
-    private const TOKEN_PAREN_L = 40;
-    private const TOKEN_PAREN_R = 41;
-    private const TOKEN_DOT = 46;
-    private const TOKEN_COLON = 58;
-    private const TOKEN_EQUALS = 61;
-    private const TOKEN_AT = 64;
-    private const TOKEN_BRACKET_L = 91;
-    private const TOKEN_BRACKET_R = 93;
-    private const TOKEN_BRACE_L = 123;
-    private const TOKEN_PIPE = 124;
-    private const TOKEN_BRACE_R = 125;
+    protected const TOKEN_BANG = 33;
+    protected const TOKEN_DOLLAR = 36;
+    protected const TOKEN_AMP = 38;
+    protected const TOKEN_PAREN_L = 40;
+    protected const TOKEN_PAREN_R = 41;
+    protected const TOKEN_DOT = 46;
+    protected const TOKEN_COLON = 58;
+    protected const TOKEN_EQUALS = 61;
+    protected const TOKEN_AT = 64;
+    protected const TOKEN_BRACKET_L = 91;
+    protected const TOKEN_BRACKET_R = 93;
+    protected const TOKEN_BRACE_L = 123;
+    protected const TOKEN_PIPE = 124;
+    protected const TOKEN_BRACE_R = 125;
 
     /**
      * Bytes that must be individually inspected while scanning a string body: the closing quote ("), the escape character (\), and all C0 control characters (0x00-0x1F) except TAB (0x09).
      * TAB is a legal, unescaped SourceCharacter per the GraphQL spec and is scanned through like any other ordinary character.
      */
-    private const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+    protected const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
 
     /** Like self::STRING_STOP_BYTES, but without the line terminators a block string holds as is. */
-    private const BLOCK_STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+    protected const BLOCK_STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
 
     /** Ignored single-byte characters that never start or end a line, so runs of them can be skipped in bulk. */
-    private const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
+    protected const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
 
     public Source $source;
 
@@ -63,10 +63,10 @@ class Lexer
     public int $lineStart = 0;
 
     /** Current cursor position for UTF8 encoding of the source. */
-    private int $position = 0;
+    protected int $position = 0;
 
     /** Current cursor position for ASCII representation of the source. */
-    private int $byteStreamPosition = 0;
+    protected int $byteStreamPosition = 0;
 
     /** @phpstan-param ParserOptions $options */
     public function __construct(Source $source, array $options = [])
@@ -110,7 +110,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readToken(Token $prev): Token
+    protected function readToken(Token $prev): Token
     {
         if ($prev->kind === Token::SOF) {
             $this->assertValidUTF8();
@@ -263,7 +263,7 @@ class Lexer
     }
 
     /** @throws SyntaxError */
-    private function assertValidUTF8(): void
+    protected function assertValidUTF8(): void
     {
         $body = $this->source->body;
         if (mb_check_encoding($body, 'UTF-8')) {
@@ -279,7 +279,7 @@ class Lexer
     }
 
     /** @throws \JsonException */
-    private function unexpectedCharacterMessage(?int $code): string
+    protected function unexpectedCharacterMessage(?int $code): string
     {
         // SourceCharacter
         if ($code < 0x0020 && $code !== 0x0009 && $code !== 0x000A && $code !== 0x000D) {
@@ -298,7 +298,7 @@ class Lexer
      *
      * [_A-Za-z][_0-9A-Za-z]*
      */
-    private function readName(int $line, int $col, Token $prev): Token
+    protected function readName(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
         $body = $this->source->body;
@@ -326,7 +326,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readNumber(int $line, int $col, Token $prev): Token
+    protected function readNumber(int $line, int $col, Token $prev): Token
     {
         $value = '';
         $start = $this->position;
@@ -391,7 +391,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readDigits(): string
+    protected function readDigits(): string
     {
         [$char, $code] = $this->readChar();
 
@@ -417,7 +417,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readString(int $line, int $col, Token $prev): Token
+    protected function readString(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
 
@@ -552,7 +552,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readBlockString(int $line, int $col, Token $prev): Token
+    protected function readBlockString(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
 
@@ -625,7 +625,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function assertValidStringCharacterCode(int $code, int $position): void
+    protected function assertValidStringCharacterCode(int $code, int $position): void
     {
         // SourceCharacter
         if ($code < 0x0020 && $code !== 0x0009) {
@@ -635,7 +635,7 @@ class Lexer
     }
 
     /** Reads from body starting at startPosition until it finds a non-whitespace or commented character, then places cursor to the position of that character. */
-    private function positionAfterWhitespace(): void
+    protected function positionAfterWhitespace(): void
     {
         $body = $this->source->body;
 
@@ -675,7 +675,7 @@ class Lexer
      *
      * #[\u0009\u0020-\uFFFF]*
      */
-    private function readComment(int $line, int $col, Token $prev): Token
+    protected function readComment(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
         $value = '';
@@ -706,7 +706,7 @@ class Lexer
      *
      * @return array{string, int|null, int}
      */
-    private function readChar(bool $advance = false, ?int $byteStreamPosition = null): array
+    protected function readChar(bool $advance = false, ?int $byteStreamPosition = null): array
     {
         if ($byteStreamPosition === null) {
             $byteStreamPosition = $this->byteStreamPosition;
@@ -752,7 +752,7 @@ class Lexer
      *
      * @return array{string, int}
      */
-    private function readChars(int $charCount): array
+    protected function readChars(int $charCount): array
     {
         $result = '';
         $totalBytes = 0;
@@ -771,7 +771,7 @@ class Lexer
     }
 
     /** Moves internal string cursor position. */
-    private function moveStringCursor(int $positionOffset, int $byteStreamOffset): self
+    protected function moveStringCursor(int $positionOffset, int $byteStreamOffset): self
     {
         $this->position += $positionOffset;
         $this->byteStreamPosition += $byteStreamOffset;

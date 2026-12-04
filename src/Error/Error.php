@@ -25,7 +25,7 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      *
      * @var array<int, SourceLocation>
      */
-    private array $locations;
+    protected array $locations;
 
     /**
      * An array describing the JSON-path into the execution response which corresponds to this error.
@@ -57,12 +57,12 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      *
      * Note that if this Error represents more than one node, the source may not represent nodes after the first node.
      */
-    private ?Source $source;
+    protected ?Source $source;
 
     /** @var array<int, int>|null */
-    private ?array $positions;
+    protected ?array $positions;
 
-    private bool $isClientSafe;
+    protected bool $isClientSafe;
 
     /** @var array<string, mixed>|null */
     protected ?array $extensions;

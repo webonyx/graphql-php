@@ -152,7 +152,7 @@ class BreakingChangesFinder
      *
      * @throws \TypeError
      */
-    private static function typeKindName(NamedType $type): string
+    protected static function typeKindName(NamedType $type): string
     {
         if ($type instanceof ScalarType) {
             return 'a Scalar type';
@@ -233,7 +233,7 @@ class BreakingChangesFinder
         return $breakingChanges;
     }
 
-    private static function isChangeSafeForObjectOrInterfaceField(
+    protected static function isChangeSafeForObjectOrInterfaceField(
         Type $oldType,
         Type $newType
     ): bool {
@@ -345,7 +345,7 @@ class BreakingChangesFinder
     }
 
     /** @throws InvariantViolation */
-    private static function isChangeSafeForInputObjectFieldOrFieldArg(
+    protected static function isChangeSafeForInputObjectFieldOrFieldArg(
         Type $oldType,
         Type $newType
     ): bool {
@@ -632,7 +632,7 @@ class BreakingChangesFinder
      *
      * @return array<string, Directive>
      */
-    private static function getDirectiveMapForSchema(Schema $schema): array
+    protected static function getDirectiveMapForSchema(Schema $schema): array
     {
         $directives = [];
         foreach ($schema->getDirectives() as $directive) {
@@ -688,7 +688,7 @@ class BreakingChangesFinder
     }
 
     /** @return array<string, Argument> */
-    private static function getArgumentMapForDirective(Directive $directive): array
+    protected static function getArgumentMapForDirective(Directive $directive): array
     {
         $args = [];
         foreach ($directive->args as $arg) {

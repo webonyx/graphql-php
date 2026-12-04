@@ -40,23 +40,23 @@ class Executor
      *
      * @phpstan-var FieldResolver
      */
-    private static $defaultFieldResolver = [self::class, 'defaultFieldResolver'];
+    protected static $defaultFieldResolver = [self::class, 'defaultFieldResolver'];
 
     /**
      * @var callable
      *
      * @phpstan-var ArgsMapper
      */
-    private static $defaultArgsMapper = [self::class, 'defaultArgsMapper'];
+    protected static $defaultArgsMapper = [self::class, 'defaultArgsMapper'];
 
-    private static ?PromiseAdapter $defaultPromiseAdapter;
+    protected static ?PromiseAdapter $defaultPromiseAdapter;
 
     /**
      * @var callable
      *
      * @phpstan-var ImplementationFactory
      */
-    private static $implementationFactory = [ReferenceExecutor::class, 'create'];
+    protected static $implementationFactory = [ReferenceExecutor::class, 'create'];
 
     /** @phpstan-return FieldResolver */
     public static function getDefaultFieldResolver(): callable

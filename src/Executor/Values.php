@@ -52,7 +52,7 @@ class Values
 {
     public const DEFAULT_MAX_ERRORS = 50;
 
-    private const MAX_INVALID_VALUE_WIDTH = 1000;
+    protected const MAX_INVALID_VALUE_WIDTH = 1000;
 
     /**
      * Prepares an object map of variables of the correct type based on the provided variable definitions and arbitrary input.
@@ -162,7 +162,7 @@ class Values
             : [$errors, null];
     }
 
-    private static function tooManyErrors(): Error
+    protected static function tooManyErrors(): Error
     {
         return new Error('Too many errors processing variables, error limit reached. Execution aborted.');
     }

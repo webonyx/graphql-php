@@ -45,17 +45,17 @@ use GraphQL\Type\TypeKind;
 class BuildClientSchema
 {
     /** @var array<string, mixed> */
-    private array $introspection;
+    protected array $introspection;
 
     /**
      * @var array<string, bool>
      *
      * @phpstan-var Options
      */
-    private array $options;
+    protected array $options;
 
     /** @var array<string, NamedType&Type> */
-    private array $typeMap = [];
+    protected array $typeMap = [];
 
     /**
      * @param array<string, mixed> $introspectionQuery
@@ -166,7 +166,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function getType(array $typeRef): Type
+    protected function getType(array $typeRef): Type
     {
         if (isset($typeRef['kind'])) {
             if ($typeRef['kind'] === TypeKind::LIST) {
@@ -200,7 +200,7 @@ class BuildClientSchema
      *
      * @return NamedType&Type
      */
-    private function getNamedType(string $typeName): NamedType
+    protected function getNamedType(string $typeName): NamedType
     {
         if (! isset($this->typeMap[$typeName])) {
             throw new InvariantViolation("Invalid or incomplete schema, unknown type: {$typeName}. Ensure that a full introspection query is used in order to build a client schema.");
@@ -224,7 +224,7 @@ class BuildClientSchema
      *
      * @return Type&InputType
      */
-    private function getInputType(array $typeRef): InputType
+    protected function getInputType(array $typeRef): InputType
     {
         $type = $this->getType($typeRef);
 
@@ -241,7 +241,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function getOutputType(array $typeRef): OutputType
+    protected function getOutputType(array $typeRef): OutputType
     {
         $type = $this->getType($typeRef);
 
@@ -258,7 +258,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function getObjectType(array $typeRef): ObjectType
+    protected function getObjectType(array $typeRef): ObjectType
     {
         $type = $this->getType($typeRef);
 
@@ -284,7 +284,7 @@ class BuildClientSchema
      *
      * @return Type&NamedType
      */
-    private function buildType(array $type): NamedType
+    protected function buildType(array $type): NamedType
     {
         if (! array_key_exists('kind', $type)) {
             throw self::invalidOrIncompleteIntrospectionResult($type);
@@ -314,7 +314,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildScalarDef(array $scalar): ScalarType
+    protected function buildScalarDef(array $scalar): ScalarType
     {
         return new CustomScalarType([
             'name' => $scalar['name'],
@@ -331,7 +331,7 @@ class BuildClientSchema
      *
      * @return array<int, InterfaceType>
      */
-    private function buildImplementationsList(array $implementingIntrospection): array
+    protected function buildImplementationsList(array $implementingIntrospection): array
     {
         // TODO: Temporary workaround until GraphQL ecosystem will fully support 'interfaces' on interface types.
         if (
@@ -358,7 +358,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildObjectDef(array $object): ObjectType
+    protected function buildObjectDef(array $object): ObjectType
     {
         return new ObjectType([
             'name' => $object['name'],
@@ -373,7 +373,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildInterfaceDef(array $interface): InterfaceType
+    protected function buildInterfaceDef(array $interface): InterfaceType
     {
         return new InterfaceType([
             'name' => $interface['name'],
@@ -388,7 +388,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildUnionDef(array $union): UnionType
+    protected function buildUnionDef(array $union): UnionType
     {
         if (! array_key_exists('possibleTypes', $union)) {
             $safeUnion = Utils::printSafeJson($union);
@@ -410,7 +410,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildEnumDef(array $enum): EnumType
+    protected function buildEnumDef(array $enum): EnumType
     {
         if (! array_key_exists('enumValues', $enum)) {
             $safeEnum = Utils::printSafeJson($enum);
@@ -437,7 +437,7 @@ class BuildClientSchema
      *
      * @throws InvariantViolation
      */
-    private function buildInputObjectDef(array $inputObject): InputObjectType
+    protected function buildInputObjectDef(array $inputObject): InputObjectType
     {
         if (! array_key_exists('inputFields', $inputObject)) {
             $safeInputObject = Utils::printSafeJson($inputObject);
@@ -460,7 +460,7 @@ class BuildClientSchema
      *
      * @return array<string, UnnamedFieldDefinitionConfig>
      */
-    private function buildFieldDefMap(array $typeIntrospection): array
+    protected function buildFieldDefMap(array $typeIntrospection): array
     {
         if (! array_key_exists('fields', $typeIntrospection)) {
             $safeType = Utils::printSafeJson($typeIntrospection);
@@ -494,7 +494,7 @@ class BuildClientSchema
      *
      * @return array<string, UnnamedInputObjectFieldConfig>
      */
-    private function buildInputValueDefMap(array $inputValueIntrospections): array
+    protected function buildInputValueDefMap(array $inputValueIntrospections): array
     {
         /** @var array<string, UnnamedInputObjectFieldConfig> $map */
         $map = [];

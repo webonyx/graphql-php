@@ -6,7 +6,7 @@ use GraphQL\Executor\Promise\Promise;
 
 class PromiseExecutor implements ExecutorImplementation
 {
-    private Promise $result;
+    protected Promise $result;
 
     public function __construct(Promise $result)
     {
