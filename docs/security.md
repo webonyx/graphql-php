@@ -78,6 +78,25 @@ use GraphQL\Validator\DocumentValidator;
 $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxFragmentWork' => 200000]);
 ```
 
+## Field Comparison Work Limit
+
+To check that fields with the same response name can merge, validation compares pairs of fields and fragments, which grows quadratically with the document.
+Validation counts this work and aborts once the work exceeds 1000000, adding the error `Field comparison work limit reached. Validation aborted.`.
+It also aborts after 100 conflicting fields, adding the error `Field conflict limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply these defaults.
+To change the limits, for example to accept documents that spread many fragments into each other, validate the document yourself with the `maxFieldComparisonWork` and `maxFieldConflicts` options:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, [
+    'maxFieldComparisonWork' => 2000000,
+    'maxFieldConflicts' => 50,
+]);
+```
+
+Comparisons nested deeper than 256 levels abort with `Field comparison depth limit reached. Validation aborted.`.
+
 ## Variable Coercion Error Limit
 
 Each variable coercion error uses memory, so a variables payload with many invalid values can exhaust it.

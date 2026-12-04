@@ -265,6 +265,30 @@ final class ValidationTest extends ValidatorTestCase
         $context->spendFragmentWork(1);
     }
 
+    public function testRejectsFieldComparisonWorkAfterAbort(): void
+    {
+        $context = new QueryValidationContext(self::getTestSchema(), Parser::parse('{ dog { name } }'), new TypeInfo(self::getTestSchema()), ['maxFragmentWork' => 0]);
+        try {
+            $context->spendFragmentWork(1);
+        } catch (ValidationAborted $e) {
+        }
+
+        $this->expectException(ValidationAborted::class);
+        $context->spendFieldComparisonWork(1);
+    }
+
+    public function testRejectsFieldConflictsAfterAbort(): void
+    {
+        $context = new QueryValidationContext(self::getTestSchema(), Parser::parse('{ dog { name } }'), new TypeInfo(self::getTestSchema()), ['maxFragmentWork' => 0]);
+        try {
+            $context->spendFragmentWork(1);
+        } catch (ValidationAborted $e) {
+        }
+
+        $this->expectException(ValidationAborted::class);
+        $context->countFieldConflict([]);
+    }
+
     /**
      * @throws \Exception
      *

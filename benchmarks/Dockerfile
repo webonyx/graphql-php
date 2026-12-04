@@ -1,9 +1,11 @@
-FROM php:8.5-cli@sha256:e33c9c494e41d56e18c4e9609b98dbdeac68682916cd7d2917582492a6e15618
+FROM php:8.6-cli@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13
 
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends \
     git \
+    libonig-dev \
     unzip \
+  && docker-php-ext-install mbstring \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2.11 /usr/bin/composer /usr/bin/composer

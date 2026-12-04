@@ -13,6 +13,7 @@ use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
+use GraphQL\Language\Parser;
 use GraphQL\Language\Visitor;
 use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\CompositeType;
@@ -49,6 +50,12 @@ class QueryValidationContext implements ValidationContext
 
     private int $remainingFragmentWork;
 
+    private int $remainingFieldComparisonWork;
+
+    private int $remainingFieldConflicts;
+
+    private int $fieldComparisonDepth = 0;
+
     /** @var array<string, FragmentDefinitionNode> */
     private array $fragments;
 
@@ -79,6 +86,8 @@ class QueryValidationContext implements ValidationContext
         $this->typeInfo = $typeInfo;
         $this->maxErrors = $options['maxErrors'] ?? DocumentValidator::DEFAULT_MAX_ERRORS;
         $this->remainingFragmentWork = $options['maxFragmentWork'] ?? DocumentValidator::DEFAULT_MAX_FRAGMENT_WORK;
+        $this->remainingFieldComparisonWork = $options['maxFieldComparisonWork'] ?? DocumentValidator::DEFAULT_MAX_FIELD_COMPARISON_WORK;
+        $this->remainingFieldConflicts = $options['maxFieldConflicts'] ?? DocumentValidator::DEFAULT_MAX_FIELD_CONFLICTS;
 
         $this->fragmentSpreads = new \SplObjectStorage();
         $this->variableUsages = new \SplObjectStorage();
@@ -109,18 +118,78 @@ class QueryValidationContext implements ValidationContext
      */
     public function spendFragmentWork(int $cost): void
     {
-        if ($this->aborted) {
-            throw new ValidationAborted();
-        }
-
-        if ($cost <= $this->remainingFragmentWork) {
+        if (! $this->aborted && $cost <= $this->remainingFragmentWork) {
             $this->remainingFragmentWork -= $cost;
 
             return;
         }
 
+        $this->abort(new Error('Fragment work limit reached. Validation aborted.'));
+    }
+
+    /**
+     * Aborts validation once comparing fields for OverlappingFieldsCanBeMerged exceeds the maxFieldComparisonWork validation option.
+     *
+     * @throws ValidationAborted
+     */
+    public function spendFieldComparisonWork(int $cost): void
+    {
+        if (! $this->aborted && $cost <= $this->remainingFieldComparisonWork) {
+            $this->remainingFieldComparisonWork -= $cost;
+
+            return;
+        }
+
+        $this->abort(new Error('Field comparison work limit reached. Validation aborted.'));
+    }
+
+    /**
+     * Aborts validation once OverlappingFieldsCanBeMerged finds more conflicts than the maxFieldConflicts validation option.
+     *
+     * @param array<Node> $nodes
+     *
+     * @throws ValidationAborted
+     */
+    public function countFieldConflict(array $nodes): void
+    {
+        if (! $this->aborted && $this->remainingFieldConflicts > 0) {
+            --$this->remainingFieldConflicts;
+
+            return;
+        }
+
+        $this->abort(new Error('Field conflict limit reached. Validation aborted.', $nodes));
+    }
+
+    /**
+     * Aborts validation once OverlappingFieldsCanBeMerged nests comparisons deeper than the parser recursion limit, before the call stack overflows.
+     *
+     * @throws ValidationAborted
+     */
+    public function enterFieldComparison(): void
+    {
+        if (
+            ! $this->aborted
+            && $this->fieldComparisonDepth < Parser::DEFAULT_RECURSION_LIMIT
+        ) {
+            ++$this->fieldComparisonDepth;
+
+            return;
+        }
+
+        $this->abort(new Error('Field comparison depth limit reached. Validation aborted.'));
+    }
+
+    public function leaveFieldComparison(): void
+    {
+        --$this->fieldComparisonDepth;
+    }
+
+    /** @throws ValidationAborted */
+    private function abort(Error $error): void
+    {
         if (! $this->aborted) {
-            $this->errors[] = new Error('Fragment work limit reached. Validation aborted.');
+            $this->errors[] = $error;
             $this->aborted = true;
         }
 
