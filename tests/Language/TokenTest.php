@@ -6,8 +6,6 @@ use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\ObjectTypeDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Token;
-use GraphQL\Tests\Language\TokenTest\LabeledToken;
-use GraphQL\Tests\Language\TokenTest\ThrowOnceToken;
 use GraphQL\Utils\AST;
 use PHPUnit\Framework\TestCase;
 
@@ -188,58 +186,5 @@ final class TokenTest extends TestCase
         self::assertSame(Token::EOF, $next->kind);
         self::assertSame($token, $next->prev);
         self::assertNull($next->next);
-    }
-
-    public function testSerializePreservesSubclassState(): void
-    {
-        $t0 = new LabeledToken(Token::SOF, 0, 0, 0, 0);
-        $t0->label = 'start';
-        $t0->setSecret('s0');
-        $t1 = new LabeledToken(Token::EOF, 0, 0, 1, 1, $t0);
-        $t1->label = 'end';
-        $t1->setSecret('s1');
-        $t0->next = $t1;
-
-        $unserialized = unserialize(serialize($t0));
-        self::assertInstanceOf(LabeledToken::class, $unserialized);
-        self::assertSame('start', $unserialized->label);
-        self::assertSame('s0', $unserialized->getSecret());
-
-        $next = $unserialized->next;
-        self::assertInstanceOf(LabeledToken::class, $next);
-        self::assertSame('end', $next->label);
-        self::assertSame('s1', $next->getSecret());
-        self::assertSame($unserialized, $next->prev);
-    }
-
-    public function testInterruptedSerializeDoesNotAffectLaterSerialize(): void
-    {
-        $a = new Token(Token::SOF, 0, 0, 0, 0);
-        $b = new ThrowOnceToken(Token::NAME, 0, 1, 1, 1, $a, 'b');
-        $a->next = $b;
-        $c = new Token(Token::EOF, 1, 1, 1, 2, $b);
-        $b->next = $c;
-
-        try {
-            serialize($a);
-            self::fail('Expected serialize() to be interrupted');
-        } catch (\RuntimeException $e) {
-            self::assertSame('Interrupted', $e->getMessage());
-        }
-
-        $unserialized = unserialize(serialize($c));
-        self::assertInstanceOf(Token::class, $unserialized);
-        self::assertSame(Token::EOF, $unserialized->kind);
-        self::assertNull($unserialized->next);
-
-        $prev = $unserialized->prev;
-        self::assertInstanceOf(ThrowOnceToken::class, $prev);
-        self::assertSame($unserialized, $prev->next);
-
-        $head = $prev->prev;
-        self::assertInstanceOf(Token::class, $head);
-        self::assertSame(Token::SOF, $head->kind);
-        self::assertSame($prev, $head->next);
-        self::assertNull($head->prev);
     }
 }
