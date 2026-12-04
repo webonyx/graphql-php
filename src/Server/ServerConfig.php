@@ -5,8 +5,8 @@ namespace GraphQL\Server;
 use GraphQL\Error\DebugFlag;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\ExecutionResult;
-use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\PromiseAdapter;
+use GraphQL\GraphQL;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Type\Schema;
 use GraphQL\Utils\Utils;
@@ -32,7 +32,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  * @phpstan-type ValidationRulesOption array<ValidationRule>|null|callable(OperationParams $operation, DocumentNode $doc, string $operationType): array<ValidationRule>
  *
  * @phpstan-import-type ErrorsHandler from ExecutionResult
- * @phpstan-import-type ExecutionOptions from Executor
+ * @phpstan-import-type RequestOptions from GraphQL
  * @phpstan-import-type ErrorFormatter from ExecutionResult
  *
  * @see \GraphQL\Tests\Server\ServerConfigTest
@@ -139,7 +139,7 @@ class ServerConfig
 
     private ?PromiseAdapter $promiseAdapter = null;
 
-    /** @phpstan-var ExecutionOptions */
+    /** @phpstan-var RequestOptions */
     private array $executionOptions = [];
 
     /**
@@ -290,9 +290,9 @@ class ServerConfig
     }
 
     /**
-     * Options for the execution step, see ExecutionOptions in Executor.
+     * Options for parsing, validation and execution, see RequestOptions in GraphQL.
      *
-     * @phpstan-param ExecutionOptions $executionOptions
+     * @phpstan-param RequestOptions $executionOptions
      *
      * @api
      */
@@ -372,7 +372,7 @@ class ServerConfig
         return $this->queryBatching;
     }
 
-    /** @phpstan-return ExecutionOptions */
+    /** @phpstan-return RequestOptions */
     public function getExecutionOptions(): array
     {
         return $this->executionOptions;

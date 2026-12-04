@@ -33,6 +33,7 @@ $ast = Parser::parse($source, ['recursionLimit' => 0]);
 
 The limit is shared across all recursive entry points (`parseSelectionSet`, `parseValueLiteral`, `parseTypeReference`).
 When exceeded, the parser throws a `SyntaxError` before the PHP stack overflows.
+`GraphQL::executeQuery()` and `StandardServer` accept `recursionLimit` as a [request option](executing-queries.md#request-options) too.
 
 ## Parser Token Limit
 
@@ -49,15 +50,13 @@ $ast = Parser::parse($source, ['maxTokens' => 2000]);
 ```
 
 When exceeded, the parser throws a `SyntaxError`.
-`GraphQL::executeQuery()` parses without options, so parse the document yourself and pass the resulting `DocumentNode`.
-`StandardServer` offers no way to set parser options.
+`GraphQL::executeQuery()` and `StandardServer` accept `maxTokens` as a [request option](executing-queries.md#request-options) too.
 
 ## Validation Error Limit
 
 Each validation error uses memory, so a document with many invalid fields can exhaust it.
 By default, validation aborts after 100 errors and adds the error `Too many validation errors, error limit reached. Validation aborted.`.
-`GraphQL::executeQuery()` and `StandardServer` apply this default.
-To change the limit, validate the document yourself with the `maxErrors` option:
+To change the limit, pass the `maxErrors` option:
 
 ```php
 use GraphQL\Validator\DocumentValidator;
@@ -65,12 +64,13 @@ use GraphQL\Validator\DocumentValidator;
 $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
 ```
 
+`GraphQL::executeQuery()` and `StandardServer` accept `maxErrors` as a [request option](executing-queries.md#request-options) too.
+
 ## Validation Fragment Work Limit
 
 Documents that reuse fragments across many operations make validation walk the same fragments again and again.
 Validation counts this work and aborts once the work exceeds 50000, adding the error `Fragment work limit reached. Validation aborted.`.
-`GraphQL::executeQuery()` and `StandardServer` apply this default.
-To raise the limit, for example to validate a whole persisted query store at once, validate the document yourself with the `maxFragmentWork` option:
+To raise the limit, for example to validate a whole persisted query store at once, pass the `maxFragmentWork` option:
 
 ```php
 use GraphQL\Validator\DocumentValidator;
@@ -78,13 +78,14 @@ use GraphQL\Validator\DocumentValidator;
 $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxFragmentWork' => 200000]);
 ```
 
+`GraphQL::executeQuery()` and `StandardServer` accept `maxFragmentWork` as a [request option](executing-queries.md#request-options) too.
+
 ## Field Comparison Work Limit
 
 To check that fields with the same response name can merge, validation compares pairs of fields and fragments, which grows quadratically with the document.
 Validation counts this work and aborts once the work exceeds 1000000, adding the error `Field comparison work limit reached. Validation aborted.`.
 It also aborts after 100 conflicting fields, adding the error `Field conflict limit reached. Validation aborted.`.
-`GraphQL::executeQuery()` and `StandardServer` apply these defaults.
-To change the limits, for example to accept documents that spread many fragments into each other, validate the document yourself with the `maxFieldComparisonWork` and `maxFieldConflicts` options:
+To change the limits, for example to accept documents that spread many fragments into each other, pass the `maxFieldComparisonWork` and `maxFieldConflicts` options:
 
 ```php
 use GraphQL\Validator\DocumentValidator;
@@ -94,6 +95,8 @@ $errors = DocumentValidator::validate($schema, $documentNode, null, null, [
     'maxFieldConflicts' => 50,
 ]);
 ```
+
+`GraphQL::executeQuery()` and `StandardServer` accept `maxFieldComparisonWork` and `maxFieldConflicts` as [request options](executing-queries.md#request-options) too.
 
 Comparisons nested deeper than 256 levels abort with `Field comparison depth limit reached. Validation aborted.`.
 

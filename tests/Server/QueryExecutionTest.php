@@ -87,6 +87,26 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
     }
 
+    public function testPassesParserOptions(): void
+    {
+        $this->config->setExecutionOptions(['maxTokens' => 2]);
+
+        $result = $this->executeQuery('{ f1 }');
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Syntax Error: Document contains more than 2 tokens. Parsing aborted.', $result->errors[0]->getMessage());
+    }
+
+    public function testPassesValidationOptions(): void
+    {
+        $this->config->setExecutionOptions(['maxErrors' => 1]);
+
+        $result = $this->executeQuery('{ unknown1 unknown2 }');
+
+        self::assertCount(2, $result->errors);
+        self::assertSame('Too many validation errors, error limit reached. Validation aborted.', $result->errors[1]->getMessage());
+    }
+
     public function testReturnsSyntaxErrors(): void
     {
         $query = '{f1';
