@@ -20,13 +20,13 @@ class StarWarsBench
         $this->introQuery = Introspection::getIntrospectionQuery();
     }
 
-    #[Expected(instructions: '40.26K', cycles: '56.46K', memory: '17.55KiB')]
+    #[Expected(instructions: '38.37K', cycles: '58.48K', memory: '14.92KiB')]
     public function benchSchema(): void
     {
         StarWarsSchema::build();
     }
 
-    #[Expected(instructions: '1.757M', cycles: '2.176M', memory: '81.93KiB')]
+    #[Expected(instructions: '1.568M', cycles: '2.008M', memory: '86.32KiB')]
     public function benchHeroQuery(): void
     {
         $q = '
@@ -43,7 +43,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '4.139M', cycles: '5.228M', memory: '86.55KiB')]
+    #[Expected(instructions: '3.405M', cycles: '4.543M', memory: '97.45KiB')]
     public function benchNestedQuery(): void
     {
         $q = '
@@ -66,7 +66,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '4.430M', cycles: '5.257M', memory: '96.57KiB')]
+    #[Expected(instructions: '3.449M', cycles: '4.305M', memory: '102.1KiB')]
     public function benchQueryWithFragment(): void
     {
         $q = '
@@ -91,7 +91,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '4.136M', cycles: '4.909M', memory: '96.33KiB')]
+    #[Expected(instructions: '3.253M', cycles: '4.054M', memory: '101.8KiB')]
     public function benchQueryWithInterfaceFragment(): void
     {
         $q = '
@@ -115,7 +115,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '47.33M', cycles: '61.28M', memory: '231.0KiB')]
+    #[Expected(instructions: '38.49M', cycles: '52.59M', memory: '231.0KiB')]
     public function benchStarWarsIntrospectionQuery(): void
     {
         GraphQL::executeQuery(

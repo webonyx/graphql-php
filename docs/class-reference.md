@@ -6,6 +6,7 @@ See [related documentation](executing-queries.md).
 ```php
 @phpstan-import-type ArgsMapper from Executor
 @phpstan-import-type FieldResolver from Executor
+@phpstan-import-type ExecutionOptions from Executor
 ```
 
 @see \GraphQL\Tests\GraphQLTest
@@ -52,12 +53,16 @@ See [related documentation](executing-queries.md).
  *    A set of rules for query validation step. Default value is all available rules.
  *    Empty array would allow to skip query validation (may be convenient for persisted
  *    queries which are validated before persisting and assumed valid during execution)
+ * executionOptions:
+ *    Options for the execution step, see ExecutionOptions in Executor.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
  * @param mixed $contextValue
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules
+ *
+ * @phpstan-param ExecutionOptions $executionOptions
  *
  * @api
  *
@@ -72,7 +77,8 @@ static function executeQuery(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    array $executionOptions = []
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -87,6 +93,8 @@ static function executeQuery(
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
  *
+ * @phpstan-param ExecutionOptions $executionOptions
+ *
  * @api
  *
  * @throws \Exception
@@ -100,7 +108,8 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?array $validationRules = null
+    ?array $validationRules = null,
+    array $executionOptions = []
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -533,6 +542,18 @@ public $operation;
  * @var array<string, mixed>
  */
 public $variableValues;
+
+/**
+ * The variables as the client provided them, before coercion.
+ *
+ * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
+ * Null when the executor did not provide them.
+ *
+ * @api
+ *
+ * @var array<string, mixed>|null
+ */
+public $rawVariableValues;
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Methods
@@ -568,6 +589,8 @@ public $variableValues;
  * Use it with care for fields of interface and union types.
  *
  * @param int $depth How many levels to include in the output beyond the first
+ *
+ * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
  *
  * @return array<string, mixed>
  *
@@ -696,7 +719,7 @@ function getFieldSelection(int $depth = 0): array
  * @param int $depth How many levels to include in the output beyond the first
  *
  * @throws \Exception
- * @throws Error
+ * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
  * @throws InvariantViolation
  *
  * @return array<string, mixed>
@@ -1180,7 +1203,8 @@ Parses string containing GraphQL query language or [schema definition language](
   allowLegacySDLEmptyFields?: bool,
   allowLegacySDLImplementsInterfaces?: bool,
   experimentalFragmentVariables?: bool,
-  recursionLimit?: int<0, max>
+  recursionLimit?: int<0, max>,
+  maxTokens?: int<1, max>|null,
 }
 ```
 
@@ -1215,6 +1239,12 @@ Parses string containing GraphQL query language or [schema definition language](
   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
   Defaults to 256. Set to 0 to disable the limit.
+
+- **maxTokens**:
+  Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
+  Set this option to limit the number of tokens a document may contain.
+  Parsing then fails with a syntax error.
+  There is no limit by default.
 
 Those magic functions allow partial parsing:
 
@@ -1676,8 +1706,15 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 ```php
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
-@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable): ExecutorImplementation
+@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
+@phpstan-type ExecutionOptions array{
+  maxCoercionErrors?: int,
+}
 ```
+
+- **maxCoercionErrors**:
+  Variable coercion aborts with an additional error once it finds more errors than this.
+  Defaults to 50.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -1695,6 +1732,7 @@ Implements the "Evaluating requests" section of the GraphQL specification.
  * @param array<string, mixed>|null $variableValues
  *
  * @phpstan-param FieldResolver|null $fieldResolver
+ * @phpstan-param ExecutionOptions $options
  *
  * @api
  *
@@ -1707,7 +1745,8 @@ static function execute(
     $contextValue = null,
     ?array $variableValues = null,
     ?string $operationName = null,
-    ?callable $fieldResolver = null
+    ?callable $fieldResolver = null,
+    array $options = []
 ): GraphQL\Executor\ExecutionResult
 ```
 
@@ -1724,6 +1763,7 @@ static function execute(
  *
  * @phpstan-param FieldResolver|null $fieldResolver
  * @phpstan-param ArgsMapper|null $argsMapper
+ * @phpstan-param ExecutionOptions $options
  *
  * @api
  */
@@ -1736,7 +1776,8 @@ static function promiseToExecute(
     ?array $variableValues = null,
     ?string $operationName = null,
     ?callable $fieldResolver = null,
-    ?callable $argsMapper = null
+    ?callable $argsMapper = null,
+    array $options = []
 ): GraphQL\Executor\Promise\Promise
 ```
 
@@ -2057,6 +2098,29 @@ or array of such instances when invalid.
 
 Optionally a custom TypeInfo instance may be provided. If not provided, one
 will be created from the provided schema.
+Do not reuse a TypeInfo after validation aborted.
+
+```php
+@phpstan-type ValidationOptions array{
+  maxErrors?: int,
+  maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
+}
+```
+
+- **maxErrors**:
+  Validation aborts with an additional error once it finds more errors than this.
+  Defaults to 100.
+- **maxFragmentWork**:
+  Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+  Defaults to 50000.
+- **maxFieldComparisonWork**:
+  Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+  Defaults to 1000000.
+- **maxFieldConflicts**:
+  Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
+  Defaults to 100.
 
 ### GraphQL\Validator\DocumentValidator Methods
 
@@ -2065,6 +2129,7 @@ will be created from the provided schema.
  * Validate a GraphQL query against a schema.
  *
  * @param array<ValidationRule>|null $rules Defaults to using all available rules
+ * @param ValidationOptions $options
  *
  * @throws \Exception
  *
@@ -2076,7 +2141,8 @@ static function validate(
     GraphQL\Type\Schema $schema,
     GraphQL\Language\AST\DocumentNode $ast,
     ?array $rules = null,
-    ?GraphQL\Utils\TypeInfo $typeInfo = null
+    ?GraphQL\Utils\TypeInfo $typeInfo = null,
+    array $options = []
 ): array
 ```
 
@@ -2501,6 +2567,7 @@ Usage example:
 
 ```php
 @phpstan-import-type ErrorsHandler from ExecutionResult
+@phpstan-import-type ExecutionOptions from Executor
 @phpstan-import-type ErrorFormatter from ExecutionResult
 ```
 
@@ -2600,6 +2667,17 @@ function setDebugFlag(int $debugFlag = 'GraphQL\\Error\\DebugFlag::INCLUDE_DEBUG
  * @api
  */
 function setQueryBatching(bool $enableBatching): self
+```
+
+```php
+/**
+ * Options for the execution step, see ExecutionOptions in Executor.
+ *
+ * @phpstan-param ExecutionOptions $executionOptions
+ *
+ * @api
+ */
+function setExecutionOptions(array $executionOptions): self
 ```
 
 ## GraphQL\Server\Helper

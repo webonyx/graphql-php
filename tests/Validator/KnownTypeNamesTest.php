@@ -65,6 +65,25 @@ final class KnownTypeNamesTest extends ValidatorTestCase
         );
     }
 
+    public function testSuggestsNoTypesDefinedInExecutableDocument(): void
+    {
+        $this->expectFailsRule(
+            new KnownTypeNames(),
+            '
+      scalar Badger
+      query Foo($var: Badgers) {
+        __typename
+      }
+        ',
+            [
+                [
+                    'message' => 'Unknown type "Badgers".',
+                    'locations' => [['line' => 3, 'column' => 23]],
+                ],
+            ]
+        );
+    }
+
     /** @see it('references to standard scalars that are missing in schema') */
     public function testReferencesToStandardScalarsThatAreMissingInSchema(): void
     {

@@ -51,6 +51,8 @@ This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.
 Elements that belong to the public API of this package are marked with the `@api` PHPDoc tag.
 Constants included in the [class-reference docs](https://webonyx.github.io/graphql-php/class-reference) are also part of the public API.
 Those elements are thus guaranteed to be stable within major versions.
+The guarantee covers calling them, not overriding them.
+Implementing an `@api` interface or abstract method stays covered.
 All other elements are not part of this backwards compatibility guarantee and may change between minor or patch versions.
 
 The most recent version is actively developed on [`master`](https://github.com/webonyx/graphql-php/tree/master).

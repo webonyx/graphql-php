@@ -17,11 +17,14 @@ class LexerBench
 
     private Source $deeplyIndentedQuery;
 
+    private Source $longBlockStringQuery;
+
     #[Before]
     public function setUp(): void
     {
         $this->introspectionQuery = new Source(Introspection::getIntrospectionQuery());
         $this->deeplyIndentedQuery = new Source($this->buildDeeplyIndentedQuery());
+        $this->longBlockStringQuery = new Source('{f(a:"""' . str_repeat("\n  é", 1000) . '""")}');
     }
 
     /** Query dominated by long runs of leading-tab indentation, to weigh the whitespace-skipping path. */
@@ -50,6 +53,16 @@ class LexerBench
     public function benchDeeplyIndentedQuery(): void
     {
         $lexer = new Lexer($this->deeplyIndentedQuery);
+
+        do {
+            $token = $lexer->advance();
+        } while ($token->kind !== Token::EOF);
+    }
+
+    #[Expected(instructions: '2.402M', cycles: '2.497M', memory: '83.90KiB')]
+    public function benchLongBlockStringQuery(): void
+    {
+        $lexer = new Lexer($this->longBlockStringQuery);
 
         do {
             $token = $lexer->advance();

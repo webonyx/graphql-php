@@ -71,8 +71,8 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
             );
         }
 
-        $astDefinitions = $context->getDocument()->definitions;
-        foreach ($astDefinitions as $def) {
+        $suggestableDirectiveArgs = $directiveArgs;
+        foreach ($context->getDocument()->definitions as $def) {
             if ($def instanceof DirectiveDefinitionNode) {
                 $argNames = [];
                 foreach ($def->arguments as $arg) {
@@ -80,11 +80,15 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
                 }
 
                 $directiveArgs[$def->name->value] = $argNames;
+                // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
+                $suggestableDirectiveArgs[$def->name->value] = $context instanceof SDLValidationContext
+                    ? $argNames
+                    : [];
             }
         }
 
         return [
-            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $context): VisitorOperation {
+            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $suggestableDirectiveArgs, $context): VisitorOperation {
                 $directiveName = $directiveNode->name->value;
 
                 if (! isset($directiveArgs[$directiveName])) {
@@ -95,7 +99,7 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
                 foreach ($directiveNode->arguments as $argNode) {
                     $argName = $argNode->name->value;
                     if (! in_array($argName, $knownArgs, true)) {
-                        $suggestions = Utils::suggestionList($argName, $knownArgs);
+                        $suggestions = Utils::suggestionList($argName, $suggestableDirectiveArgs[$directiveName]);
                         $context->reportError(new Error(
                             static::unknownDirectiveArgMessage($argName, $directiveName, $suggestions),
                             [$argNode]

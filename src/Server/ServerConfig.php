@@ -5,6 +5,7 @@ namespace GraphQL\Server;
 use GraphQL\Error\DebugFlag;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\ExecutionResult;
+use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Type\Schema;
@@ -31,6 +32,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  * @phpstan-type ValidationRulesOption array<ValidationRule>|null|callable(OperationParams $operation, DocumentNode $doc, string $operationType): array<ValidationRule>
  *
  * @phpstan-import-type ErrorsHandler from ExecutionResult
+ * @phpstan-import-type ExecutionOptions from Executor
  * @phpstan-import-type ErrorFormatter from ExecutionResult
  *
  * @see \GraphQL\Tests\Server\ServerConfigTest
@@ -85,6 +87,9 @@ class ServerConfig
                 case 'promiseAdapter':
                     $instance->setPromiseAdapter($value);
                     break;
+                case 'executionOptions':
+                    $instance->setExecutionOptions($value);
+                    break;
                 default:
                     throw new InvariantViolation("Unknown server config option: {$key}");
             }
@@ -134,6 +139,9 @@ class ServerConfig
     private $fieldResolver;
 
     private ?PromiseAdapter $promiseAdapter = null;
+
+    /** @phpstan-var ExecutionOptions */
+    private array $executionOptions = [];
 
     /**
      * @var callable|null
@@ -282,6 +290,20 @@ class ServerConfig
         return $this;
     }
 
+    /**
+     * Options for the execution step, see ExecutionOptions in Executor.
+     *
+     * @phpstan-param ExecutionOptions $executionOptions
+     *
+     * @api
+     */
+    public function setExecutionOptions(array $executionOptions): self
+    {
+        $this->executionOptions = $executionOptions;
+
+        return $this;
+    }
+
     /** @return mixed|callable */
     public function getContext()
     {
@@ -349,5 +371,11 @@ class ServerConfig
     public function getQueryBatching(): bool
     {
         return $this->queryBatching;
+    }
+
+    /** @phpstan-return ExecutionOptions */
+    public function getExecutionOptions(): array
+    {
+        return $this->executionOptions;
     }
 }

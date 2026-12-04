@@ -102,6 +102,10 @@ class Utils
             return "\"{$value}\"";
         }
 
+        if (is_float($value) && is_nan($value)) {
+            return 'NAN';
+        }
+
         if (is_scalar($value)) {
             return (string) $value;
         }
@@ -241,7 +245,7 @@ class Utils
         /** @var array<string, int> $optionsByDistance */
         $optionsByDistance = [];
         $lexicalDistance = new LexicalDistance($input);
-        $threshold = mb_strlen($input) * 0.4 + 1;
+        $threshold = mb_strlen($input, 'UTF-8') * 0.4 + 1;
         foreach ($options as $option) {
             $distance = $lexicalDistance->measure($option, $threshold);
 

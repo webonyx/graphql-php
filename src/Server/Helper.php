@@ -304,7 +304,8 @@ class Helper
                 $op->variables,
                 $op->operation,
                 $config->getFieldResolver(),
-                $this->resolveValidationRules($config, $op, $doc, $operationType)
+                $this->resolveValidationRules($config, $op, $doc, $operationType),
+                $config->getExecutionOptions()
             );
         } catch (RequestError $e) {
             $result = $promiseAdapter->createFulfilled(
@@ -490,7 +491,7 @@ class Helper
             }
         }
 
-        parse_str(html_entity_decode($request->getUri()->getQuery()), $queryParams);
+        parse_str(html_entity_decode($request->getUri()->getQuery(), ENT_QUOTES | ENT_HTML401, 'UTF-8'), $queryParams);
 
         return $this->parseRequestParams(
             $request->getMethod(),

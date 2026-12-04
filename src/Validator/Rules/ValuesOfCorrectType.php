@@ -25,6 +25,7 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Utils\Utils;
 use GraphQL\Validator\QueryValidationContext;
+use GraphQL\Validator\ValidationAborted;
 
 /**
  * Value literals of correct type.
@@ -142,6 +143,7 @@ class ValuesOfCorrectType extends ValidationRule
      * @param VariableNode|NullValueNode|IntValueNode|FloatValueNode|StringValueNode|BooleanValueNode|EnumValueNode|ListValueNode|ObjectValueNode $node
      *
      * @throws \JsonException
+     * @throws ValidationAborted
      */
     protected function isValidValueNode(QueryValidationContext $context, ValueNode $node): void
     {

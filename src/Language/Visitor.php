@@ -382,33 +382,39 @@ class Visitor
      */
     public static function visitInParallel(array $visitors): array
     {
-        $visitorsCount = count($visitors);
-        $skipping = new \SplFixedArray($visitorsCount);
+        $skipping = new \SplFixedArray(count($visitors));
+        /** @var array<int, Node> $skippedNodes */
+        $skippedNodes = [];
+
+        /** @var array<string, array<int, callable>> $enterFnsByKind */
+        $enterFnsByKind = [];
+        /** @var array<string, array<int, callable>> $leaveFnsByKind */
+        $leaveFnsByKind = [];
 
         return [
-            'enter' => static function (Node $node) use ($visitors, $skipping, $visitorsCount) {
-                for ($i = 0; $i < $visitorsCount; ++$i) {
+            /**
+             * @phpstan-param string|int|null $key
+             * @phpstan-param Node|NodeList<Node>|null $parent
+             * @phpstan-param array<int, int|string> $path
+             * @phpstan-param array<int, Node|NodeList<Node>> $ancestors
+             */
+            'enter' => static function (Node $node, $key = null, $parent = null, array $path = [], array $ancestors = []) use ($visitors, $skipping, &$skippedNodes, &$enterFnsByKind) {
+                $kind = $node->kind;
+                $enterFns = $enterFnsByKind[$kind] ??= self::extractVisitFns($visitors, $kind, false);
+
+                foreach ($enterFns as $i => $fn) {
                     if ($skipping[$i] !== null) {
                         continue;
                     }
 
-                    $fn = self::extractVisitFn(
-                        $visitors[$i],
-                        $node->kind,
-                        false
-                    );
-
-                    if ($fn === null) {
-                        continue;
-                    }
-
-                    $result = $fn(...func_get_args());
+                    $result = $fn($node, $key, $parent, $path, $ancestors);
 
                     if ($result === null) {
                         continue;
                     }
                     if ($result instanceof VisitorSkipNode) {
                         $skipping[$i] = $node;
+                        $skippedNodes[spl_object_id($node)] = $node;
                     } elseif ($result instanceof VisitorStop) {
                         $skipping[$i] = $result;
                     } else {
@@ -418,17 +424,27 @@ class Visitor
 
                 return null;
             },
-            'leave' => static function (Node $node) use ($visitors, $skipping, $visitorsCount) {
-                for ($i = 0; $i < $visitorsCount; ++$i) {
+            /**
+             * @phpstan-param string|int|null $key
+             * @phpstan-param Node|NodeList<Node>|null $parent
+             * @phpstan-param array<int, int|string> $path
+             * @phpstan-param array<int, Node|NodeList<Node>> $ancestors
+             */
+            'leave' => static function (Node $node, $key = null, $parent = null, array $path = [], array $ancestors = []) use ($visitors, $skipping, &$skippedNodes, &$leaveFnsByKind) {
+                $kind = $node->kind;
+                $leaveFns = $leaveFnsByKind[$kind] ??= self::extractVisitFns($visitors, $kind, true);
+                $nodeID = spl_object_id($node);
+                $candidates = isset($skippedNodes[$nodeID])
+                    ? $visitors
+                    : $leaveFns;
+                unset($skippedNodes[$nodeID]);
+
+                foreach ($candidates as $i => $_) {
                     if ($skipping[$i] === null) {
-                        $fn = self::extractVisitFn(
-                            $visitors[$i],
-                            $node->kind,
-                            true
-                        );
+                        $fn = $leaveFns[$i] ?? null;
 
                         if ($fn !== null) {
-                            $result = $fn(...func_get_args());
+                            $result = $fn($node, $key, $parent, $path, $ancestors);
 
                             if ($result === null) {
                                 continue;
@@ -449,6 +465,24 @@ class Visitor
                 return null;
             },
         ];
+    }
+
+    /**
+     * @phpstan-param array<int, VisitorArray> $visitors
+     *
+     * @return array<int, callable>
+     */
+    private static function extractVisitFns(array $visitors, string $kind, bool $isLeaving): array
+    {
+        $visitFns = [];
+        foreach ($visitors as $i => $visitor) {
+            $visitFn = self::extractVisitFn($visitor, $kind, $isLeaving);
+            if ($visitFn !== null) {
+                $visitFns[$i] = $visitFn;
+            }
+        }
+
+        return $visitFns;
     }
 
     /**

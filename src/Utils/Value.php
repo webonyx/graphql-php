@@ -28,6 +28,8 @@ class Value
      *
      * Returns either a value which is valid for the provided type,
      * or a list of encountered coercion errors.
+     * Coercion stops once it has encountered $maxErrors errors.
+     * $maxErrors must be positive.
      *
      * @param mixed $value
      * @param InputType&Type $type
@@ -38,7 +40,7 @@ class Value
      *
      * @phpstan-return CoercedValue|CoercedErrors
      */
-    public static function coerceInputValue($value, InputType $type, ?array $path = null, ?Schema $schema = null): array
+    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors): array
     {
         if ($type instanceof NonNull) {
             if ($value === null) {
@@ -48,7 +50,7 @@ class Value
             }
 
             // @phpstan-ignore-next-line wrapped type is known to be input type after schema validation
-            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema);
+            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors);
         }
 
         if ($value === null) {
@@ -86,10 +88,14 @@ class Value
                         $itemType,
                         [...$path ?? [], $index],
                         $schema,
+                        $maxErrors - count($errors),
                     );
 
                     if (isset($coercedItem['errors'])) {
                         $errors = self::add($errors, $coercedItem['errors']);
+                        if (count($errors) >= $maxErrors) {
+                            break;
+                        }
                     } else {
                         $coercedValue[] = $coercedItem['value'];
                     }
@@ -101,7 +107,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema);
+            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
@@ -124,6 +130,10 @@ class Value
         $coercedValue = [];
         $fields = $type->getFields();
         foreach ($fields as $fieldName => $field) {
+            if (count($errors) >= $maxErrors) {
+                return self::ofErrors($errors);
+            }
+
             if (array_key_exists($fieldName, $value)) {
                 $fieldValue = $value[$fieldName];
                 $coercedField = self::coerceInputValue(
@@ -131,6 +141,7 @@ class Value
                     $field->getType(),
                     [...$path ?? [], $fieldName],
                     $schema,
+                    $maxErrors - count($errors),
                 );
 
                 if (isset($coercedField['errors'])) {
@@ -150,6 +161,10 @@ class Value
 
         // Ensure every provided field is defined.
         foreach ($value as $fieldName => $field) {
+            if (count($errors) >= $maxErrors) {
+                return self::ofErrors($errors);
+            }
+
             if (array_key_exists($fieldName, $fields)) {
                 continue;
             }
@@ -170,7 +185,7 @@ class Value
         }
 
         // Validate OneOf constraints if this is a OneOf input type
-        if ($type->isOneOf()) {
+        if ($type->isOneOf() && count($errors) < $maxErrors) {
             $providedFieldCount = count($coercedValue);
             $nullFieldName = null;
 

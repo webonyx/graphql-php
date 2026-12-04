@@ -21,15 +21,15 @@ final class AstFromArrayTest extends TestCase
             'directives' => [],
         ]);
         self::assertInstanceOf(VariableDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'OperationDefinition',
             'directives' => [],
         ]);
         self::assertInstanceOf(OperationDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
-        self::assertEquals($res->variableDefinitions, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
+        self::assertEquals(new NodeList([]), $res->variableDefinitions);
 
         $res = AST::fromArray([
             'kind' => 'Field',
@@ -37,29 +37,29 @@ final class AstFromArrayTest extends TestCase
             'arguments' => [],
         ]);
         self::assertInstanceOf(FieldNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
-        self::assertEquals($res->arguments, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
+        self::assertEquals(new NodeList([]), $res->arguments);
 
         $res = AST::fromArray([
             'kind' => 'FragmentSpread',
             'directives' => [],
         ]);
         self::assertInstanceOf(FragmentSpreadNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'FragmentDefinition',
             'directives' => [],
         ]);
         self::assertInstanceOf(FragmentDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'InlineFragment',
             'directives' => [],
         ]);
         self::assertInstanceOf(InlineFragmentNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
     }
 
     public function testFromOptimizedArray(): void
@@ -68,38 +68,38 @@ final class AstFromArrayTest extends TestCase
             'kind' => 'VariableDefinition',
         ]);
         self::assertInstanceOf(VariableDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'OperationDefinition',
         ]);
         self::assertInstanceOf(OperationDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
-        self::assertEquals($res->variableDefinitions, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
+        self::assertEquals(new NodeList([]), $res->variableDefinitions);
 
         $res = AST::fromArray([
             'kind' => 'Field',
         ]);
         self::assertInstanceOf(FieldNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
-        self::assertEquals($res->arguments, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
+        self::assertEquals(new NodeList([]), $res->arguments);
 
         $res = AST::fromArray([
             'kind' => 'FragmentSpread',
         ]);
         self::assertInstanceOf(FragmentSpreadNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'FragmentDefinition',
         ]);
         self::assertInstanceOf(FragmentDefinitionNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
 
         $res = AST::fromArray([
             'kind' => 'InlineFragment',
         ]);
         self::assertInstanceOf(InlineFragmentNode::class, $res);
-        self::assertEquals($res->directives, new NodeList([]));
+        self::assertEquals(new NodeList([]), $res->directives);
     }
 }

@@ -50,10 +50,15 @@ use GraphQL\Utils\Value;
  */
 class Values
 {
+    public const DEFAULT_MAX_ERRORS = 50;
+
+    private const MAX_INVALID_VALUE_WIDTH = 1000;
+
     /**
      * Prepares an object map of variables of the correct type based on the provided
      * variable definitions and arbitrary input. If the input cannot be coerced
-     * to match the variable definitions, an Error will be thrown.
+     * to match the variable definitions, the errors are returned in place of the values.
+     * Coercion aborts after $maxErrors errors and appends an error saying so.
      *
      * @param NodeList<VariableDefinitionNode> $varDefNodes
      * @param array<string, mixed> $rawVariableValues
@@ -62,11 +67,16 @@ class Values
      *
      * @return array{array<int, Error>, null}|array{null, array<string, mixed>}
      */
-    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues): array
+    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS): array
     {
+        $errorLimit = max($maxErrors, 0);
         $errors = [];
         $coercedValues = [];
         foreach ($varDefNodes as $varDefNode) {
+            if (count($errors) > $errorLimit) {
+                break;
+            }
+
             $varName = $varDefNode->variable->name->value;
             $varType = AST::typeFromAST([$schema, 'getType'], $varDefNode->type);
 
@@ -108,12 +118,19 @@ class Values
                     } else {
                         // Otherwise, a non-null value was provided, coerce it to the expected
                         // type or report an error if coercion fails.
-                        $coerced = Value::coerceInputValue($value, $varType, null, $schema);
+                        $errorsUntilAbort = min($errorLimit - count($errors), PHP_INT_MAX - 1) + 1;
+                        $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort);
 
                         $coercionErrors = $coerced['errors'];
                         if ($coercionErrors !== null) {
                             foreach ($coercionErrors as $coercionError) {
-                                $invalidValue = $coercionError->printInvalidValue();
+                                if (count($errors) === $errorLimit) {
+                                    $errors[] = self::tooManyErrors();
+                                    break;
+                                }
+
+                                $fullInvalidValue = $coercionError->printInvalidValue();
+                                $invalidValue = mb_strimwidth($fullInvalidValue, 0, self::MAX_INVALID_VALUE_WIDTH, '...', 'UTF-8');
 
                                 $inputPath = $coercionError->printInputPath();
                                 $pathMessage = $inputPath !== null
@@ -138,9 +155,21 @@ class Values
             }
         }
 
+        if (count($errors) > $errorLimit) {
+            $errors = [
+                ...array_slice($errors, 0, $errorLimit),
+                self::tooManyErrors(),
+            ];
+        }
+
         return $errors === []
             ? [null, $coercedValues]
             : [$errors, null];
+    }
+
+    private static function tooManyErrors(): Error
+    {
+        return new Error('Too many errors processing variables, error limit reached. Execution aborted.');
     }
 
     /**

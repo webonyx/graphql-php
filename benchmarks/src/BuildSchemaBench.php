@@ -61,7 +61,7 @@ GRAPHQL;
         }
     }
 
-    #[Expected(instructions: '191.3M', cycles: '214.8M', memory: '2.083MiB')]
+    #[Expected(instructions: '123.7M', cycles: '148.0M', memory: '2.083MiB')]
     public function benchBuildSchema(): void
     {
         BuildSchema::build($this->schema);

@@ -36,10 +36,13 @@ The following elements are part of the stable public API:
 - Elements marked with `@api` in PHPDoc
 - Constants listed in `/docs/class-reference.md`, generated for classes with `'constants' => true` in `generate-class-reference.php`
 
+Subclasses that override methods are not covered, so adding an optional parameter is not a breaking change.
+
 ## Code and Testing Expectations
 
+- Before designing a fix or feature, read how graphql-js handles it and follow it where it fits PHP; check other implementations when graphql-js has no answer.
 - Preserve backward compatibility for public APIs unless explicitly requested.
-- Add or update tests when behavior changes.
+- Add or update tests when behavior changes, in the existing test class covering the code under test, such as `tests/Language/BlockStringTest.php` for `src/Language/BlockString.php`.
 - Keep changes focused and minimal.
 - Run `make stan` and `make test` for behavioral changes.
 - Use `make fix` for style/refactoring consistency when needed.
@@ -56,7 +59,10 @@ After merging a PR and releasing:
 5. Create the release: `gh release create vX.Y.Z --repo=webonyx/graphql-php --title="vX.Y.Z" --notes="<content of the new CHANGELOG section>"`
 6. Comment on the PR thanking the author and linking the release: `gh pr comment <number> --repo=webonyx/graphql-php --body="Thanks @<author>! Released as [vX.Y.Z](<url>)."`
 
+For a PR in a private security advisory fork (`webonyx/graphql-php-ghsa-*`), rebase it onto master and push it with `git push origin HEAD:master` instead of step 1, end its entries with the advisory URL, wait for master's CI to pass before step 5, and instead of step 6 close the fork's PR and publish the advisory with the patched version.
+
 Version bump rules (semver):
+
 - New feature → minor bump (v15.31.x → v15.32.0)
 - Bug fix / change → patch bump (v15.31.x → v15.31.x+1)
 - Breaking change → major bump: label the PR `breaking change` and leave it open for the next major release instead of merging

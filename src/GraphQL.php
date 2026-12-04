@@ -9,6 +9,7 @@ use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Executor\Promise\PromiseAdapter;
+use GraphQL\Executor\Values;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Source;
@@ -26,6 +27,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  *
  * @phpstan-import-type ArgsMapper from Executor
  * @phpstan-import-type FieldResolver from Executor
+ * @phpstan-import-type ExecutionOptions from Executor
  *
  * @see \GraphQL\Tests\GraphQLTest
  */
@@ -70,12 +72,16 @@ class GraphQL
      *    A set of rules for query validation step. Default value is all available rules.
      *    Empty array would allow to skip query validation (may be convenient for persisted
      *    queries which are validated before persisting and assumed valid during execution)
+     * executionOptions:
+     *    Options for the execution step, see ExecutionOptions in Executor.
      *
      * @param string|DocumentNode $source
      * @param mixed $rootValue
      * @param mixed $contextValue
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules
+     *
+     * @phpstan-param ExecutionOptions $executionOptions
      *
      * @api
      *
@@ -90,7 +96,8 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        array $executionOptions = []
     ): ExecutionResult {
         $promiseAdapter = new SyncPromiseAdapter();
 
@@ -103,7 +110,8 @@ class GraphQL
             $variableValues,
             $operationName,
             $fieldResolver,
-            $validationRules
+            $validationRules,
+            $executionOptions
         );
 
         return $promiseAdapter->wait($promise);
@@ -119,6 +127,8 @@ class GraphQL
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
      *
+     * @phpstan-param ExecutionOptions $executionOptions
+     *
      * @api
      *
      * @throws \Exception
@@ -132,22 +142,26 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        array $executionOptions = []
     ): Promise {
         try {
             $documentNode = $source instanceof DocumentNode
                 ? $source
                 : Parser::parse(new Source($source, 'GraphQL'));
 
+            $maxCoercionErrors = $executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS;
             if ($validationRules === null) {
                 $queryComplexity = DocumentValidator::getRule(QueryComplexity::class);
                 assert($queryComplexity instanceof QueryComplexity, 'should not register a different rule for QueryComplexity');
 
                 $queryComplexity->setRawVariableValues($variableValues);
+                $queryComplexity->setMaxCoercionErrors($maxCoercionErrors);
             } else {
                 foreach ($validationRules as $rule) {
                     if ($rule instanceof QueryComplexity) {
                         $rule->setRawVariableValues($variableValues);
+                        $rule->setMaxCoercionErrors($maxCoercionErrors);
                     }
                 }
             }
@@ -168,7 +182,9 @@ class GraphQL
                 $context,
                 $variableValues,
                 $operationName,
-                $fieldResolver
+                $fieldResolver,
+                null,
+                $executionOptions
             );
         } catch (Error $e) {
             return $promiseAdapter->createFulfilled(
