@@ -38,29 +38,29 @@ use GraphQL\Type\Schema;
 
 class TypeInfo
 {
-    private Schema $schema;
+    protected Schema $schema;
 
     /** @var array<int, Type|null> */
-    private array $typeStack = [];
+    protected array $typeStack = [];
 
     /** @var array<int, (CompositeType&Type)|null> */
-    private array $parentTypeStack = [];
+    protected array $parentTypeStack = [];
 
     /** @var array<int, (InputType&Type)|null> */
-    private array $inputTypeStack = [];
+    protected array $inputTypeStack = [];
 
     /** @var array<int, FieldDefinition|null> */
-    private array $fieldDefStack = [];
+    protected array $fieldDefStack = [];
 
     /** @var array<int, mixed> */
-    private array $defaultValueStack = [];
+    protected array $defaultValueStack = [];
 
-    private ?Directive $directive = null;
+    protected ?Directive $directive = null;
 
-    private ?Argument $argument = null;
+    protected ?Argument $argument = null;
 
     /** @var mixed */
-    private $enumValue;
+    protected $enumValue;
 
     public function __construct(Schema $schema)
     {
@@ -331,7 +331,7 @@ class TypeInfo
      *
      * @throws InvariantViolation
      */
-    private static function getFieldDefinition(Schema $schema, Type $parentType, FieldNode $fieldNode): ?FieldDefinition
+    protected static function getFieldDefinition(Schema $schema, Type $parentType, FieldNode $fieldNode): ?FieldDefinition
     {
         $name = $fieldNode->name->value;
         $schemaMeta = Introspection::schemaMetaFieldDef();

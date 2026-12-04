@@ -65,14 +65,14 @@ class ExecutionResult implements \JsonSerializable
      *
      * @phpstan-var ErrorFormatter|null
      */
-    private $errorFormatter;
+    protected $errorFormatter;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorsHandler|null
      */
-    private $errorsHandler;
+    protected $errorsHandler;
 
     /**
      * @param array<string, mixed>|null $data

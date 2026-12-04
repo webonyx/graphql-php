@@ -95,7 +95,7 @@ class TypeComparators
      * Built-in scalars may exist as different instances when a type loader overrides them.
      * Compare by name to handle this case.
      */
-    private static function areSameBuiltInScalar(Type $typeA, Type $typeB): bool
+    protected static function areSameBuiltInScalar(Type $typeA, Type $typeB): bool
     {
         return Type::isBuiltInScalar($typeA)
             && Type::isBuiltInScalar($typeB)

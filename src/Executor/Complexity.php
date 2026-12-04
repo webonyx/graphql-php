@@ -50,7 +50,7 @@ class Complexity
         }
 
         $rule = new class($maxQueryComplexity, $operation) extends QueryComplexity {
-            private OperationDefinitionNode $operation;
+            protected OperationDefinitionNode $operation;
 
             public function __construct(int $maxQueryComplexity, OperationDefinitionNode $operation)
             {
@@ -72,7 +72,7 @@ class Complexity
     }
 
     /** Selects the operation like ReferenceExecutor::buildExecutionContext(), which takes the last of duplicate names. */
-    private static function executedOperation(DocumentNode $document, ?string $operationName): ?OperationDefinitionNode
+    protected static function executedOperation(DocumentNode $document, ?string $operationName): ?OperationDefinitionNode
     {
         $executedOperation = null;
         foreach ($document->definitions as $definition) {

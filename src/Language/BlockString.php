@@ -43,7 +43,7 @@ class BlockString
         return implode("\n", array_slice($lines, $startLine, $endLine - $startLine));
     }
 
-    private static function isBlank(string $str): bool
+    protected static function isBlank(string $str): bool
     {
         return strspn($str, " \t") === strlen($str);
     }

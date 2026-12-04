@@ -17,40 +17,40 @@ namespace GraphQL\Utils;
 class MixedStore implements \ArrayAccess
 {
     /** @var array<TValue> */
-    private array $standardStore = [];
+    protected array $standardStore = [];
 
     /** @var array<TValue> */
-    private array $floatStore = [];
+    protected array $floatStore = [];
 
     /** @var \SplObjectStorage<object, TValue> */
-    private \SplObjectStorage $objectStore;
+    protected \SplObjectStorage $objectStore;
 
     /** @var array<int, array<mixed>> */
-    private array $arrayKeys = [];
+    protected array $arrayKeys = [];
 
     /** @var array<int, TValue> */
-    private array $arrayValues = [];
+    protected array $arrayValues = [];
 
     /** @var array<mixed> */
-    private ?array $lastArrayKey = null;
+    protected ?array $lastArrayKey = null;
 
     /** @var TValue|null */
-    private $lastArrayValue;
+    protected $lastArrayValue;
 
     /** @var TValue|null */
-    private $nullValue;
+    protected $nullValue;
 
-    private bool $nullValueIsSet = false;
-
-    /** @var TValue|null */
-    private $trueValue;
-
-    private bool $trueValueIsSet = false;
+    protected bool $nullValueIsSet = false;
 
     /** @var TValue|null */
-    private $falseValue;
+    protected $trueValue;
 
-    private bool $falseValueIsSet = false;
+    protected bool $trueValueIsSet = false;
+
+    /** @var TValue|null */
+    protected $falseValue;
+
+    protected bool $falseValueIsSet = false;
 
     public function __construct()
     {

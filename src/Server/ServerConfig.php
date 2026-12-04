@@ -97,57 +97,57 @@ class ServerConfig
         return $instance;
     }
 
-    private ?Schema $schema = null;
+    protected ?Schema $schema = null;
 
     /** @var mixed|callable(self, OperationParams, DocumentNode): mixed|null */
-    private $context;
+    protected $context;
 
     /**
      * @var mixed|callable
      *
      * @phpstan-var mixed|RootValueResolver
      */
-    private $rootValue;
+    protected $rootValue;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorFormatter|null
      */
-    private $errorFormatter;
+    protected $errorFormatter;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorsHandler|null
      */
-    private $errorsHandler;
+    protected $errorsHandler;
 
-    private int $debugFlag = DebugFlag::NONE;
+    protected int $debugFlag = DebugFlag::NONE;
 
-    private bool $queryBatching = false;
+    protected bool $queryBatching = false;
 
     /**
      * @var array<ValidationRule>|callable|null
      *
      * @phpstan-var ValidationRulesOption
      */
-    private $validationRules;
+    protected $validationRules;
 
     /** @var callable|null */
-    private $fieldResolver;
+    protected $fieldResolver;
 
-    private ?PromiseAdapter $promiseAdapter = null;
+    protected ?PromiseAdapter $promiseAdapter = null;
 
     /** @phpstan-var RequestOptions */
-    private array $executionOptions = [];
+    protected array $executionOptions = [];
 
     /**
      * @var callable|null
      *
      * @phpstan-var PersistedQueryLoader|null
      */
-    private $persistedQueryLoader;
+    protected $persistedQueryLoader;
 
     /** @api */
     public function setSchema(Schema $schema): self

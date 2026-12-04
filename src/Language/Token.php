@@ -76,7 +76,7 @@ class Token
      *
      * @var array<int, \WeakReference<Token>>
      */
-    private static array $pendingTokens = [];
+    protected static array $pendingTokens = [];
 
     public function __construct(string $kind, int $start, int $end, int $line, int $column, ?Token $previous = null, ?string $value = null)
     {
@@ -175,7 +175,7 @@ class Token
      *
      * @return list<Token>
      */
-    private function listPending(string $direction, array &$seen): array
+    protected function listPending(string $direction, array &$seen): array
     {
         $linkBack = $direction === 'prev'
             ? 'next'

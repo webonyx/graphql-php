@@ -23,7 +23,7 @@ class Promise
     public $adoptedPromise;
 
     /** @phpstan-var PromiseAdapter<TAdopted> */
-    private PromiseAdapter $adapter;
+    protected PromiseAdapter $adapter;
 
     /**
      * @phpstan-param TAdopted $adoptedPromise

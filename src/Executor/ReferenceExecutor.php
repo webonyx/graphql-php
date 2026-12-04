@@ -1461,7 +1461,7 @@ class ReferenceExecutor implements ExecutorImplementation
      *
      * @return mixed
      */
-    private function maybeScopeContext($contextValue)
+    protected function maybeScopeContext($contextValue)
     {
         if ($contextValue instanceof ScopedContext) {
             return $contextValue->clone();

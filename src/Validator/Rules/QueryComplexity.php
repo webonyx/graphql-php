@@ -35,7 +35,7 @@ class QueryComplexity extends QuerySecurityRule
     /** @var array<string, mixed> */
     protected array $rawVariableValues = [];
 
-    private int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
+    protected int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
 
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
@@ -43,22 +43,22 @@ class QueryComplexity extends QuerySecurityRule
     protected QueryValidationContext $context;
 
     /** @var \SplObjectStorage<FieldNode, FieldDefinition|null> */
-    private \SplObjectStorage $fieldDefinitions;
+    protected \SplObjectStorage $fieldDefinitions;
 
     /** @var array<string, mixed>|null Lazily coerced variable values; reset per operation. */
-    private ?array $coercedVariableValues = null;
+    protected ?array $coercedVariableValues = null;
 
     /**
      * Did variable coercion fail for this document?
      *
      * The errors have been reported to the context, so complexity analysis is abandoned.
      */
-    private bool $variableCoercionFailed = false;
+    protected bool $variableCoercionFailed = false;
 
     /** @var array<string, int> */
-    private array $fragmentComplexities = [];
+    protected array $fragmentComplexities = [];
 
-    private int $fragmentDepth = 0;
+    protected int $fragmentDepth = 0;
 
     /** @throws \InvalidArgumentException */
     public function __construct(int $maxQueryComplexity)
@@ -209,7 +209,7 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /** @throws \Exception */
-    private function fragmentComplexity(FragmentDefinitionNode $fragment): int
+    protected function fragmentComplexity(FragmentDefinitionNode $fragment): int
     {
         ++$this->fragmentDepth;
         try {
@@ -224,7 +224,7 @@ class QueryComplexity extends QuerySecurityRule
      *
      * @throws \Exception
      */
-    private static function argumentValueNodeCount(FieldNode $node): int
+    protected static function argumentValueNodeCount(FieldNode $node): int
     {
         $count = 0;
         foreach ($node->arguments as $argument) {
@@ -239,14 +239,14 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /** @throws ValidationAborted */
-    private function spendFragmentWorkInsideFragment(int $cost): void
+    protected function spendFragmentWorkInsideFragment(int $cost): void
     {
         if ($this->fragmentDepth > 0) {
             $this->context->spendFragmentWork($cost);
         }
     }
 
-    private static function saturatingAdd(int $augend, int $addend): int
+    protected static function saturatingAdd(int $augend, int $addend): int
     {
         return $augend > PHP_INT_MAX - $addend
             ? PHP_INT_MAX
@@ -318,7 +318,7 @@ class QueryComplexity extends QuerySecurityRule
      *
      * @return array<string, mixed>|null
      */
-    private function getCoercedVariableValues(): ?array
+    protected function getCoercedVariableValues(): ?array
     {
         if ($this->variableCoercionFailed) {
             return null;

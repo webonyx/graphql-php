@@ -15,15 +15,15 @@ use GraphQL\Validator\QueryValidationContext;
 
 class QueryDepth extends QuerySecurityRule
 {
-    private const NO_NESTED_SELECTION = -1;
+    protected const NO_NESTED_SELECTION = -1;
 
     /** @var array<string, bool> Fragment names which are already calculated in recursion */
     protected array $calculatedFragments = [];
 
     /** @var array<string, array{int, bool}> Max depth of fragments relative to their spread, and whether they reach a cycle */
-    private array $fragmentDepths = [];
+    protected array $fragmentDepths = [];
 
-    private bool $fragmentCycleFound = false;
+    protected bool $fragmentCycleFound = false;
 
     protected int $maxQueryDepth;
 
@@ -113,7 +113,7 @@ class QueryDepth extends QuerySecurityRule
         return $maxDepth;
     }
 
-    private function fragmentDepth(FragmentDefinitionNode $fragment): int
+    protected function fragmentDepth(FragmentDefinitionNode $fragment): int
     {
         $name = $fragment->name->value;
         if (isset($this->calculatedFragments[$name])) {

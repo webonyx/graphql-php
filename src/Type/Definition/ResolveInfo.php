@@ -443,7 +443,7 @@ class ResolveInfo
      *
      * @return array<string, mixed>
      */
-    private function foldSelectionSet(
+    protected function foldSelectionSet(
         SelectionSetNode $selectionSet,
         int $descend,
         array &$foldedFragments,
@@ -509,7 +509,7 @@ class ResolveInfo
      *
      * @return array<string, mixed>
      */
-    private function foldSelectionWithAlias(
+    protected function foldSelectionWithAlias(
         SelectionSetNode $selectionSet,
         int $descend,
         Type $parentType,

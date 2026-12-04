@@ -172,7 +172,7 @@ class SyncPromise
     }
 
     /** @throws InvariantViolation */
-    private function enqueueWaitingPromises(): void
+    protected function enqueueWaitingPromises(): void
     {
         if ($this->state === self::PENDING) {
             throw new InvariantViolation('Cannot enqueue derived promises when parent is still pending.');

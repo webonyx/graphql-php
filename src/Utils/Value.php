@@ -242,7 +242,7 @@ class Value
      *
      * @phpstan-return CoercedErrors
      */
-    private static function ofErrors(array $errors): array
+    protected static function ofErrors(array $errors): array
     {
         return ['errors' => $errors, 'value' => null];
     }
@@ -252,7 +252,7 @@ class Value
      *
      * @phpstan-return CoercedValue
      */
-    private static function ofValue($value): array
+    protected static function ofValue($value): array
     {
         return ['errors' => null, 'value' => $value];
     }
@@ -263,7 +263,7 @@ class Value
      *
      * @return array<int, CoercionError>
      */
-    private static function add(array $errors, $errorOrErrors): array
+    protected static function add(array $errors, $errorOrErrors): array
     {
         $moreErrors = is_array($errorOrErrors)
             ? $errorOrErrors

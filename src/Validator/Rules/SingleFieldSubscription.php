@@ -99,7 +99,7 @@ class SingleFieldSubscription extends ValidationRule
      *
      * @throws \Exception
      */
-    private static function collectFields(
+    protected static function collectFields(
         QueryValidationContext $context,
         ObjectType $runtimeType,
         SelectionSetNode $selectionSet,
@@ -172,7 +172,7 @@ class SingleFieldSubscription extends ValidationRule
      *
      * @throws \Exception
      */
-    private static function doesFragmentConditionMatch(Schema $schema, Node $fragment, ObjectType $type): bool
+    protected static function doesFragmentConditionMatch(Schema $schema, Node $fragment, ObjectType $type): bool
     {
         $typeConditionNode = $fragment->typeCondition;
         if ($typeConditionNode === null) {

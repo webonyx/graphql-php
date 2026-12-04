@@ -234,7 +234,7 @@ class GraphQL
      *
      * @throws InvariantViolation
      */
-    private static function maxQueryComplexity(array $complexityRules, bool $hasComplexitySubclass, array $executionOptions): int
+    protected static function maxQueryComplexity(array $complexityRules, bool $hasComplexitySubclass, array $executionOptions): int
     {
         $optionLimit = $executionOptions['maxQueryComplexity'] ?? 0;
         if (
@@ -256,7 +256,7 @@ class GraphQL
      *
      * @param list<QueryComplexity> $complexityRules
      */
-    private static function recordComplexity(array $complexityRules, int $complexity): void
+    protected static function recordComplexity(array $complexityRules, int $complexity): void
     {
         if ($complexityRules === []) {
             return;

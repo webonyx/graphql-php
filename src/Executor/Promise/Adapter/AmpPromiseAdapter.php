@@ -145,7 +145,7 @@ class AmpPromiseAdapter implements PromiseAdapter
      * @param callable(TArgument): TResult $callback
      * @param TArgument $argument
      */
-    private static function resolveWithCallable(Deferred $deferred, callable $callback, $argument): void
+    protected static function resolveWithCallable(Deferred $deferred, callable $callback, $argument): void
     {
         try {
             $result = $callback($argument);

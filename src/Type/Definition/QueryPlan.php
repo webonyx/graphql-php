@@ -30,7 +30,7 @@ class QueryPlan
      *
      * @var array<string, array<string, true>>
      */
-    private array $typeToFields = [];
+    protected array $typeToFields = [];
 
     /** @var array<string, true> */
     protected array $referencedTypes = [];
@@ -38,18 +38,18 @@ class QueryPlan
     /** @var array<string, true> */
     protected array $referencedFields = [];
 
-    private Schema $schema;
+    protected Schema $schema;
 
     /** @var array<string, mixed> */
-    private array $queryPlan = [];
+    protected array $queryPlan = [];
 
     /** @var array<string, mixed> */
-    private array $variableValues;
+    protected array $variableValues;
 
     /** @var array<string, FragmentDefinitionNode> */
-    private array $fragments;
+    protected array $fragments;
 
-    private bool $groupImplementorFields;
+    protected bool $groupImplementorFields;
 
     /** @var array<string, AnalyzedFragment> */
     protected array $analyzedFragments = [];
@@ -125,7 +125,7 @@ class QueryPlan
      * @throws Error
      * @throws InvariantViolation
      */
-    private function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
+    protected function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
     {
         $queryPlan = [];
         $implementors = [];
@@ -164,7 +164,7 @@ class QueryPlan
      *
      * @return array<mixed>
      */
-    private function analyzeSelectionSet(
+    protected function analyzeSelectionSet(
         SelectionSetNode $selectionSet,
         Type $parentType,
         array &$implementors,
@@ -341,7 +341,7 @@ class QueryPlan
      *
      * @return array<mixed>
      */
-    private function analyzeSubFields(
+    protected function analyzeSubFields(
         Type $type,
         SelectionSetNode $selectionSet,
         array &$implementors = [],
@@ -363,7 +363,7 @@ class QueryPlan
      *
      * @throws Error
      */
-    private function mergeFields(
+    protected function mergeFields(
         Type $parentType,
         Type $type,
         array &$fields,
@@ -413,7 +413,7 @@ class QueryPlan
      * @throws Error
      * @throws InvariantViolation
      */
-    private function mergeSubImplementors(
+    protected function mergeSubImplementors(
         Type $parentType,
         array &$fields,
         array $subImplementors,
@@ -456,7 +456,7 @@ class QueryPlan
      *
      * @throws Error
      */
-    private function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
+    protected function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
     {
         foreach ($array2 as $key => $value) {
             $this->counter->countVisit();

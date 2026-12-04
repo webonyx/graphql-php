@@ -95,18 +95,18 @@ class DocumentValidator
     public const DEFAULT_MAX_FIELD_CONFLICTS = 100;
 
     /** @var array<string, ValidationRule> */
-    private static array $rules = [];
+    protected static array $rules = [];
 
     /** @var array<class-string<ValidationRule>, ValidationRule> */
-    private static array $defaultRules;
+    protected static array $defaultRules;
 
     /** @var array<class-string<QuerySecurityRule>, QuerySecurityRule> */
-    private static array $securityRules;
+    protected static array $securityRules;
 
     /** @var array<class-string<ValidationRule>, ValidationRule> */
-    private static array $sdlRules;
+    protected static array $sdlRules;
 
-    private static bool $initRules = false;
+    protected static bool $initRules = false;
 
     /**
      * Validate a GraphQL query against a schema.
@@ -348,7 +348,7 @@ class DocumentValidator
     }
 
     /** @param array<Error> $errors */
-    private static function combineErrorMessages(array $errors): string
+    protected static function combineErrorMessages(array $errors): string
     {
         $messages = [];
         foreach ($errors as $error) {
