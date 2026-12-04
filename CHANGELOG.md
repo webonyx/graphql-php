@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.49.1
+
+### Fixed
+
+- Stack overflow in `OverlappingFieldsCanBeMerged` validation through deep chains of nested fragment spreads, fixed by aborting validation with `Field comparison depth limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-64g5-xmf8-4gxm
+
 ## v15.49.0
 
 ### Added
