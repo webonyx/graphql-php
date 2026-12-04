@@ -12,6 +12,7 @@ You can find and compare releases at the [GitHub release page](https://github.co
 ### Fixed
 
 - Report a validation error instead of throwing when a query document contains a directive definition https://github.com/webonyx/graphql-php/pull/2046
+- Return execution errors instead of throwing when an operation root type is missing in direct `Executor::execute()` and `Executor::promiseToExecute()` calls https://github.com/webonyx/graphql-php/pull/2031
 
 ## v15.49.1
 
