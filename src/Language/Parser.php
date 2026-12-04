@@ -333,21 +333,21 @@ class Parser
 
     private Lexer $lexer;
 
-    private bool $noLocation;
+    protected bool $noLocation;
 
-    private bool $allowLegacySDLEmptyFields;
+    protected bool $allowLegacySDLEmptyFields;
 
-    private bool $allowLegacySDLImplementsInterfaces;
+    protected bool $allowLegacySDLImplementsInterfaces;
 
-    private bool $experimentalFragmentVariables;
+    protected bool $experimentalFragmentVariables;
 
     private int $recursionDepth = 0;
 
-    private int $recursionLimit;
+    protected int $recursionLimit;
 
     private int $tokenCount = 0;
 
-    private ?int $maxTokens;
+    protected ?int $maxTokens;
 
     /**
      * @param Source|string $source
