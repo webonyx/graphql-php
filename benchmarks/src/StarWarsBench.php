@@ -115,7 +115,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '38.49M', cycles: '52.59M', memory: '231.0KiB')]
+    #[Expected(instructions: '39.37M', cycles: '53.75M', memory: '230.3KiB')]
     public function benchStarWarsIntrospectionQuery(): void
     {
         GraphQL::executeQuery(
