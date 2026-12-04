@@ -13,6 +13,7 @@ use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
+use GraphQL\Language\Parser;
 use GraphQL\Language\Visitor;
 use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\CompositeType;
@@ -52,6 +53,8 @@ class QueryValidationContext implements ValidationContext
     private int $remainingFieldComparisonWork;
 
     private int $remainingFieldConflicts;
+
+    private int $fieldComparisonDepth = 0;
 
     /** @var array<string, FragmentDefinitionNode> */
     private array $fragments;
@@ -156,6 +159,30 @@ class QueryValidationContext implements ValidationContext
         }
 
         $this->abort(new Error('Field conflict limit reached. Validation aborted.', $nodes));
+    }
+
+    /**
+     * Aborts validation once OverlappingFieldsCanBeMerged nests comparisons deeper than the parser recursion limit, before the call stack overflows.
+     *
+     * @throws ValidationAborted
+     */
+    public function enterFieldComparison(): void
+    {
+        if (
+            ! $this->aborted
+            && $this->fieldComparisonDepth < Parser::DEFAULT_RECURSION_LIMIT
+        ) {
+            ++$this->fieldComparisonDepth;
+
+            return;
+        }
+
+        $this->abort(new Error('Field comparison depth limit reached. Validation aborted.'));
+    }
+
+    public function leaveFieldComparison(): void
+    {
+        --$this->fieldComparisonDepth;
     }
 
     /** @throws ValidationAborted */

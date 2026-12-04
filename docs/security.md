@@ -95,6 +95,8 @@ $errors = DocumentValidator::validate($schema, $documentNode, null, null, [
 ]);
 ```
 
+Comparisons nested deeper than 256 levels abort with `Field comparison depth limit reached. Validation aborted.`.
+
 ## Variable Coercion Error Limit
 
 Each variable coercion error uses memory, so a variables payload with many invalid values can exhaust it.

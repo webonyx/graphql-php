@@ -1366,6 +1366,69 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
+    /** @return iterable<array{string}> */
+    public static function deepFragmentChains(): iterable
+    {
+        $range = range(0, 9999);
+
+        yield 'fragments nested in fields' => [self::fragmentsNestedInFields(10000)];
+        yield 'fragment pairs spread directly' => [
+            '{ a { ...P0 ...Q0 } } '
+            . implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { ...P" . ($i + 1) . ' } fragment Q' . $i . ' on A { ...Q' . ($i + 1) . ' }', $range))
+            . ' fragment P10000 on A { f(x: 1) } fragment Q10000 on A { f(x: 2) }',
+        ];
+        yield 'fragments spread directly' => [
+            '{ a { f(x: 3) ...P0 } } '
+            . implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { ...P" . ($i + 1) . ' }', $range))
+            . ' fragment P10000 on A { f(x: 1) }',
+        ];
+    }
+
+    /**
+     * @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-64g5-xmf8-4gxm
+     *
+     * @dataProvider deepFragmentChains
+     */
+    public function testStopsComparingTooDeeplyNestedFragments(string $query): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
+        $errors = DocumentValidator::validate($schema, Parser::parse($query), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison depth limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @return iterable<array{int, non-empty-string}> */
+    public static function fragmentChainsAroundTheDepthLimit(): iterable
+    {
+        yield 'at the limit' => [256, 'Fields "a" conflict because subfields "a" conflict because'];
+        yield 'beyond the limit' => [257, 'Field comparison depth limit reached. Validation aborted.'];
+    }
+
+    /**
+     * @dataProvider fragmentChainsAroundTheDepthLimit
+     *
+     * @param non-empty-string $expectedMessageStart
+     */
+    public function testComparesFragmentChainsUpToTheDepthLimit(int $depth, string $expectedMessageStart): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
+        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth)), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringStartsWith($expectedMessageStart, $errors[0]->getMessage());
+    }
+
+    private static function fragmentsNestedInFields(int $depth): string
+    {
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { a { ...P" . ($i + 1) . ' } } fragment Q' . $i . ' on A { a { ...Q' . ($i + 1) . ' } }', range(0, $depth - 1)));
+
+        return "{ a { ...P0 ...Q0 } } {$fragments} fragment P{$depth} on A { f(x: 1) } fragment Q{$depth} on A { f(x: 2) }";
+    }
+
     public function testStopsAfterTooManyFieldComparisons(): void
     {
         $schema = BuildSchema::build('type Query { node: Node } type Node { id: ID }');
