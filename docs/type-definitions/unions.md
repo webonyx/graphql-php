@@ -5,7 +5,8 @@ The value of Union Type is actually a value of one of included Object Types.
 
 ## Writing Union Types
 
-In **graphql-php** union type is an instance of `GraphQL\Type\Definition\UnionType` (or one of its subclasses) which accepts configuration array in a constructor:
+In **graphql-php** union type is an instance of `GraphQL\Type\Definition\UnionType` (or one of its subclasses).
+It accepts configuration array in a constructor:
 
 ```php
 use GraphQL\Type\Definition\ObjectType;

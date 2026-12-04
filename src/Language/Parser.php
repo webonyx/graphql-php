@@ -105,7 +105,8 @@ use GraphQL\Language\AST\VariableNode;
  *   Set to 0 to disable the limit.
  *
  * - **maxTokens**:
- *   Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
+ *   Parser CPU and memory usage scales linearly with the number of tokens in a document.
+ *   Parsing happens before validation, so even an invalid document can use a lot of resources.
  *   Set this option to limit the number of tokens a document may contain.
  *   Parsing then fails with a syntax error.
  *   There is no limit by default.

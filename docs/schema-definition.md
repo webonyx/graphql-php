@@ -1,6 +1,8 @@
 # Schema Definition
 
-The schema is a container of your type hierarchy, which accepts root types in a constructor and provides methods for receiving information about your types to internal GraphQL tools.
+The schema is a container of your type hierarchy.
+It accepts root types in a constructor.
+It provides methods for receiving information about your types to internal GraphQL tools.
 
 In **graphql-php**, the schema is an instance of [`GraphQL\Type\Schema`](class-reference.md#graphqltypeschema):
 
@@ -63,11 +65,13 @@ $mutationType = new ObjectType([
 ]);
 ```
 
-Keep in mind that other than the special meaning of declaring a surface area of your API, those types are the same as any other [object type](type-definitions/object-types.md), and their fields work exactly the same way.
+Keep in mind that other than the special meaning of declaring a surface area of your API, those types are the same as any other [object type](type-definitions/object-types.md).
+Their fields work exactly the same way.
 
 **Mutation** type is also just a regular object type.
 The difference is in semantics.
-Field names of Mutation type are usually verbs and they almost always have arguments - quite often with complex input values (see [Mutations and Input Types](type-definitions/inputs.md) for details).
+Field names of Mutation type are usually verbs.
+They almost always have arguments, quite often with complex input values (see [Mutations and Input Types](type-definitions/inputs.md) for details).
 
 ## Configuration Options
 

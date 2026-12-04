@@ -278,7 +278,8 @@ class SchemaConfig
     }
 
     /**
-     * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation, see SchemaValidationContext::validateScalarOverrides().
+     * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation.
+     * See SchemaValidationContext::validateScalarOverrides().
      *
      * @param array<ScalarType>|null $scalarOverrides
      *

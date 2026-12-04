@@ -113,7 +113,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('different skip/include directives accepted') */
     public function testDifferentSkipIncludeDirectivesAccepted(): void
     {
-        // Note: Differing skip/include directives don't create an ambiguous return value and are acceptable in conditions where differing runtime values may have the same desired effect of including or skipping a field.
+        // Note: Differing skip/include directives don't create an ambiguous return value.
+        // They are acceptable in conditions where differing runtime values may have the same desired effect of including or skipping a field.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '

@@ -302,7 +302,8 @@ class ReferenceExecutor implements ExecutorImplementation
     {
         $path = [];
         $unaliasedPath = [];
-        // Errors from sub-fields of a NonNull type may propagate to the top level, at which point we still log the error and null the parent field, which in this case is the entire response.
+        // Errors from sub-fields of a NonNull type may propagate to the top level.
+        // At that point we still log the error and null the parent field, which in this case is the entire response.
         //
         // Similar to completeValueCatchingError.
         try {
@@ -583,7 +584,8 @@ class ReferenceExecutor implements ExecutorImplementation
     /**
      * Resolves the field on the given root value.
      *
-     * In particular, this figures out the value that the field returns by calling its resolve function, then calls completeValue to complete promises, serialize scalars, or execute the sub-selection-set for objects.
+     * In particular, this figures out the value that the field returns by calling its resolve function.
+     * It then calls completeValue to complete promises, serialize scalars, or execute the sub-selection-set for objects.
      *
      * @param mixed $rootValue
      * @param list<string|int> $path

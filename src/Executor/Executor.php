@@ -203,7 +203,9 @@ class Executor
     }
 
     /**
-     * If a resolve function is not given, then a default resolve behavior is used which takes the property of the root value of the same name as the field and returns it as the result, or if it's a function, returns the result of calling that function while passing along args and context.
+     * If a resolve function is not given, then a default resolve behavior is used.
+     * It takes the property of the root value of the same name as the field and returns it as the result.
+     * If that property is a function, it returns the result of calling that function while passing along args and context.
      *
      * @param mixed $objectLikeValue
      * @param array<string, mixed> $args

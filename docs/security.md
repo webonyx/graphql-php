@@ -118,7 +118,8 @@ ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
 
 ## Look-Ahead Limit
 
-`ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` expand fragments of the query, which can multiply the work a small document causes.
+`ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` expand fragments of the query.
+This can multiply the work a small document causes.
 By default, they throw an `Error` once they visit more than `ResolveInfo::MAX_LOOK_AHEAD_FIELDS` (100000) fields, fragments and merged keys.
 To change the limit, pass the `maxLookAheadFields` execution option:
 

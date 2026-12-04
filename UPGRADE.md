@@ -222,7 +222,8 @@ Replaced with [Directive Locations](https://spec.graphql.org/June2018/#sec-Type-
 
 - Removal of `VariablesDefaultValueAllowed` validation rule.
   All variables may now specify a default value.
-- Renamed `ProvidedNonNullArguments` to `ProvidedRequiredArguments` (no longer require values to be provided to non-null arguments which provide a default value).
+- Renamed `ProvidedNonNullArguments` to `ProvidedRequiredArguments`.
+  The rule no longer requires values to be provided to non-null arguments which provide a default value.
 
 Could affect projects using custom sets of validation rules.
 
@@ -638,7 +639,8 @@ new GraphQL\Language\AST\DocumentNode([
 
 ### Breaking: scalar types now throw different exceptions when parsing and serializing
 
-On invalid client input (`parseValue` and `parseLiteral`) they throw standard `GraphQL\Error\Error` but when they encounter invalid output (in `serialize`) they throw `GraphQL\Error\InvariantViolation`.
+On invalid client input (`parseValue` and `parseLiteral`) they throw standard `GraphQL\Error\Error`.
+When they encounter invalid output (in `serialize`) they throw `GraphQL\Error\InvariantViolation`.
 
 Previously they were throwing `GraphQL\Error\UserError`.
 This exception is no longer used so make sure to adjust if you were checking for this error in your custom error formatters.
@@ -694,7 +696,8 @@ Use schema [**typeLoader** option](docs/schema-definition.md#lazy-loading-of-typ
 When using the library on async platforms use separate method `GraphQL::promiseToExecute()`.
 It requires promise adapter in it's first argument and always returns a `Promise`.
 
-Old methods `GraphQL::execute` and `GraphQL::executeAndReturnResult` still work in backwards-compatible manner, but they are deprecated and will be removed eventually.
+Old methods `GraphQL::execute` and `GraphQL::executeAndReturnResult` still work in backwards-compatible manner.
+They are deprecated and will be removed eventually.
 
 Same applies to Executor: use `Executor::promiseToExecute()` vs `Executor::execute()`.
 
@@ -846,7 +849,8 @@ There are edge cases when GraphQL cannot infer some types from your schema.
 One example is when you define a field of interface type and object types implementing this interface are not referenced anywhere else.
 
 In such case object types might not be available when an interface is queried and query validation will fail.
-In that case, you need to pass the types that implement the interfaces directly to the schema, so that GraphQL knows of their existence during query validation.
+In that case, you need to pass the types that implement the interfaces directly to the schema.
+This way, GraphQL knows of their existence during query validation.
 
 For example:
 

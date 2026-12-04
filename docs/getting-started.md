@@ -18,7 +18,8 @@ For breaking changes we provide [upgrade instructions](https://github.com/webony
 
 ## Install Tools (optional)
 
-While it is possible to communicate with GraphQL API using regular HTTP tools it is way more convenient for humans to use [GraphiQL](https://github.com/graphql/graphiql) - an in-browser IDE for exploring GraphQL APIs.
+You can communicate with GraphQL API using regular HTTP tools.
+It is way more convenient for humans to use [GraphiQL](https://github.com/graphql/graphiql), an in-browser IDE for exploring GraphQL APIs.
 
 It provides syntax-highlighting, auto-completion and auto-generated documentation for GraphQL API.
 
@@ -64,7 +65,8 @@ $queryType = new ObjectType([
 
 The interesting piece here is the **resolve** option of the field definition.
 It is responsible for returning a value of our field.
-Values of **scalar** fields will be directly included in the response while values of **composite** fields (objects, interfaces, unions) will be passed down to nested field resolvers (not in this example though).
+Values of **scalar** fields will be directly included in the response.
+Values of **composite** fields (objects, interfaces, unions) will be passed down to nested field resolvers (not in this example though).
 
 Now when our type is ready, let's create a GraphQL endpoint file for it **graphql.php**:
 

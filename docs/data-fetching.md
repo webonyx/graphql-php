@@ -203,7 +203,9 @@ Consider following GraphQL query:
 
 Naive field resolution process would require up to 10 calls to the underlying data store to fetch authors for all 10 stories.
 
-**graphql-php** provides tools to mitigate this problem: it allows you to defer actual field resolution to a later stage when one batched query could be executed instead of 10 distinct queries.
+**graphql-php** provides tools to mitigate this problem.
+They allow you to defer actual field resolution to a later stage.
+Then one batched query could be executed instead of 10 distinct queries.
 
 Here is an example of **BlogStory** resolver for field **author** that uses deferring:
 
@@ -224,7 +226,8 @@ use GraphQL\Deferred;
 In this example, we fill up the buffer with 10 author ids first.
 Then **graphql-php** continues resolving other non-deferred fields until there are none of them left.
 
-After that, it calls closures wrapped by `GraphQL\Deferred` which in turn load all buffered ids once (using SQL `IN(?)`, Redis `MGET` or similar tools) and returns the final field value.
+After that, it calls closures wrapped by `GraphQL\Deferred`.
+These closures load all buffered ids once (using SQL `IN(?)`, Redis `MGET` or similar tools) and return the final field value.
 
 Originally this approach was advocated by Facebook in their [Dataloader](https://github.com/graphql/dataloader) project.
 This solution enables very interesting optimizations at no cost.

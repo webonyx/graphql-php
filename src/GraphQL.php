@@ -62,7 +62,8 @@ class GraphQL
      * validationRules:
      *    A set of rules for query validation step.
      *    Default value is all available rules.
-     *    Empty array would allow to skip query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution)
+     *    Empty array would allow to skip query validation.
+     *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
      * executionOptions:
      *    Options for the execution step, see ExecutionOptions in Executor.
      *
