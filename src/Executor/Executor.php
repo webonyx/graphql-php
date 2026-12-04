@@ -18,7 +18,14 @@ use GraphQL\Utils\Utils;
  *
  * @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
  * @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
- * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable): ExecutorImplementation
+ * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
+ * @phpstan-type ExecutionOptions array{
+ *   maxCoercionErrors?: int,
+ * }
+ *
+ * - **maxCoercionErrors**:
+ *   Variable coercion aborts with an additional error once it finds more errors than this.
+ *   Defaults to 50.
  *
  * @see \GraphQL\Tests\Executor\ExecutorTest
  */
@@ -94,6 +101,7 @@ class Executor
 
     /**
      * Set a custom executor implementation factory.
+     * It receives the execution options as its last argument.
      *
      * @phpstan-param ImplementationFactory $implementationFactory
      */
@@ -113,6 +121,7 @@ class Executor
      * @param array<string, mixed>|null $variableValues
      *
      * @phpstan-param FieldResolver|null $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      *
      * @api
      *
@@ -125,7 +134,8 @@ class Executor
         $contextValue = null,
         ?array $variableValues = null,
         ?string $operationName = null,
-        ?callable $fieldResolver = null
+        ?callable $fieldResolver = null,
+        array $options = []
     ): ExecutionResult {
         $promiseAdapter = new SyncPromiseAdapter();
 
@@ -137,7 +147,9 @@ class Executor
             $contextValue,
             $variableValues,
             $operationName,
-            $fieldResolver
+            $fieldResolver,
+            null,
+            $options
         );
 
         return $promiseAdapter->wait($result);
@@ -155,6 +167,7 @@ class Executor
      *
      * @phpstan-param FieldResolver|null $fieldResolver
      * @phpstan-param ArgsMapper|null $argsMapper
+     * @phpstan-param ExecutionOptions $options
      *
      * @api
      */
@@ -167,7 +180,8 @@ class Executor
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?callable $argsMapper = null
+        ?callable $argsMapper = null,
+        array $options = []
     ): Promise {
         $executor = (self::$implementationFactory)(
             $promiseAdapter,
@@ -179,6 +193,7 @@ class Executor
             $operationName,
             $fieldResolver ?? self::$defaultFieldResolver,
             $argsMapper ?? self::$defaultArgsMapper,
+            $options,
         );
 
         return $executor->doExecute();

@@ -1,13 +1,13 @@
 <?php declare(strict_types=1);
 
-return static function (Rector\Config\RectorConfig $rectorConfig): void {
-    $rectorConfig->sets([
+return Rector\Config\RectorConfig::configure()
+    ->withSets([
         Rector\Set\ValueObject\SetList::CODE_QUALITY,
         Rector\Set\ValueObject\SetList::DEAD_CODE,
         Rector\PHPUnit\Set\PHPUnitSetList::PHPUNIT_CODE_QUALITY,
         Rector\PHPUnit\Set\PHPUnitSetList::COMPOSER_BASED,
-    ]);
-    $rectorConfig->skip([
+    ])
+    ->withSkip([
         Rector\CodeQuality\Rector\Isset_\IssetOnPropertyObjectToPropertyExistsRector::class, // isset() is nice when moving towards typed properties
         Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class, // Unnecessarily complex with PHPStan
         Rector\CodeQuality\Rector\ClassMethod\LocallyCalledStaticMethodToNonStaticRector::class, // static methods are fine
@@ -29,8 +29,8 @@ return static function (Rector\Config\RectorConfig $rectorConfig): void {
             __DIR__ . '/tests/TestCaseBase.php', // Array output may differ between tested PHP versions, assertEquals smooths over this
         ],
         Rector\PHPUnit\PHPUnit60\Rector\ClassMethod\AddDoesNotPerformAssertionToNonAssertingTestRector::class, // False-positive
-    ]);
-    $rectorConfig->paths([
+    ])
+    ->withPaths([
         __DIR__ . '/examples',
         __DIR__ . '/phpstan',
         __DIR__ . '/src',
@@ -38,6 +38,5 @@ return static function (Rector\Config\RectorConfig $rectorConfig): void {
         __DIR__ . '/php-cs-fixer/config.php',
         __DIR__ . '/generate-class-reference.php',
         __DIR__ . '/rector.php',
-    ]);
-    $rectorConfig->phpstanConfig(__DIR__ . '/phpstan.neon');
-};
+    ])
+    ->withPHPStanConfigs([__DIR__ . '/phpstan.neon']);

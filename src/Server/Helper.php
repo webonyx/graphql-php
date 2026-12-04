@@ -12,6 +12,7 @@ use GraphQL\Executor\Promise\Promise;
 use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\GraphQL;
 use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Server\Exception\BatchedQueriesAreNotSupported;
 use GraphQL\Server\Exception\CannotParseJsonBody;
@@ -284,7 +285,7 @@ class Helper
                 $doc = Parser::parse($doc);
             }
 
-            $operationAST = AST::getOperationAST($doc, $op->operation);
+            $operationAST = $this->findUnambiguousOperation($doc, $op->operation);
 
             if ($operationAST === null) {
                 throw new FailedToDetermineOperationType('Failed to determine operation type');
@@ -304,7 +305,8 @@ class Helper
                 $op->variables,
                 $op->operation,
                 $config->getFieldResolver(),
-                $this->resolveValidationRules($config, $op, $doc, $operationType)
+                $this->resolveValidationRules($config, $op, $doc, $operationType),
+                $config->getExecutionOptions()
             );
         } catch (RequestError $e) {
             $result = $promiseAdapter->createFulfilled(
@@ -355,6 +357,29 @@ class Helper
         }
 
         return $source;
+    }
+
+    protected function findUnambiguousOperation(DocumentNode $document, ?string $operationName): ?OperationDefinitionNode
+    {
+        if ($operationName === null) {
+            return AST::getOperationAST($document);
+        }
+
+        $operation = null;
+        foreach ($document->definitions as $definition) {
+            if ($definition instanceof OperationDefinitionNode
+                && $definition->name !== null
+                && $definition->name->value === $operationName
+            ) {
+                if ($operation !== null) {
+                    return null;
+                }
+
+                $operation = $definition;
+            }
+        }
+
+        return $operation;
     }
 
     /** @return array<mixed>|null */
@@ -490,7 +515,7 @@ class Helper
             }
         }
 
-        parse_str(html_entity_decode($request->getUri()->getQuery()), $queryParams);
+        parse_str(html_entity_decode($request->getUri()->getQuery(), ENT_QUOTES | ENT_HTML401, 'UTF-8'), $queryParams);
 
         return $this->parseRequestParams(
             $request->getMethod(),

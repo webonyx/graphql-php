@@ -38,6 +38,7 @@ use GraphQL\Utils\Utils;
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type Path from ResolveInfo
  * @phpstan-import-type ArgsMapper from Executor
+ * @phpstan-import-type ExecutionOptions from Executor
  *
  * @phpstan-type Fields \ArrayObject<string, \ArrayObject<int, FieldNode>>
  */
@@ -93,6 +94,7 @@ class ReferenceExecutor implements ExecutorImplementation
      *
      * @phpstan-param FieldResolver $fieldResolver
      * @phpstan-param ArgsMapper $argsMapper
+     * @phpstan-param ExecutionOptions $options
      *
      * @throws \Exception
      */
@@ -105,7 +107,8 @@ class ReferenceExecutor implements ExecutorImplementation
         array $variableValues,
         ?string $operationName,
         callable $fieldResolver,
-        ?callable $argsMapper = null // TODO make non-optional in next major release
+        ?callable $argsMapper = null, // TODO make non-optional in next major release
+        array $options = []
     ): ExecutorImplementation {
         $exeContext = static::buildExecutionContext(
             $schema,
@@ -117,6 +120,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
+            $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
         );
 
         if (is_array($exeContext)) {
@@ -152,7 +156,8 @@ class ReferenceExecutor implements ExecutorImplementation
         ?string $operationName,
         callable $fieldResolver,
         callable $argsMapper,
-        PromiseAdapter $promiseAdapter
+        PromiseAdapter $promiseAdapter,
+        int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS
     ) {
         /** @var list<Error> $errors */
         $errors = [];
@@ -203,7 +208,8 @@ class ReferenceExecutor implements ExecutorImplementation
             [$coercionErrors, $coercedVariableValues] = Values::getVariableValues(
                 $schema,
                 $operation->variableDefinitions,
-                $rawVariableValues
+                $rawVariableValues,
+                $maxCoercionErrors
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;
@@ -229,7 +235,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $errors,
             $fieldResolver,
             $argsMapper,
-            $promiseAdapter
+            $promiseAdapter,
+            $rawVariableValues
         );
     }
 
@@ -295,8 +302,6 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function executeOperation(OperationDefinitionNode $operation, $rootValue)
     {
-        $type = $this->getOperationRootType($this->exeContext->schema, $operation);
-        $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
         $path = [];
         $unaliasedPath = [];
         // Errors from sub-fields of a NonNull type may propagate to the top level,
@@ -305,6 +310,8 @@ class ReferenceExecutor implements ExecutorImplementation
         //
         // Similar to completeValueCatchingError.
         try {
+            $type = $this->getOperationRootType($this->exeContext->schema, $operation);
+            $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
             $result = $operation->operation === 'mutation'
                 ? $this->executeFieldsSerially($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue)
                 : $this->executeFields($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue);
@@ -640,7 +647,8 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->rootValue,
             $exeContext->operation,
             $exeContext->variableValues,
-            $unaliasedPath
+            $unaliasedPath,
+            $exeContext->rawVariableValues
         );
 
         $resolveFn = $fieldDef->resolveFn

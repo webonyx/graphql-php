@@ -34,6 +34,88 @@ $ast = Parser::parse($source, ['recursionLimit' => 0]);
 The limit is shared across all recursive entry points (`parseSelectionSet`, `parseValueLiteral`, `parseTypeReference`).
 When exceeded, the parser throws a `SyntaxError` before the PHP stack overflows.
 
+## Parser Token Limit
+
+Parser CPU and memory usage scales linearly with the number of tokens in a document.
+Parsing happens before validation, so even an invalid document can use a lot of resources.
+
+By default, the parser accepts documents of any size.
+Limit the number of tokens through the `maxTokens` parser option:
+
+```php
+use GraphQL\Language\Parser;
+
+$ast = Parser::parse($source, ['maxTokens' => 2000]);
+```
+
+When exceeded, the parser throws a `SyntaxError`.
+`GraphQL::executeQuery()` parses without options, so parse the document yourself and pass the resulting `DocumentNode`.
+`StandardServer` offers no way to set parser options.
+
+## Validation Error Limit
+
+Each validation error uses memory, so a document with many invalid fields can exhaust it.
+By default, validation aborts after 100 errors and adds the error `Too many validation errors, error limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply this default.
+To change the limit, validate the document yourself with the `maxErrors` option:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxErrors' => 50]);
+```
+
+## Validation Fragment Work Limit
+
+Documents that reuse fragments across many operations make validation walk the same fragments again and again.
+Validation counts this work and aborts once the work exceeds 50000, adding the error `Fragment work limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply this default.
+To raise the limit, for example to validate a whole persisted query store at once, validate the document yourself with the `maxFragmentWork` option:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxFragmentWork' => 200000]);
+```
+
+## Field Comparison Work Limit
+
+To check that fields with the same response name can merge, validation compares pairs of fields and fragments, which grows quadratically with the document.
+Validation counts this work and aborts once the work exceeds 1000000, adding the error `Field comparison work limit reached. Validation aborted.`.
+It also aborts after 100 conflicting fields, adding the error `Field conflict limit reached. Validation aborted.`.
+`GraphQL::executeQuery()` and `StandardServer` apply these defaults.
+To change the limits, for example to accept documents that spread many fragments into each other, validate the document yourself with the `maxFieldComparisonWork` and `maxFieldConflicts` options:
+
+```php
+use GraphQL\Validator\DocumentValidator;
+
+$errors = DocumentValidator::validate($schema, $documentNode, null, null, [
+    'maxFieldComparisonWork' => 2000000,
+    'maxFieldConflicts' => 50,
+]);
+```
+
+Comparisons nested deeper than 256 levels abort with `Field comparison depth limit reached. Validation aborted.`.
+
+## Variable Coercion Error Limit
+
+Each variable coercion error uses memory, so a variables payload with many invalid values can exhaust it.
+By default, coercion aborts after 50 errors and adds the error `Too many errors processing variables, error limit reached. Execution aborted.`.
+Each error message prints the invalid value in front of the reason, cut to 1000 characters.
+The reason of a scalar or enum error still names the value in full.
+To change the limit, pass the `maxCoercionErrors` execution option:
+
+```php
+use GraphQL\GraphQL;
+use GraphQL\Server\ServerConfig;
+
+GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null, ['maxCoercionErrors' => 20]);
+
+ServerConfig::create()->setExecutionOptions(['maxCoercionErrors' => 20]);
+```
+
+`GraphQL::executeQuery()` and `StandardServer` also apply the limit to the variable coercion of the `QueryComplexity` rule.
+
 ## Query Complexity Analysis
 
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
@@ -81,6 +163,10 @@ $type = new ObjectType([
     ]
 ]);
 ```
+
+The rule does not call the **complexity** function when `$childrenComplexity` already exceeds the maximum, the query is rejected anyway.
+The rule counts a negative result as 0.
+The function must return an `int` for every `$childrenComplexity` up to the maximum and every argument a client can send, for example by limiting `limit` to a range where the product does not overflow.
 
 ## Limiting Query Depth
 

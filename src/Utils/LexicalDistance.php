@@ -25,18 +25,20 @@ class LexicalDistance
 
     private string $inputLowerCase;
 
+    private int $inputLength;
+
     /**
      * List of char codes in the input string.
      *
-     * @var array<int>
+     * @var array<int>|null
      */
-    private array $inputArray;
+    private ?array $inputArray = null;
 
     public function __construct(string $input)
     {
         $this->input = $input;
         $this->inputLowerCase = strtolower($input);
-        $this->inputArray = self::stringToArray($this->inputLowerCase);
+        $this->inputLength = mb_strlen($this->inputLowerCase, 'UTF-8');
     }
 
     public function measure(string $option, float $threshold): ?int
@@ -52,6 +54,12 @@ class LexicalDistance
             return 1;
         }
 
+        $lengthDifference = abs(mb_strlen($optionLowerCase, 'UTF-8') - $this->inputLength);
+        if ($lengthDifference > $threshold) {
+            return null;
+        }
+
+        $this->inputArray ??= self::stringToArray($this->inputLowerCase);
         $a = self::stringToArray($optionLowerCase);
         $b = $this->inputArray;
 
@@ -63,10 +71,6 @@ class LexicalDistance
 
         $aLength = count($a);
         $bLength = count($b);
-
-        if ($aLength - $bLength > $threshold) {
-            return null;
-        }
 
         /** @var array<array<int>> $rows */
         $rows = [];
@@ -120,8 +124,8 @@ class LexicalDistance
     private static function stringToArray(string $str): array
     {
         $array = [];
-        foreach (mb_str_split($str) as $char) {
-            $array[] = mb_ord($char);
+        foreach (mb_str_split($str, 1, 'UTF-8') as $char) {
+            $array[] = mb_ord($char, 'UTF-8');
         }
 
         return $array;

@@ -527,7 +527,7 @@ class SchemaExtender
                 'resolve' => $field->resolveFn,
                 'argsMapper' => $field->argsMapper,
                 'astNode' => $field->astNode,
-            ];
+            ] + $field->config;
         }
 
         if (isset($this->typeExtensionsMap[$type->name])) {

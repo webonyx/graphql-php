@@ -6,7 +6,6 @@ use GraphQL\Executor\ExecutionResult;
 use GraphQL\Language\Source;
 use GraphQL\Language\SourceLocation;
 use GraphQL\Type\Definition\Type;
-use GraphQL\Utils\Utils;
 use PHPUnit\Framework\Test;
 
 /**
@@ -86,18 +85,28 @@ class FormattedError
         $nextLineNum = (string) ($contextLine + 1);
         $padLen = strlen($nextLineNum);
 
-        $lines = Utils::splitLines($source->body);
-        $lines[0] = self::spaces($source->locationOffset->column - 1) . $lines[0];
+        $previousLineText = $line >= 2 ? self::lineText($source, $line - 1) : null;
+        $lineText = self::lineText($source, $line) ?? '';
+        $nextLineText = self::lineText($source, $line + 1);
 
         $outputLines = [
             "{$source->name} ({$contextLine}:{$contextColumn})",
-            $line >= 2 ? (self::leftPad($padLen, $prevLineNum) . ': ' . $lines[$line - 2]) : null,
-            self::leftPad($padLen, $lineNum) . ': ' . $lines[$line - 1],
+            $previousLineText !== null ? (self::leftPad($padLen, $prevLineNum) . ': ' . $previousLineText) : null,
+            self::leftPad($padLen, $lineNum) . ': ' . $lineText,
             self::spaces(2 + $padLen + $contextColumn - 1) . '^',
-            $line < count($lines) ? self::leftPad($padLen, $nextLineNum) . ': ' . $lines[$line] : null,
+            $nextLineText !== null ? self::leftPad($padLen, $nextLineNum) . ': ' . $nextLineText : null,
         ];
 
         return implode("\n", array_filter($outputLines));
+    }
+
+    protected static function lineText(Source $source, int $line): ?string
+    {
+        $text = $source->getLine($line);
+
+        return $line === 1 && $text !== null
+            ? self::spaces($source->locationOffset->column - 1) . $text
+            : $text;
     }
 
     private static function getColumnOffset(Source $source, SourceLocation $location): int
@@ -114,7 +123,7 @@ class FormattedError
 
     private static function leftPad(int $length, string $str): string
     {
-        return self::spaces($length - mb_strlen($str)) . $str;
+        return self::spaces($length - mb_strlen($str, 'UTF-8')) . $str;
     }
 
     /**

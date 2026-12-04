@@ -77,6 +77,16 @@ final class QueryExecutionTest extends ServerTestCase
         return $result;
     }
 
+    public function testPassesExecutionOptions(): void
+    {
+        $this->config->setExecutionOptions(['maxCoercionErrors' => 1]);
+
+        $result = $this->executeQuery('query($a: String!, $b: String!) { a: fieldWithArg(arg: $a) b: fieldWithArg(arg: $b) }');
+
+        self::assertCount(2, $result->errors);
+        self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
+    }
+
     public function testReturnsSyntaxErrors(): void
     {
         $query = '{f1';
@@ -364,6 +374,46 @@ final class QueryExecutionTest extends ServerTestCase
 
         $result = $this->executeQuery($mutation, null, true);
         self::assertSame($expected, $result->toArray());
+    }
+
+    /** @dataProvider readonlyModes */
+    public function testRejectsDuplicateOperationNamesWithoutValidation(bool $readonly): void
+    {
+        $mutationExecuted = false;
+        $this->config
+            ->setValidationRules([])
+            ->setRootValue([
+                'm1' => static function () use (&$mutationExecuted): array {
+                    $mutationExecuted = true;
+
+                    return ['result' => 'executed'];
+                },
+            ]);
+
+        $op = OperationParams::create(
+            [
+                'query' => 'query A { f1 } mutation A { m1 { result } }',
+                'operationName' => 'A',
+            ],
+            $readonly
+        );
+        $result = (new Helper())->executeOperation($this->config, $op);
+        self::assertInstanceOf(ExecutionResult::class, $result);
+
+        $expected = [
+            'errors' => [
+                ['message' => 'Failed to determine operation type'],
+            ],
+        ];
+        self::assertSame($expected, $result->toArray());
+        self::assertFalse($mutationExecuted);
+    }
+
+    /** @return iterable<array{bool}> */
+    public static function readonlyModes(): iterable
+    {
+        yield 'GET' => [true];
+        yield 'POST' => [false];
     }
 
     public function testAllowsPersistedQueries(): void

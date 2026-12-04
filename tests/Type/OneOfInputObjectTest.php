@@ -228,24 +228,24 @@ final class OneOfInputObjectTest extends TestCaseBase
         ]);
 
         // Test valid input (exactly one field)
-        $validResult = Value::coerceInputValue(['stringField' => 'test'], $oneOfType);
+        $validResult = Value::coerceInputValue(['stringField' => 'test'], $oneOfType, null, null, PHP_INT_MAX);
         self::assertNull($validResult['errors']);
         self::assertEquals(['stringField' => 'test'], $validResult['value']);
 
         // Test invalid input (no fields)
-        $noFieldsResult = Value::coerceInputValue([], $oneOfType);
+        $noFieldsResult = Value::coerceInputValue([], $oneOfType, null, null, PHP_INT_MAX);
         self::assertNotNull($noFieldsResult['errors']);
         self::assertCount(1, $noFieldsResult['errors']);
         self::assertEquals('OneOf input object "OneOfInput" must specify exactly one field.', $noFieldsResult['errors'][0]->getMessage());
 
         // Test invalid input (multiple fields)
-        $multipleFieldsResult = Value::coerceInputValue(['stringField' => 'test', 'intField' => 42], $oneOfType);
+        $multipleFieldsResult = Value::coerceInputValue(['stringField' => 'test', 'intField' => 42], $oneOfType, null, null, PHP_INT_MAX);
         self::assertNotNull($multipleFieldsResult['errors']);
         self::assertCount(1, $multipleFieldsResult['errors']);
         self::assertEquals('OneOf input object "OneOfInput" must specify exactly one field.', $multipleFieldsResult['errors'][0]->getMessage());
 
         // Test invalid input (null field value)
-        $nullFieldResult = Value::coerceInputValue(['stringField' => null], $oneOfType);
+        $nullFieldResult = Value::coerceInputValue(['stringField' => null], $oneOfType, null, null, PHP_INT_MAX);
         self::assertNotNull($nullFieldResult['errors']);
         self::assertCount(1, $nullFieldResult['errors']);
         self::assertEquals('OneOf input object "OneOfInput" field "stringField" must be non-null.', $nullFieldResult['errors'][0]->getMessage());
@@ -305,7 +305,7 @@ final class OneOfInputObjectTest extends TestCaseBase
             'isOneOf' => true,
         ]);
 
-        $result = Value::coerceInputValue(['stringField' => 'test', 'intField' => null], $oneOfType);
+        $result = Value::coerceInputValue(['stringField' => 'test', 'intField' => null], $oneOfType, null, null, PHP_INT_MAX);
         self::assertNotNull($result['errors']);
         self::assertCount(1, $result['errors']);
         self::assertEquals('OneOf input object "OneOfInput" must specify exactly one field.', $result['errors'][0]->getMessage());
