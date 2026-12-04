@@ -56,6 +56,6 @@ graphql-js mirrors this layout:
 
 Read:
 
-- [Testing](CONTRIBUTING.md#testing) before porting a test from graphql-js
+- [Testing](CONTRIBUTING.md#testing) before writing or porting a test
 - [Running Benchmarks](CONTRIBUTING.md#running-benchmarks) when `Count benchmark instructions` fails
 - [Release a New Version](CONTRIBUTING.md#release-a-new-version) before merging a PR or landing an advisory fork
