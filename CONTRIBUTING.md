@@ -42,7 +42,7 @@ Release each merged pull request:
 2. Pull master.
 3. Add a section for the new version to [`CHANGELOG.md`](CHANGELOG.md) with the entries of the `## Changelog` section of the pull request description, each ending with the pull request URL.
 4. Commit and push it to master.
-5. Create the release with that section as its notes: `gh release create vX.Y.Z --repo=webonyx/graphql-php --title=vX.Y.Z --notes=<section>`.
+5. Create the release with that section as its notes: `gh release create vX.Y.Z --repo=webonyx/graphql-php --title=vX.Y.Z --notes="<section>"`.
 6. Thank the author on the pull request and link the release: `gh pr comment <number> --repo=webonyx/graphql-php --body="Thanks @<author>! Released as [vX.Y.Z](<url>)."`.
 
 A fix in a private security advisory fork (`webonyx/graphql-php-ghsa-*`) lands differently:
