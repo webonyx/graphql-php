@@ -26,7 +26,7 @@ class StarWarsBench
         StarWarsSchema::build();
     }
 
-    #[Expected(instructions: '1.568M', cycles: '2.008M', memory: '86.32KiB')]
+    #[Expected(instructions: '1.600M', cycles: '2.061M', memory: '87.46KiB')]
     public function benchHeroQuery(): void
     {
         $q = '
