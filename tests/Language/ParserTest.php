@@ -497,6 +497,12 @@ GRAPHQL
         Parser::parse($source);
     }
 
+    public function testRejectsFragmentDefinedVariablesWhenExperimentalFragmentVariablesIsFalse(): void
+    {
+        $this->expectException(SyntaxError::class);
+        Parser::parse('fragment a($v: Boolean = false) on t { f(v: $v) }', ['experimentalFragmentVariables' => false]);
+    }
+
     // Describe: parseValue
 
     /** @see it('contains location information that only stringifys start/end') */

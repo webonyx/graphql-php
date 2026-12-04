@@ -364,7 +364,7 @@ class Parser
         $this->noLocation = $options['noLocation'] ?? false;
         $this->allowLegacySDLEmptyFields = $options['allowLegacySDLEmptyFields'] ?? false;
         $this->allowLegacySDLImplementsInterfaces = $options['allowLegacySDLImplementsInterfaces'] ?? false;
-        $this->experimentalFragmentVariables = isset($options['experimentalFragmentVariables']);
+        $this->experimentalFragmentVariables = $options['experimentalFragmentVariables'] ?? false;
         $this->recursionLimit = $options['recursionLimit'] ?? self::DEFAULT_RECURSION_LIMIT;
         $this->maxTokens = $options['maxTokens'] ?? null;
     }
