@@ -439,8 +439,7 @@ SDL;
         $vegetables = $clientFoodEnum->getValue('VEGETABLES');
         self::assertInstanceOf(EnumValueDefinition::class, $vegetables);
 
-        // Client types do not get server-only values, so `value` mirrors `name`,
-        // rather than using the integers defined in the "server" schema.
+        // Client types do not get server-only values, so `value` mirrors `name`, rather than using the integers defined in the "server" schema.
         self::assertSame('VEGETABLES', $vegetables->value);
         self::assertSame('Foods that are vegetables', $vegetables->description);
         self::assertFalse($vegetables->isDeprecated());

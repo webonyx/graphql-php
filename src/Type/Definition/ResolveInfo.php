@@ -17,7 +17,8 @@ use GraphQL\Type\Schema;
 /**
  * Structure containing information useful for field resolution process.
  *
- * Passed as 4th argument to every field resolver. See [docs on field resolving (data fetching)](data-fetching.md).
+ * Passed as 4th argument to every field resolver.
+ * See [docs on field resolving (data fetching)](data-fetching.md).
  *
  * @phpstan-import-type QueryPlanOptions from QueryPlan
  *
@@ -77,7 +78,8 @@ class ResolveInfo
     public ObjectType $parentType;
 
     /**
-     * Path to this field from the very root value. When fields are aliased, the path includes aliases.
+     * Path to this field from the very root value.
+     * When fields are aliased, the path includes aliases.
      *
      * @api
      *
@@ -88,7 +90,8 @@ class ResolveInfo
     public array $path;
 
     /**
-     * Path to this field from the very root value. This will never include aliases.
+     * Path to this field from the very root value.
+     * This will never include aliases.
      *
      * @api
      *
@@ -217,8 +220,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1,
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1, this method will return:
      * [
      *     'id' => true,
      *     'nested' => [
@@ -265,8 +267,10 @@ class ResolveInfo
      * For each of those selections, you can find the following keys:
      * - "args" contains the passed arguments for this field/alias (not on an union inline fragment)
      * - "type" contains the related Type instance found (will be the same for all aliases of a field)
-     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType). The structure is recursive from here.
-     * - "unions" contains potential object types contained in an UnionType (only on UnionType). The structure is recursive from here and will go through the selectionSet of the object types.
+     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType).
+     *   The structure is recursive from here.
+     * - "unions" contains potential object types contained in an UnionType (only on UnionType).
+     *   The structure is recursive from here and will go through the selectionSet of the object types.
      *
      * Example:
      * {
@@ -290,10 +294,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution,
-     * $depth === 1,
-     * and fields "nested" represents an ObjectType named "Nested",
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, $depth === 1, and fields "nested" represents an ObjectType named "Nested", this method will return:
      * [
      *     'id' => [
      *         'id' => [

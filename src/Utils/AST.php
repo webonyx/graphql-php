@@ -62,8 +62,7 @@ class AST
      * ]);
      * ```
      *
-     * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList`
-     * returning instances of `StringValueNode` on access.
+     * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList` returning instances of `StringValueNode` on access.
      *
      * This is a reverse operation for AST::toArray($node)
      *
@@ -126,8 +125,7 @@ class AST
     /**
      * Produces a GraphQL Value AST given a PHP value.
      *
-     * Optionally, a GraphQL type may be provided, which will be used to
-     * disambiguate between value primitives.
+     * Optionally, a GraphQL type may be provided, which will be used to disambiguate between value primitives.
      *
      * | PHP Value     | GraphQL Value        |
      * | ------------- | -------------------- |
@@ -169,8 +167,8 @@ class AST
             return new NullValueNode([]);
         }
 
-        // Convert PHP iterables to GraphQL list. If the GraphQLType is a list, but
-        // the value is not an array, convert the value using the list's item type.
+        // Convert PHP iterables to GraphQL list.
+        // If the GraphQLType is a list, but the value is not an array, convert the value using the list's item type.
         if ($type instanceof ListOfType) {
             $itemType = $type->getWrappedType();
             assert($itemType instanceof InputType, 'proven by schema validation');
@@ -190,8 +188,7 @@ class AST
             return self::astFromValue($value, $itemType);
         }
 
-        // Populate the fields of the input object by creating ASTs from each value
-        // in the PHP object according to the fields in the input type.
+        // Populate the fields of the input object by creating ASTs from each value in the PHP object according to the fields in the input type.
         if ($type instanceof InputObjectType) {
             $isArray = is_array($value);
             $isArrayLike = $isArray || $value instanceof \ArrayAccess;
@@ -206,8 +203,7 @@ class AST
                     ? $value[$fieldName] ?? null
                     : $value->{$fieldName} ?? null;
 
-                // Have to check additionally if key exists, since we differentiate between
-                // "no key" and "value is null":
+                // Have to check additionally if key exists, since we differentiate between "no key" and "value is null":
                 if ($fieldValue !== null) {
                     $fieldExists = true;
                 } elseif ($isArray) {
@@ -239,8 +235,7 @@ class AST
 
         assert($type instanceof LeafType, 'other options were exhausted');
 
-        // Since value is an internally represented value, it must be serialized
-        // to an externally represented value before converting into an AST.
+        // Since value is an internally represented value, it must be serialized to an externally represented value before converting into an AST.
         $serialized = $type->serialize($value);
 
         // Others serialize based on their corresponding PHP scalar types.
@@ -287,8 +282,7 @@ class AST
                 return new IntValueNode(['value' => $serialized]);
             }
 
-            // Use json_encode, which uses the same string encoding as GraphQL,
-            // then remove the quotes.
+            // Use json_encode, which uses the same string encoding as GraphQL, then remove the quotes.
             return new StringValueNode(['value' => $serialized]);
         }
 
@@ -299,11 +293,9 @@ class AST
     /**
      * Produces a PHP value given a GraphQL Value AST.
      *
-     * A GraphQL type must be provided, which will be used to interpret different
-     * GraphQL Value literals.
+     * A GraphQL type must be provided, which will be used to interpret different GraphQL Value literals.
      *
-     * Returns `null` when the value could not be validly coerced according to
-     * the provided type.
+     * Returns `null` when the value could not be validly coerced according to the provided type.
      *
      * | GraphQL Value        | PHP Value     |
      * | -------------------- | ------------- |
@@ -357,8 +349,7 @@ class AST
             }
 
             // Note: This does no further checking that this variable is correct.
-            // This assumes that this query has been validated and the variable
-            // usage here is of the correct type.
+            // This assumes that this query has been validated and the variable usage here is of the correct type.
             return $variables[$variableName];
         }
 
@@ -370,8 +361,7 @@ class AST
                 $itemNodes = $valueNode->values;
                 foreach ($itemNodes as $itemNode) {
                     if (self::isMissingVariable($itemNode, $variables)) {
-                        // If an array contains a missing variable, it is either coerced to
-                        // null or if the item type is non-null, it considered invalid.
+                        // If an array contains a missing variable, it is either coerced to null or if the item type is non-null, it considered invalid.
                         if ($itemType instanceof NonNull) {
                             // Invalid: intentionally return no value.
                             return $undefined;
@@ -459,9 +449,8 @@ class AST
         assert($type instanceof ScalarType, 'only remaining option');
         $typeName = $type->name;
 
-        // Account for type loader returning a different scalar instance than
-        // the built-in singleton used in field definitions. Resolve the actual
-        // type from the schema to ensure the correct parseLiteral() is called.
+        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
+        // Resolve the actual type from the schema to ensure the correct parseLiteral() is called.
         if ($schema !== null && Type::isBuiltInScalarName($typeName)) {
             $schemaType = $schema->getType($typeName);
             assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$typeName}\".");
@@ -469,8 +458,7 @@ class AST
         }
 
         // Scalars fulfill parsing a literal value via parseLiteral().
-        // Invalid values represent a failure to parse correctly, in which case
-        // no value is returned.
+        // Invalid values represent a failure to parse correctly, in which case no value is returned.
         try {
             return $type->parseLiteral($valueNode, $variables);
         } catch (\Throwable $error) {
@@ -479,8 +467,7 @@ class AST
     }
 
     /**
-     * Returns true if the provided valueNode is a variable which is not defined
-     * in the set of variables.
+     * Returns true if the provided valueNode is a variable which is not defined in the set of variables.
      *
      * @param ValueNode&Node $valueNode
      * @param array<string, mixed>|null $variables
@@ -494,8 +481,8 @@ class AST
     /**
      * Produces a PHP value given a GraphQL Value AST.
      *
-     * Unlike `valueFromAST()`, no type is provided. The resulting PHP value
-     * will reflect the provided GraphQL value AST.
+     * Unlike `valueFromAST()`, no type is provided.
+     * The resulting PHP value will reflect the provided GraphQL value AST.
      *
      * | GraphQL Value        | PHP Value     |
      * | -------------------- | ------------- |
@@ -624,9 +611,7 @@ class AST
     }
 
     /**
-     * Provided a collection of ASTs, presumably each from different files,
-     * concatenate the ASTs together into batched AST, useful for validating many
-     * GraphQL source files which together represent one conceptual application.
+     * Provided a collection of ASTs, presumably each from different files, concatenate the ASTs together into batched AST, useful for validating many GraphQL source files which together represent one conceptual application.
      *
      * @param array<DocumentNode> $documents
      *

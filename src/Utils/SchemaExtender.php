@@ -159,8 +159,7 @@ class SchemaExtender
 
         $types = [];
 
-        // Iterate through all types, getting the type definition for each, ensuring
-        // that any type not directly referenced by a field will get created.
+        // Iterate through all types, getting the type definition for each, ensuring that any type not directly referenced by a field will get created.
         foreach ($schema->getTypeMap() as $type) {
             $types[] = $this->extendNamedType($type);
         }

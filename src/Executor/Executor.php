@@ -160,8 +160,7 @@ class Executor
     }
 
     /**
-     * Same as execute(), but requires promise adapter and returns a promise which is always
-     * fulfilled with an instance of ExecutionResult and never rejected.
+     * Same as execute(), but requires promise adapter and returns a promise which is always fulfilled with an instance of ExecutionResult and never rejected.
      *
      * Useful for async PHP platforms.
      *
@@ -204,10 +203,7 @@ class Executor
     }
 
     /**
-     * If a resolve function is not given, then a default resolve behavior is used
-     * which takes the property of the root value of the same name as the field
-     * and returns it as the result, or if it's a function, returns the result
-     * of calling that function while passing along args and context.
+     * If a resolve function is not given, then a default resolve behavior is used which takes the property of the root value of the same name as the field and returns it as the result, or if it's a function, returns the result of calling that function while passing along args and context.
      *
      * @param mixed $objectLikeValue
      * @param array<string, mixed> $args

@@ -5,7 +5,8 @@ namespace GraphQL\Utils;
 /**
  * Similar to PHP array, but allows any type of data to act as key (including arrays, objects, scalars).
  *
- * When storing array as key, access and modification is O(N). Avoid if possible.
+ * When storing array as key, access and modification is O(N).
+ * Avoid if possible.
  *
  * @template TValue of mixed
  *

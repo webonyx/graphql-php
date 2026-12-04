@@ -11,9 +11,7 @@ use GraphQL\Utils\Utils;
 /**
  * Utility for efficient AST traversal and modification.
  *
- * `visit()` will walk through an AST using a depth first traversal, calling
- * the visitor's enter function at each node in the traversal, and calling the
- * leave function after visiting that node and all of its child nodes.
+ * `visit()` will walk through an AST using a depth first traversal, calling the visitor's enter function at each node in the traversal, and calling the leave function after visiting that node and all of its child nodes.
  *
  * By returning different values from the `enter` and `leave` functions, the behavior of the visitor can be altered.
  *
@@ -23,9 +21,7 @@ use GraphQL\Utils\Utils;
  * - `Visitor::removeNode()`: remove the current node
  * - return any other value: replace this node with the returned value
  *
- * When using `visit()` to edit an AST, the original AST will not be modified, and
- * a new version of the AST with the changes applied will be returned from the
- * visit function.
+ * When using `visit()` to edit an AST, the original AST will not be modified, and a new version of the AST with the changes applied will be returned from the visit function.
  *
  * ```php
  * $editedAST = Visitor::visit($ast, [
@@ -38,10 +34,7 @@ use GraphQL\Utils\Utils;
  * ]);
  * ```
  *
- * Alternatively to providing `enter` and `leave` functions, a visitor can
- * instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind),
- * or enter/leave visitors at a named key, leading to four permutations of
- * visitor API:
+ * Alternatively to providing `enter` and `leave` functions, a visitor can instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind), or enter/leave visitors at a named key, leading to four permutations of visitor API:
  *
  * 1. Named visitors triggered when entering a node a specific kind.
  *
@@ -53,8 +46,7 @@ use GraphQL\Utils\Utils;
  *    ]);
  *    ```
  *
- * 2. Named visitors that trigger upon entering and leaving a node of
- *    a specific kind.
+ * 2. Named visitors that trigger upon entering and leaving a node of a specific kind.
  *
  *    ```php
  *    Visitor::visit($ast, [
@@ -119,8 +111,7 @@ class Visitor
         NodeKind::INLINE_FRAGMENT => ['typeCondition', 'directives', 'selectionSet'],
         NodeKind::FRAGMENT_DEFINITION => [
             'name',
-            // Note: fragment variable definitions are experimental and may be changed
-            // or removed in the future.
+            // Note: fragment variable definitions are experimental and may be changed or removed in the future.
             'variableDefinitions',
             'typeCondition',
             'directives',

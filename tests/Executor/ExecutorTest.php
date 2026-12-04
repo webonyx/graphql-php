@@ -461,8 +461,7 @@ final class ExecutorTest extends TestCase
             'syncRawError' => static function (): void {
                 throw new UserError('Error getting syncRawError');
             },
-            // inherited from JS reference implementation, but make no sense in this PHP impl
-            // leaving it just to simplify migrations from newer js versions
+            // inherited from JS reference implementation, but make no sense in this PHP impl leaving it just to simplify migrations from newer js versions
             'syncReturnError' => static fn (): UserError => new UserError('Error getting syncReturnError'),
             'syncReturnErrorList' => static fn (): array => [
                 'sync0',
@@ -485,8 +484,7 @@ final class ExecutorTest extends TestCase
             'asyncError' => static fn (): Deferred => new Deferred(static function (): void {
                 throw new UserError('Error getting asyncError');
             }),
-            // inherited from JS reference implementation, but make no sense in this PHP impl
-            // leaving it just to simplify migrations from newer js versions
+            // inherited from JS reference implementation, but make no sense in this PHP impl leaving it just to simplify migrations from newer js versions
             'asyncRawError' => static fn (): Deferred => new Deferred(static function (): void {
                 throw new UserError('Error getting asyncRawError');
             }),

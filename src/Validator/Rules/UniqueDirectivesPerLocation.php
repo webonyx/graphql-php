@@ -15,8 +15,7 @@ use GraphQL\Validator\ValidationContext;
 /**
  * Unique directive names per location.
  *
- * A GraphQL document is only valid if all non-repeatable directives at
- * a given location are uniquely named.
+ * A GraphQL document is only valid if all non-repeatable directives at a given location are uniquely named.
  *
  * @phpstan-import-type VisitorArray from Visitor
  */

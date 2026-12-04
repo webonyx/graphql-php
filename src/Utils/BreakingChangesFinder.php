@@ -54,8 +54,7 @@ class BreakingChangesFinder
     public const DANGEROUS_CHANGE_OPTIONAL_ARG_ADDED = 'OPTIONAL_ARG_ADDED';
 
     /**
-     * Given two schemas, returns an Array containing descriptions of all the types
-     * of breaking changes covered by the other functions down below.
+     * Given two schemas, returns an Array containing descriptions of all the types of breaking changes covered by the other functions down below.
      *
      * @throws \TypeError
      * @throws InvariantViolation
@@ -81,8 +80,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any breaking
-     * changes in the newSchema related to removing an entire type.
+     * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing an entire type.
      *
      * @throws InvariantViolation
      *
@@ -109,8 +107,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any breaking
-     * changes in the newSchema related to changing the type of a type.
+     * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to changing the type of a type.
      *
      * @throws \TypeError
      * @throws InvariantViolation
@@ -385,8 +382,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any breaking
-     * changes in the newSchema related to removing types from a union type.
+     * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing types from a union type.
      *
      * @throws InvariantViolation
      *
@@ -425,8 +421,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any breaking
-     * changes in the newSchema related to removing values from an enum type.
+     * Given two schemas, returns an Array containing descriptions of any breaking changes in the newSchema related to removing values from an enum type.
      *
      * @throws InvariantViolation
      *
@@ -465,10 +460,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any
-     * breaking or dangerous changes in the newSchema related to arguments
-     * (such as removal or change of type of an argument, or a change in an
-     * argument's default value).
+     * Given two schemas, returns an Array containing descriptions of any breaking or dangerous changes in the newSchema related to arguments (such as removal or change of type of an argument, or a change in an argument's default value).
      *
      * @throws InvariantViolation
      *
@@ -799,8 +791,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of all the types
-     * of potentially dangerous changes covered by the other functions down below.
+     * Given two schemas, returns an Array containing descriptions of all the types of potentially dangerous changes covered by the other functions down below.
      *
      * @throws InvariantViolation
      *
@@ -818,8 +809,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any dangerous
-     * changes in the newSchema related to adding values to an enum type.
+     * Given two schemas, returns an Array containing descriptions of any dangerous changes in the newSchema related to adding values to an enum type.
      *
      * @throws InvariantViolation
      *
@@ -902,8 +892,7 @@ class BreakingChangesFinder
     }
 
     /**
-     * Given two schemas, returns an Array containing descriptions of any dangerous
-     * changes in the newSchema related to adding types to a union type.
+     * Given two schemas, returns an Array containing descriptions of any dangerous changes in the newSchema related to adding types to a union type.
      *
      * @throws InvariantViolation
      *

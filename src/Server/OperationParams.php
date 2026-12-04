@@ -5,9 +5,7 @@ namespace GraphQL\Server;
 /**
  * Structure representing parsed HTTP parameters for GraphQL operation.
  *
- * The properties in this class are not strictly typed, as this class
- * is only meant to serve as an intermediary representation which is
- * not yet validated.
+ * The properties in this class are not strictly typed, as this class is only meant to serve as an intermediary representation which is not yet validated.
  */
 class OperationParams
 {

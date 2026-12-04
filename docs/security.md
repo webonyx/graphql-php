@@ -136,12 +136,14 @@ ServerConfig::create()->setExecutionOptions(['maxLookAheadFields' => 200000]);
 This is a port of [Query Complexity Analysis in Sangria](https://sangria-graphql.github.io/learn#query-complexity-analysis).
 
 Complexity analysis is a separate validation rule which calculates query complexity score before execution.
-Every field in the query gets a default score 1 (including ObjectType nodes). Total complexity of the
-query is the sum of all field scores. For example, the complexity of introspection query is **109**.
+Every field in the query gets a default score 1 (including ObjectType nodes).
+Total complexity of the query is the sum of all field scores.
+For example, the complexity of introspection query is **109**.
 
 If this score exceeds a threshold, a query is not executed and an error is returned instead.
 
-Complexity analysis is disabled by default. You may enable it by setting a maximum query complexity:
+Complexity analysis is disabled by default.
+You may enable it by setting a maximum query complexity:
 
 ```php
 use GraphQL\GraphQL;
@@ -154,7 +156,8 @@ DocumentValidator::addRule($rule);
 GraphQL::executeQuery(/*...*/);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+This will set the rule globally.
+Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
 
 To customize field score add **complexity** function to field definition:
 
@@ -190,7 +193,8 @@ This is a port of [Limiting Query Depth in Sangria](https://sangria-graphql.gith
 This is a simpler approach that limits the nesting depth a query can have.
 For example, the depth of the default introspection query is **7**.
 
-This rule is disabled by default. You may enable it by setting a maximum query depth:
+This rule is disabled by default.
+You may enable it by setting a maximum query depth:
 
 ```php
 use GraphQL\GraphQL;
@@ -203,20 +207,21 @@ DocumentValidator::addRule($rule);
 GraphQL::executeQuery(/*...*/);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+This will set the rule globally.
+Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
 
 ## Disabling Introspection
 
 [Introspection](https://graphql.org/learn/introspection) is a mechanism for fetching schema structure.
 It is used by tools like GraphiQL for auto-completion, query validation, etc.
 
-Introspection is enabled by default. It means that anybody can get a full description of your schema by
-sending a special query containing meta fields **\_\_type** and **\_\_schema** .
+Introspection is enabled by default.
+It means that anybody can get a full description of your schema by sending a special query containing meta fields **\_\_type** and **\_\_schema** .
 
 If you are not planning to expose your API to the general public, it makes sense to disable this feature.
 
-GraphQL PHP provides you separate validation rule which prohibits queries that contain
-**\_\_type** or **\_\_schema** fields. To disable introspection, add following rule:
+GraphQL PHP provides you separate validation rule which prohibits queries that contain **\_\_type** or **\_\_schema** fields.
+To disable introspection, add following rule:
 
 ```php
 use GraphQL\GraphQL;
@@ -229,4 +234,5 @@ DocumentValidator::addRule($rule);
 GraphQL::executeQuery(/*...*/);
 ```
 
-This will set the rule globally. Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+This will set the rule globally.
+Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).

@@ -14,8 +14,8 @@ use GraphQL\Validator\Rules\ValidationRule;
 
 /**
  * Server configuration class.
- * Could be passed directly to server constructor. List of options accepted by **create** method is
- * [described in docs](executing-queries.md#server-configuration-options).
+ * Could be passed directly to server constructor.
+ * List of options accepted by **create** method is [described in docs](executing-queries.md#server-configuration-options).
  *
  * Usage example:
  *
@@ -40,8 +40,7 @@ use GraphQL\Validator\Rules\ValidationRule;
 class ServerConfig
 {
     /**
-     * Converts an array of options to instance of ServerConfig
-     * (or just returns empty config when array is not passed).
+     * Converts an array of options to instance of ServerConfig (or just returns empty config when array is not passed).
      *
      * @param array<string, mixed> $config
      *

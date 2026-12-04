@@ -30,9 +30,7 @@ use GraphQL\Utils\Utils;
  *         ],
  *     ]);
  *
- * When two types need to refer to each other, or a type needs to refer to
- * itself in a field, you can use a function expression (aka a closure or a
- * thunk) to supply the fields lazily.
+ * When two types need to refer to each other, or a type needs to refer to itself in a field, you can use a function expression (aka a closure or a thunk) to supply the fields lazily.
  *
  * Example:
  *

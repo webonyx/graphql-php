@@ -44,8 +44,7 @@ use GraphQL\Utils\Utils;
  *   Include field `isRepeatable` for directives?
  *   Default: false
  * - includeDeprecated
- *   Include deprecated fields/args/enum values/input fields and related indicators
- *   (isDeprecated/deprecationReason) in the introspection query
+ *   Include deprecated fields/args/enum values/input fields and related indicators (isDeprecated/deprecationReason) in the introspection query
  *   Default: true
  * - schemaDescription
  *   Include `description` on the schema?
@@ -229,11 +228,10 @@ GRAPHQL;
     /**
      * Build an introspection query from a Schema.
      *
-     * Introspection is useful for utilities that care about type and field
-     * relationships, but do not need to traverse through those relationships.
+     * Introspection is useful for utilities that care about type and field relationships, but do not need to traverse through those relationships.
      *
-     * This is the inverse of BuildClientSchema::build(). The primary use case is
-     * outside the server context, for instance when doing schema comparisons.
+     * This is the inverse of BuildClientSchema::build().
+     * The primary use case is outside the server context, for instance when doing schema comparisons.
      *
      * @param IntrospectionOptions $options
      *

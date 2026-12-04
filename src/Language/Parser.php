@@ -87,7 +87,8 @@ use GraphQL\Language\AST\VariableNode;
  * - **experimentalFragmentVariables**:
  *   If enabled, the parser will understand and parse variable definitions contained in a fragment definition.
  *   They'll be represented in the `variableDefinitions` field of the FragmentDefinitionNode.
- *   The syntax is identical to normal, query-defined variables. For example:
+ *   The syntax is identical to normal, query-defined variables.
+ *   For example:
  *
  *   ```graphql
  *   fragment A($var: Boolean = false) on T {
@@ -100,7 +101,8 @@ use GraphQL\Language\AST\VariableNode;
  * - **recursionLimit**:
  *   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
  *   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
- *   Defaults to 256. Set to 0 to disable the limit.
+ *   Defaults to 256.
+ *   Set to 0 to disable the limit.
  *
  * - **maxTokens**:
  *   Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
@@ -207,8 +209,7 @@ class Parser
      *
      * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
      *
-     * This is useful within tools that operate upon GraphQL Values directly and
-     * in isolation of complete GraphQL documents.
+     * This is useful within tools that operate upon GraphQL Values directly and in isolation of complete GraphQL documents.
      *
      * Consider providing the results to the utility function: `GraphQL\Utils\AST::valueFromAST()`.
      *
@@ -238,8 +239,7 @@ class Parser
      *
      * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
      *
-     * This is useful within tools that operate upon GraphQL Types directly and
-     * in isolation of complete GraphQL documents.
+     * This is useful within tools that operate upon GraphQL Types directly and in isolation of complete GraphQL documents.
      *
      * Consider providing the results to the utility function: `GraphQL\Utils\AST::typeFromAST()`.
      *
@@ -356,10 +356,7 @@ class Parser
         $this->maxTokens = $options['maxTokens'] ?? null;
     }
 
-    /**
-     * Returns a location object, used to identify the place in
-     * the source that created a given parsed object.
-     */
+    /** Returns a location object, used to identify the place in the source that created a given parsed object. */
     private function loc(Token $startToken): ?Location
     {
         if (! ($this->lexer->options['noLocation'] ?? false)) {
@@ -406,8 +403,8 @@ class Parser
     }
 
     /**
-     * If the next token is of the given kind, return true after advancing
-     * the parser. Otherwise, do not change the parser state and return false.
+     * If the next token is of the given kind, return true after advancing the parser.
+     * Otherwise, do not change the parser state and return false.
      *
      * @throws \JsonException
      * @throws SyntaxError
@@ -424,8 +421,8 @@ class Parser
     }
 
     /**
-     * If the next token is of the given kind, return that token after advancing
-     * the parser. Otherwise, do not change the parser state and return false.
+     * If the next token is of the given kind, return that token after advancing the parser.
+     * Otherwise, do not change the parser state and return false.
      *
      * @throws \JsonException
      * @throws SyntaxError
@@ -461,8 +458,8 @@ class Parser
     }
 
     /**
-     * If the next token is a given keyword, return "true" after advancing
-     * the lexer. Otherwise, do not change the parser state and return "false".
+     * If the next token is a given keyword, return "true" after advancing the lexer.
+     * Otherwise, do not change the parser state and return "false".
      *
      * @throws \JsonException
      * @throws SyntaxError
@@ -487,10 +484,9 @@ class Parser
     }
 
     /**
-     * Returns a possibly empty list of parse nodes, determined by
-     * the parseFn. This list begins with a lex token of openKind
-     * and ends with a lex token of closeKind. Advances the parser
-     * to the next lex token after the closing token.
+     * Returns a possibly empty list of parse nodes, determined by the parseFn.
+     * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+     * Advances the parser to the next lex token after the closing token.
      *
      * @throws \JsonException
      * @throws SyntaxError
@@ -510,10 +506,9 @@ class Parser
     }
 
     /**
-     * Returns a non-empty list of parse nodes, determined by
-     * the parseFn. This list begins with a lex token of openKind
-     * and ends with a lex token of closeKind. Advances the parser
-     * to the next lex token after the closing token.
+     * Returns a non-empty list of parse nodes, determined by the parseFn.
+     * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+     * Advances the parser to the next lex token after the closing token.
      *
      * @template TNode of Node
      *
@@ -913,8 +908,7 @@ class Parser
 
         $name = $this->parseFragmentName();
 
-        // Experimental support for defining variables within fragments changes
-        // the grammar of FragmentDefinition:
+        // Experimental support for defining variables within fragments changes the grammar of FragmentDefinition:
         //   - fragment FragmentName VariableDefinitions? on TypeCondition Directives? SelectionSet
         $variableDefinitions = isset($this->lexer->options['experimentalFragmentVariables'])
             ? $this->parseVariableDefinitions()

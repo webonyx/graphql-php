@@ -447,8 +447,7 @@ class QueryPlan
 
     /**
      * Merges $array2 into $array1 recursively, visiting only $array2.
-     * Unlike array_merge_recursive, a non-array value replaces the other side,
-     * lists merge by index, and field arguments merge by name only.
+     * Unlike array_merge_recursive, a non-array value replaces the other side, lists merge by index, and field arguments merge by name only.
      *
      * @see https://stackoverflow.com/a/25712428
      *

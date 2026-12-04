@@ -5,8 +5,8 @@ When object fields have to resolve to some concrete data, that's where the scala
 
 ## Built-in Scalar Types
 
-The GraphQL specification describes several built-in scalar types. In **graphql-php** they are
-exposed as static methods of the class [`GraphQL\Type\Definition\Type`](../class-reference.md#graphqltypedefinitiontype):
+The GraphQL specification describes several built-in scalar types.
+In **graphql-php** they are exposed as static methods of the class [`GraphQL\Type\Definition\Type`](../class-reference.md#graphqltypedefinitiontype):
 
 ```php
 use GraphQL\Type\Definition\Type;
@@ -30,17 +30,13 @@ Typical examples of such types are **Email**, **Date**, **Url**, etc.
 In order to implement your own type, you must understand how scalars are handled in GraphQL.
 GraphQL deals with scalars in the following cases:
 
-1. Convert the **internal representation** of a value, returned by your app (e.g. stored in a database
-   or hardcoded in the source code), to a **serialized representation** included in the response.
+1. Convert the **internal representation** of a value, returned by your app (e.g. stored in a database or hardcoded in the source code), to a **serialized representation** included in the response.
 
-2. Convert an **input value**, passed by a client in variables along with a GraphQL query, to
-   its **internal representation** used in your application.
+2. Convert an **input value**, passed by a client in variables along with a GraphQL query, to its **internal representation** used in your application.
 
-3. Convert an **input literal value**, hardcoded in a GraphQL query (e.g. field argument value), to
-   its **internal representation** used in your application.
+3. Convert an **input literal value**, hardcoded in a GraphQL query (e.g. field argument value), to its **internal representation** used in your application.
 
-Those cases are covered by the methods `serialize`, `parseValue` and `parseLiteral` of the
-abstract class `ScalarType` respectively.
+Those cases are covered by the methods `serialize`, `parseValue` and `parseLiteral` of the abstract class `ScalarType` respectively.
 
 Here is an example of a simple **Email** type:
 
@@ -53,8 +49,8 @@ use GraphQL\Utils\Utils;
 
 class EmailType extends ScalarType
 {
-    // Note: name can be omitted. In this case it will be inferred from class name
-    // (suffix "Type" will be dropped)
+    // Note: name can be omitted.
+    // In this case it will be inferred from class name (suffix "Type" will be dropped)
     public string $name = 'Email';
 
     public function serialize($value)
@@ -104,8 +100,7 @@ $emailType = new CustomScalarType([
 ]);
 ```
 
-Keep in mind the passed functions will be called statically, so a passed in `callable`
-such as `[Foo::class, 'bar']` should only reference static class methods.
+Keep in mind the passed functions will be called statically, so a passed in `callable` such as `[Foo::class, 'bar']` should only reference static class methods.
 
 ## Linking a Scalar to Its Specification
 

@@ -2,9 +2,7 @@
 
 ## Open a Pull Request
 
-If your contribution requires significant or breaking changes, or if you plan to propose a major new feature,
-we recommend you to [create an issue](https://github.com/webonyx/graphql-php/issues/new)
-with a brief proposal and discuss it with us first.
+If your contribution requires significant or breaking changes, or if you plan to propose a major new feature, we recommend you to [create an issue](https://github.com/webonyx/graphql-php/issues/new) with a brief proposal and discuss it with us first.
 
 Breaking changes are collected for the next major release.
 Maintainers mark such pull requests with the [`breaking change`](https://github.com/webonyx/graphql-php/labels/breaking%20change) label, which may keep them open for a while.
@@ -75,8 +73,7 @@ Some tests have an annotation such as `@see it('<description>')`.
 It references a test with the exact same name in the [graphql-js reference implementation](https://github.com/graphql/graphql-js).
 Only add `@see it(...)` when the test has a direct counterpart in graphql-js with that exact name.
 
-When porting tests that utilize [the `dedent()` test utility from `graphql-js`](https://github.com/graphql/graphql-js/blob/99d6079434/src/__testUtils__/dedent.js),
-we instead use [the PHP native `nowdoc` syntax](https://www.php.net/manual/en/language.types.string.php#language.types.string.syntax.nowdoc).
+When porting tests that utilize [the `dedent()` test utility from `graphql-js`](https://github.com/graphql/graphql-js/blob/99d6079434/src/__testUtils__/dedent.js), we instead use [the PHP native `nowdoc` syntax](https://www.php.net/manual/en/language.types.string.php#language.types.string.syntax.nowdoc).
 If the string contents are in a specific grammar, use an appropriate tag such as `GRAPHQL`, `PHP` or `JSON`:
 
 ```php
@@ -110,6 +107,10 @@ $foo = $cond
     ? 1
     : 2;
 ```
+
+### One Sentence per Line
+
+Put each sentence on its own line in PHPDoc, code comments and Markdown.
 
 ### Extensibility
 
@@ -145,8 +146,7 @@ composer baseline
 
 ### Type Assertions
 
-When control flow or native types are insufficient to convince the IDE or PHPStan that a value
-is of a certain type, but you know it must be due to some invariant, you may assert its type.
+When control flow or native types are insufficient to convince the IDE or PHPStan that a value is of a certain type, but you know it must be due to some invariant, you may assert its type.
 Prefer `assert()` for simple types and only use `@var` for complex types:
 
 ```php

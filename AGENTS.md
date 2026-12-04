@@ -53,6 +53,7 @@ graphql-js mirrors this layout:
 - Preserve backward compatibility for public APIs unless explicitly requested.
 - Add or update tests when behavior changes, in the existing test class covering the code under test, such as `tests/Language/BlockStringTest.php` for `src/Language/BlockString.php`.
 - Run `make it` before pushing a change to `src`.
+- Put each sentence on its own line in PHPDoc, code comments and Markdown, as in [One Sentence per Line](CONTRIBUTING.md#one-sentence-per-line).
 
 Read:
 
