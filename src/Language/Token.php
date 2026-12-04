@@ -7,6 +7,19 @@ namespace GraphQL\Language;
  * within a Source.
  *
  * @see \GraphQL\Tests\Language\TokenTest
+ *
+ * @phpstan-type SerializedToken array{
+ *   kind: string,
+ *   start: int,
+ *   end: int,
+ *   line: int,
+ *   column: int,
+ *   value: string|null,
+ *   prev?: Token|null,
+ *   next?: Token|null,
+ *   prevTokens?: list<Token>,
+ *   nextTokens?: list<Token>,
+ * }
  */
 class Token
 {
@@ -86,20 +99,7 @@ class Token
                 : " \"{$this->value}\"");
     }
 
-    /**
-     * @return array{
-     *   kind: string,
-     *   start: int,
-     *   end: int,
-     *   line: int,
-     *   column: int,
-     *   value: string|null,
-     *   prev?: Token,
-     *   next?: Token,
-     *   prevTokens?: list<Token>,
-     *   nextTokens?: list<Token>,
-     * }
-     */
+    /** @return SerializedToken */
     public function __serialize(): array
     {
         $data = [
@@ -143,18 +143,7 @@ class Token
     /**
      * A direct prev or next link is one-way, or comes from a document serialized before the token lists.
      *
-     * @param array{
-     *   kind: string,
-     *   start: int,
-     *   end: int,
-     *   line: int,
-     *   column: int,
-     *   value: string|null,
-     *   prev?: Token|null,
-     *   next?: Token|null,
-     *   prevTokens?: list<Token>,
-     *   nextTokens?: list<Token>,
-     * } $data
+     * @param SerializedToken $data
      */
     public function __unserialize(array $data): void
     {
