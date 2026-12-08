@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.2
+
+### Fixed
+
+- Disable fragment variables in `Parser` when the `experimentalFragmentVariables` option is `false` https://github.com/webonyx/graphql-php/pull/2052
+
 ## v15.52.1
 
 ### Changed
