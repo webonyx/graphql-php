@@ -1477,7 +1477,6 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
             public function cachedCount(): int
             {
                 return count($this->cachedFieldsAndFragmentNames)
-                    + count($this->cachedFieldsAndFragmentNamesOfOtherParentTypes)
                     + count($this->cachedFragmentFieldsAndFragmentNames)
                     + count($this->selectionSetFingerprints)
                     + count($this->printedValues)
