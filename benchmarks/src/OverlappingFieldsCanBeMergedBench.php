@@ -72,7 +72,7 @@ class OverlappingFieldsCanBeMergedBench
         $this->validateWithRule('type Query { node: Node } type Node { id: ID }', '{ ' . str_repeat('node { __typename } ', 400) . '}');
     }
 
-    #[Expected(instructions: '1.257B', cycles: '1.465B', memory: '7.486MiB')]
+    #[Expected(instructions: '1.202B', cycles: '1.411B', memory: '7.515MiB')]
     public function benchFragmentPairs400(): void
     {
         $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(1, 400)));
