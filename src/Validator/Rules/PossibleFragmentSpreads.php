@@ -91,9 +91,8 @@ class PossibleFragmentSpreads extends ValidationRule
 
         // Both are interfaces
         // This case may be assumed valid only when implementations of two interfaces intersect
-        // But we don't have information about all implementations at runtime
-        // (getting this information via $schema->getPossibleTypes() requires scanning through whole schema
-        // which is very costly to do at each request due to PHP "shared nothing" architecture)
+        // But we don't have information about all implementations at runtime.
+        // Getting this information via $schema->getPossibleTypes() requires scanning through whole schema which is very costly to do at each request due to PHP "shared nothing" architecture.
         //
         // So in this case we just make it pass - invalid fragment spreads will be simply ignored during execution
         // See also https://github.com/webonyx/graphql-php/issues/69#issuecomment-283954602
@@ -102,8 +101,8 @@ class PossibleFragmentSpreads extends ValidationRule
 
             // Note that there is one case when we do have information about all implementations:
             // When schema descriptor is defined ($schema->hasDescriptor())
-            // BUT we must avoid situation when some query that worked in development had suddenly stopped
-            // working in production. So staying consistent and always validate.
+            // BUT we must avoid situation when some query that worked in development had suddenly stopped working in production.
+            // So staying consistent and always validate.
         }
 
         // Interface within union

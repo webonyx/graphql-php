@@ -38,7 +38,7 @@ class InputObjectField
     public ?string $deprecationReason;
 
     /** @var Type&InputType */
-    private Type $type;
+    protected Type $type;
 
     public ?InputValueDefinitionNode $astNode;
 
@@ -61,11 +61,7 @@ class InputObjectField
     /** @return Type&InputType */
     public function getType(): Type
     {
-        if (! isset($this->type)) {
-            $this->type = Schema::resolveType($this->config['type']);
-        }
-
-        return $this->type;
+        return $this->type ??= Schema::resolveType($this->config['type']);
     }
 
     public function defaultValueExists(): bool

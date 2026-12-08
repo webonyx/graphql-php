@@ -24,6 +24,7 @@ jobs:
           - "8.3"
           - "8.4"
           - "8.5"
+          - "8.6"
         dependencies:
           - highest
         include:
@@ -59,6 +60,29 @@ jobs:
           name: phpunit-${{ matrix.dependencies }}-${{ matrix.php-version }}.coverage
           path: coverage.xml
 
+  phpunit_host_settings:
+    name: PHPUnit with unusual host settings
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install locale de_DE.UTF-8
+        run: sudo locale-gen de_DE.UTF-8
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.6"
+          ini-values: default_charset=UTF-16, precision=5, serialize_precision=5
+
+      - name: Install dependencies with Composer
+        uses: ramsey/composer-install@v4
+
+      - name: Run PHPUnit
+        run: composer test -- --fail-on-warning
+
   upload_coverage:
     name: Upload coverage to Codecov
     runs-on: ubuntu-latest
@@ -83,22 +107,3 @@ jobs:
         with:
           directory: reports
 
-  benchmarks:
-    name: Benchmarks
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          coverage: none
-          php-version: "7.4"
-
-      - name: Install dependencies with Composer
-        uses: ramsey/composer-install@v4
-
-      - name: Run PHPBench
-        run: composer bench

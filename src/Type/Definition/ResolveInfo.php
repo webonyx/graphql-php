@@ -17,14 +17,29 @@ use GraphQL\Type\Schema;
 /**
  * Structure containing information useful for field resolution process.
  *
- * Passed as 4th argument to every field resolver. See [docs on field resolving (data fetching)](data-fetching.md).
+ * Passed as 4th argument to every field resolver.
+ * See [docs on field resolving (data fetching)](data-fetching.md).
  *
  * @phpstan-import-type QueryPlanOptions from QueryPlan
  *
  * @phpstan-type Path list<string|int>
+ * @phpstan-type ResolveInfoOptions array{
+ *   maxLookAheadFields?: int,
+ * }
  */
 class ResolveInfo
 {
+    /**
+     * How many fields, fragments and merged keys a look-ahead helper visits at most before it throws.
+     *
+     * @api
+     */
+    public const MAX_LOOK_AHEAD_FIELDS = 100000;
+
+    protected const FIELD_MAP = 'field map';
+    protected const ALIAS_MAP = 'alias map';
+    protected const ALIAS_INFO = 'alias info';
+
     /**
      * The definition of the field being resolved.
      *
@@ -63,7 +78,8 @@ class ResolveInfo
     public ObjectType $parentType;
 
     /**
-     * Path to this field from the very root value. When fields are aliased, the path includes aliases.
+     * Path to this field from the very root value.
+     * When fields are aliased, the path includes aliases.
      *
      * @api
      *
@@ -74,7 +90,8 @@ class ResolveInfo
     public array $path;
 
     /**
-     * Path to this field from the very root value. This will never include aliases.
+     * Path to this field from the very root value.
+     * This will never include aliases.
      *
      * @api
      *
@@ -126,15 +143,36 @@ class ResolveInfo
     public array $variableValues = [];
 
     /**
+     * The variables as the client provided them, before coercion.
+     *
+     * Unvalidated client input that may include undeclared variables, so use $variableValues or the field arguments for decisions.
+     * Null when the executor did not provide them.
+     *
+     * @api
+     *
+     * @var array<string, mixed>|null
+     */
+    public ?array $rawVariableValues = null;
+
+    /**
+     * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+     *
+     * @api
+     */
+    public int $maxLookAheadFields;
+
+    /**
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
      * @param array<string, FragmentDefinitionNode> $fragments
      * @param mixed|null $rootValue
      * @param array<string, mixed> $variableValues
      * @param list<string|int> $unaliasedPath
+     * @param array<string, mixed>|null $rawVariableValues
      *
      * @phpstan-param Path $path
      * @phpstan-param Path $unaliasedPath
+     * @phpstan-param ResolveInfoOptions $options
      */
     public function __construct(
         FieldDefinition $fieldDefinition,
@@ -146,7 +184,9 @@ class ResolveInfo
         $rootValue,
         OperationDefinitionNode $operation,
         array $variableValues,
-        array $unaliasedPath = []
+        array $unaliasedPath = [],
+        ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
+        array $options = []
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
@@ -160,6 +200,8 @@ class ResolveInfo
         $this->rootValue = $rootValue;
         $this->operation = $operation;
         $this->variableValues = $variableValues;
+        $this->rawVariableValues = $rawVariableValues;
+        $this->maxLookAheadFields = $options['maxLookAheadFields'] ?? self::MAX_LOOK_AHEAD_FIELDS;
     }
 
     /**
@@ -178,8 +220,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1,
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1, this method will return:
      * [
      *     'id' => true,
      *     'nested' => [
@@ -193,6 +234,8 @@ class ResolveInfo
      *
      * @param int $depth How many levels to include in the output beyond the first
      *
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
+     *
      * @return array<string, mixed>
      *
      * @api
@@ -200,13 +243,16 @@ class ResolveInfo
     public function getFieldSelection(int $depth = 0): array
     {
         $fields = [];
+        $foldedFragments = [];
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
             if ($selectionSet !== null) {
-                $fields = array_merge_recursive(
+                $this->mergeFieldSelections(
                     $fields,
-                    $this->foldSelectionSet($selectionSet, $depth)
+                    $this->foldSelectionSet($selectionSet, $depth, $foldedFragments, $counter),
+                    $counter
                 );
             }
         }
@@ -221,8 +267,10 @@ class ResolveInfo
      * For each of those selections, you can find the following keys:
      * - "args" contains the passed arguments for this field/alias (not on an union inline fragment)
      * - "type" contains the related Type instance found (will be the same for all aliases of a field)
-     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType). The structure is recursive from here.
-     * - "unions" contains potential object types contained in an UnionType (only on UnionType). The structure is recursive from here and will go through the selectionSet of the object types.
+     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType).
+     *   The structure is recursive from here.
+     * - "unions" contains potential object types contained in an UnionType (only on UnionType).
+     *   The structure is recursive from here and will go through the selectionSet of the object types.
      *
      * Example:
      * {
@@ -246,10 +294,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution,
-     * $depth === 1,
-     * and fields "nested" represents an ObjectType named "Nested",
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, $depth === 1, and fields "nested" represents an ObjectType named "Nested", this method will return:
      * [
      *     'id' => [
      *         'id' => [
@@ -333,7 +378,7 @@ class ResolveInfo
      * @param int $depth How many levels to include in the output beyond the first
      *
      * @throws \Exception
-     * @throws Error
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
      * @throws InvariantViolation
      *
      * @return array<string, mixed>
@@ -343,6 +388,9 @@ class ResolveInfo
     public function getFieldSelectionWithAliases(int $depth = 0): array
     {
         $fields = [];
+        $foldedFragments = [];
+        $argumentValues = [];
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
@@ -350,9 +398,18 @@ class ResolveInfo
                 $field = $this->parentType->getField($fieldNode->name->value);
                 $fieldType = $field->getType();
 
-                $fields = array_merge_recursive(
+                $this->mergeAliasSelections(
                     $fields,
-                    $this->foldSelectionWithAlias($selectionSet, $depth, $fieldType)
+                    $this->foldSelectionWithAlias(
+                        $selectionSet,
+                        $depth,
+                        $fieldType,
+                        $foldedFragments,
+                        $argumentValues,
+                        $counter
+                    ),
+                    true,
+                    $counter
                 );
             }
         }
@@ -364,7 +421,7 @@ class ResolveInfo
      * @param QueryPlanOptions $options
      *
      * @throws \Exception
-     * @throws Error
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
      * @throws InvariantViolation
      */
     public function lookAhead(array $options = []): QueryPlan
@@ -375,24 +432,38 @@ class ResolveInfo
             $this->fieldNodes,
             $this->variableValues,
             $this->fragments,
-            $options
+            ['maxLookAheadFields' => $this->maxLookAheadFields] + $options
         );
     }
 
-    /** @return array<string, bool> */
-    private function foldSelectionSet(SelectionSetNode $selectionSet, int $descend): array
-    {
-        /** @var array<string, bool> $fields */
+    /**
+     * @param array<string, array<int, array<string, mixed>>> $foldedFragments
+     *
+     * @throws Error
+     *
+     * @return array<string, mixed>
+     */
+    protected function foldSelectionSet(
+        SelectionSetNode $selectionSet,
+        int $descend,
+        array &$foldedFragments,
+        LookAheadCounter $counter
+    ): array {
+        /** @var array<string, mixed> $fields */
         $fields = [];
 
         foreach ($selectionSet->selections as $selection) {
+            $counter->countVisit();
             if ($selection instanceof FieldNode) {
-                $fields[$selection->name->value] = $descend > 0 && $selection->selectionSet !== null
-                    ? array_merge_recursive(
-                        $fields[$selection->name->value] ?? [],
-                        $this->foldSelectionSet($selection->selectionSet, $descend - 1)
-                    )
+                $nestedSelectionSet = $selection->selectionSet;
+                $fieldSelection = $descend > 0 && $nestedSelectionSet !== null
+                    ? $this->foldSelectionSet($nestedSelectionSet, $descend - 1, $foldedFragments, $counter)
                     : true;
+                $this->mergeFieldSelections(
+                    $fields,
+                    [$selection->name->value => $fieldSelection],
+                    $counter
+                );
             } elseif ($selection instanceof FragmentSpreadNode) {
                 $spreadName = $selection->name->value;
                 $fragment = $this->fragments[$spreadName] ?? null;
@@ -400,15 +471,28 @@ class ResolveInfo
                     continue;
                 }
 
-                $fields = array_merge_recursive(
-                    $this->foldSelectionSet($fragment->selectionSet, $descend),
-                    $fields
-                );
+                $foldedFragment = $foldedFragments[$spreadName][$descend] ?? null;
+                if ($foldedFragment === null) {
+                    $foldedFragment = $this->foldSelectionSet(
+                        $fragment->selectionSet,
+                        $descend,
+                        $foldedFragments,
+                        $counter
+                    );
+                    $foldedFragments[$spreadName][$descend] = $foldedFragment;
+                } else {
+                    $counter->countSelection($foldedFragment);
+                }
+
+                $this->mergeFieldSelections($fields, $foldedFragment, $counter);
             } elseif ($selection instanceof InlineFragmentNode) {
-                $fields = array_merge_recursive(
-                    $this->foldSelectionSet($selection->selectionSet, $descend),
-                    $fields
+                $inlineFragmentSelection = $this->foldSelectionSet(
+                    $selection->selectionSet,
+                    $descend,
+                    $foldedFragments,
+                    $counter
                 );
+                $this->mergeFieldSelections($fields, $inlineFragmentSelection, $counter);
             }
         }
 
@@ -416,15 +500,24 @@ class ResolveInfo
     }
 
     /**
+     * @param array<string, array<int, array<string, mixed>>> $foldedFragments
+     * @param array<int, array<string, mixed>> $argumentValues
+     *
      * @throws \Exception
      * @throws Error
      * @throws InvariantViolation
      *
-     * @return array<string>
+     * @return array<string, mixed>
      */
-    private function foldSelectionWithAlias(SelectionSetNode $selectionSet, int $descend, Type $parentType): array
-    {
-        /** @var array<string, bool> $fields */
+    protected function foldSelectionWithAlias(
+        SelectionSetNode $selectionSet,
+        int $descend,
+        Type $parentType,
+        array &$foldedFragments,
+        array &$argumentValues,
+        LookAheadCounter $counter
+    ): array {
+        /** @var array<string, mixed> $fields */
         $fields = [];
 
         if ($parentType instanceof WrappingType) {
@@ -432,6 +525,7 @@ class ResolveInfo
         }
 
         foreach ($selectionSet->selections as $selection) {
+            $counter->countVisit();
             if ($selection instanceof FieldNode) {
                 $fieldName = $selection->name->value;
                 $aliasName = $selection->alias->value ?? $fieldName;
@@ -445,7 +539,8 @@ class ResolveInfo
 
                 $fieldDef = $parentType->getField($fieldName);
 
-                $aliasInfo['args'] = Values::getArgumentValues($fieldDef, $selection, $this->variableValues);
+                $aliasInfo['args'] = $argumentValues[spl_object_id($selection)]
+                    ??= Values::getArgumentValues($fieldDef, $selection, $this->variableValues);
 
                 $fieldType = $fieldDef->getType();
 
@@ -466,11 +561,31 @@ class ResolveInfo
                 }
 
                 if ($namedFieldType instanceof UnionType) {
-                    $aliasInfo['unions'] = $this->foldSelectionWithAlias($nestedSelectionSet, $descend, $fieldType);
+                    $aliasInfo['unions'] = $this->foldSelectionWithAlias(
+                        $nestedSelectionSet,
+                        $descend,
+                        $fieldType,
+                        $foldedFragments,
+                        $argumentValues,
+                        $counter
+                    );
                     continue;
                 }
 
-                $aliasInfo['selectionSet'] = $this->foldSelectionWithAlias($nestedSelectionSet, $descend - 1, $fieldType);
+                $aliasInfo['selectionSet'] ??= [];
+                $this->mergeAliasSelections(
+                    $aliasInfo['selectionSet'],
+                    $this->foldSelectionWithAlias(
+                        $nestedSelectionSet,
+                        $descend - 1,
+                        $fieldType,
+                        $foldedFragments,
+                        $argumentValues,
+                        $counter
+                    ),
+                    true,
+                    $counter
+                );
             } elseif ($selection instanceof FragmentSpreadNode) {
                 $spreadName = $selection->name->value;
                 $fragment = $this->fragments[$spreadName] ?? null;
@@ -481,10 +596,22 @@ class ResolveInfo
                 $fieldType = $this->schema->getType($fragment->typeCondition->name->value);
                 assert($fieldType instanceof Type, 'ensured by query validation');
 
-                $fields = array_merge_recursive(
-                    $this->foldSelectionWithAlias($fragment->selectionSet, $descend, $fieldType),
-                    $fields
-                );
+                $foldedFragment = $foldedFragments[$spreadName][$descend] ?? null;
+                if ($foldedFragment === null) {
+                    $foldedFragment = $this->foldSelectionWithAlias(
+                        $fragment->selectionSet,
+                        $descend,
+                        $fieldType,
+                        $foldedFragments,
+                        $argumentValues,
+                        $counter
+                    );
+                    $foldedFragments[$spreadName][$descend] = $foldedFragment;
+                } else {
+                    $counter->countSelection($foldedFragment);
+                }
+
+                $this->mergeAliasSelections($fields, $foldedFragment, false, $counter);
             } elseif ($selection instanceof InlineFragmentNode) {
                 $typeCondition = $selection->typeCondition;
                 $fieldType = $typeCondition === null
@@ -496,17 +623,110 @@ class ResolveInfo
                     assert($fieldType instanceof NamedType, 'ensured by query validation');
                     $fieldTypeInfo = &$fields[$fieldType->name()];
                     $fieldTypeInfo['type'] = $fieldType;
-                    $fieldTypeInfo['selectionSet'] = $this->foldSelectionWithAlias($selection->selectionSet, $descend, $fieldType);
+                    $fieldTypeInfo['selectionSet'] = $this->foldSelectionWithAlias(
+                        $selection->selectionSet,
+                        $descend,
+                        $fieldType,
+                        $foldedFragments,
+                        $argumentValues,
+                        $counter
+                    );
                     continue;
                 }
 
-                $fields = array_merge_recursive(
-                    $this->foldSelectionWithAlias($selection->selectionSet, $descend, $fieldType),
-                    $fields
+                $inlineFragmentSelection = $this->foldSelectionWithAlias(
+                    $selection->selectionSet,
+                    $descend,
+                    $fieldType,
+                    $foldedFragments,
+                    $argumentValues,
+                    $counter
                 );
+                $this->mergeAliasSelections($fields, $inlineFragmentSelection, false, $counter);
             }
         }
 
         return $fields;
+    }
+
+    /**
+     * Merges $additions into $selections, keeping a subtree over a leaf.
+     *
+     * @param array<string, mixed> $selections
+     * @param array<string, mixed> $additions
+     *
+     * @throws Error
+     */
+    protected function mergeFieldSelections(array &$selections, array $additions, LookAheadCounter $counter): void
+    {
+        foreach ($additions as $fieldName => $addition) {
+            $counter->countVisit();
+            if (is_array($addition) && is_array($selections[$fieldName] ?? null)) {
+                $this->mergeFieldSelections($selections[$fieldName], $addition, $counter);
+            } elseif (! is_array($selections[$fieldName] ?? null)) {
+                $selections[$fieldName] = $addition;
+            }
+        }
+    }
+
+    /**
+     * Merges $additions into $selections like array_replace_recursive(), but merges arguments by name only.
+     *
+     * @param array<mixed> $selections
+     * @param array<mixed> $additions
+     * @param self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO $level
+     *
+     * @throws Error
+     */
+    protected function mergeAliasSelections(
+        array &$selections,
+        array $additions,
+        bool $additionsWin,
+        LookAheadCounter $counter,
+        string $level = self::FIELD_MAP
+    ): void {
+        foreach ($additions as $key => $addition) {
+            $counter->countVisit();
+            if (
+                $level === self::ALIAS_INFO
+                && $key === 'args'
+                && is_array($addition)
+                && is_array($selections['args'] ?? null)
+            ) {
+                $selections['args'] = $additionsWin
+                    ? array_replace($selections['args'], $addition)
+                    : $selections['args'] + $addition;
+            } elseif (is_array($addition) && is_array($selections[$key] ?? null)) {
+                $nestedLevel = static::nestedLevel($selections, $key, $level);
+                $this->mergeAliasSelections($selections[$key], $addition, $additionsWin, $counter, $nestedLevel);
+            } elseif ($additionsWin || ! array_key_exists($key, $selections)) {
+                $selections[$key] = $addition;
+            }
+        }
+    }
+
+    /**
+     * A union member entry sits among aliases and holds a field map under selectionSet.
+     *
+     * @param array<mixed> $selection
+     * @param array-key $key
+     * @param self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO $level
+     *
+     * @return self::FIELD_MAP|self::ALIAS_MAP|self::ALIAS_INFO
+     */
+    protected static function nestedLevel(array $selection, $key, string $level): string
+    {
+        if ($level === self::FIELD_MAP) {
+            return self::ALIAS_MAP;
+        }
+
+        if (
+            $level === self::ALIAS_MAP
+            && ($key !== 'selectionSet' || ! ($selection['type'] ?? null) instanceof Type)
+        ) {
+            return self::ALIAS_INFO;
+        }
+
+        return self::FIELD_MAP;
     }
 }

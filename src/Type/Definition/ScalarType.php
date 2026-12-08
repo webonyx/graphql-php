@@ -10,9 +10,8 @@ use GraphQL\Utils\Utils;
 /**
  * Scalar Type Definition.
  *
- * The leaf values of any request and input values to arguments are
- * Scalars (or Enums) and are defined with a name and a series of coercion
- * functions used to ensure validity.
+ * The leaf values of any request and input values to arguments are Scalars (or Enums).
+ * They are defined with a name and a series of coercion functions used to ensure validity.
  *
  * Example:
  *

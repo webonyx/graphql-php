@@ -58,38 +58,42 @@ use GraphQL\Type\Definition\UnionType;
 class ASTDefinitionBuilder
 {
     /** @var array<string, Node&TypeDefinitionNode> */
-    private array $typeDefinitionsMap;
+    protected array $typeDefinitionsMap;
 
     /**
      * @var callable
      *
      * @phpstan-var ResolveType
      */
-    private $resolveType;
+    protected $resolveType;
 
     /**
      * @var callable|null
      *
      * @phpstan-var TypeConfigDecorator|null
      */
-    private $typeConfigDecorator;
+    protected $typeConfigDecorator;
 
     /**
      * @var callable|null
      *
      * @phpstan-var FieldConfigDecorator|null
      */
-    private $fieldConfigDecorator;
+    protected $fieldConfigDecorator;
 
     /** @var array<string, Type&NamedType> */
-    private array $cache;
+    protected array $cache;
 
     /** @var array<string, array<int, Node&TypeExtensionNode>> */
-    private array $typeExtensionsMap;
+    protected array $typeExtensionsMap;
+
+    /** @var array<string, Type&NamedType> */
+    protected array $typeOverrides;
 
     /**
      * @param array<string, Node&TypeDefinitionNode> $typeDefinitionsMap
      * @param array<string, array<int, Node&TypeExtensionNode>> $typeExtensionsMap
+     * @param array<string, Type&NamedType> $typeOverrides
      *
      * @phpstan-param ResolveType $resolveType
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
@@ -101,13 +105,15 @@ class ASTDefinitionBuilder
         array $typeExtensionsMap,
         callable $resolveType,
         ?callable $typeConfigDecorator = null,
-        ?callable $fieldConfigDecorator = null
+        ?callable $fieldConfigDecorator = null,
+        array $typeOverrides = []
     ) {
         $this->typeDefinitionsMap = $typeDefinitionsMap;
         $this->typeExtensionsMap = $typeExtensionsMap;
         $this->resolveType = $resolveType;
         $this->typeConfigDecorator = $typeConfigDecorator;
         $this->fieldConfigDecorator = $fieldConfigDecorator;
+        $this->typeOverrides = $typeOverrides;
 
         $this->cache = Type::builtInTypes();
     }
@@ -137,14 +143,13 @@ class ASTDefinitionBuilder
      *
      * @return array<string, UnnamedInputObjectFieldConfig>
      */
-    private function makeInputValues(NodeList $values): array
+    protected function makeInputValues(NodeList $values): array
     {
         /** @var array<string, UnnamedInputObjectFieldConfig> $map */
         $map = [];
         foreach ($values as $value) {
-            // Note: While this could make assertions to get the correctly typed
-            // value, that would throw immediately while type system validation
-            // with validateSchema() will produce more actionable results.
+            // Note: This could make assertions to get the correctly typed value.
+            // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
             /** @var Type&InputType $type */
             $type = $this->buildWrappedType($value->type);
 
@@ -173,7 +178,7 @@ class ASTDefinitionBuilder
      *
      * @return array<string, UnnamedInputObjectFieldConfig>
      */
-    private function makeInputFields(array $nodes): array
+    protected function makeInputFields(array $nodes): array
     {
         /** @var array<int, InputValueDefinitionNode> $fields */
         $fields = [];
@@ -192,7 +197,7 @@ class ASTDefinitionBuilder
      * @throws Error
      * @throws InvariantViolation
      */
-    private function buildWrappedType(TypeNode $typeNode): Type
+    protected function buildWrappedType(TypeNode $typeNode): Type
     {
         if ($typeNode instanceof ListTypeNode) {
             return Type::listOf($this->buildWrappedType($typeNode->type));
@@ -231,8 +236,8 @@ class ASTDefinitionBuilder
     /**
      * Calling this method is an equivalent of `typeMap[typeName]` in `graphql-js`.
      * It is legal to access a type from the map of already-built types that doesn't exist in the map.
-     * Since we build types lazily, and we don't have a such map of built types,
-     * this method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
+     * We build types lazily, and we don't have such a map of built types.
+     * This method provides a way to build a type that may not exist in the SDL definitions and returns null instead.
      *
      * @throws \Exception
      * @throws \ReflectionException
@@ -258,10 +263,14 @@ class ASTDefinitionBuilder
      *
      * @return Type&NamedType
      */
-    private function internalBuildType(string $typeName, ?Node $typeNode = null): Type
+    protected function internalBuildType(string $typeName, ?Node $typeNode = null): Type
     {
         if (isset($this->cache[$typeName])) {
             return $this->cache[$typeName];
+        }
+
+        if (isset($this->typeOverrides[$typeName])) {
+            return $this->cache[$typeName] = $this->typeOverrides[$typeName];
         }
 
         if (isset($this->typeDefinitionsMap[$typeName])) {
@@ -304,7 +313,7 @@ class ASTDefinitionBuilder
      *
      * @return CustomScalarType|EnumType|InputObjectType|InterfaceType|ObjectType|UnionType
      */
-    private function makeSchemaDef(Node $def): Type
+    protected function makeSchemaDef(Node $def): Type
     {
         switch (true) {
             case $def instanceof ObjectTypeDefinitionNode:
@@ -330,7 +339,7 @@ class ASTDefinitionBuilder
     }
 
     /** @throws InvariantViolation */
-    private function makeTypeDef(ObjectTypeDefinitionNode $def): ObjectType
+    protected function makeTypeDef(ObjectTypeDefinitionNode $def): ObjectType
     {
         $name = $def->name->value;
         /** @var array<ObjectTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -354,7 +363,7 @@ class ASTDefinitionBuilder
      *
      * @phpstan-return array<string, UnnamedFieldDefinitionConfig>
      */
-    private function makeFieldDefMap(array $nodes): array
+    protected function makeFieldDefMap(array $nodes): array
     {
         $map = [];
         foreach ($nodes as $node) {
@@ -376,9 +385,8 @@ class ASTDefinitionBuilder
      */
     public function buildField(FieldDefinitionNode $field, object $node): array
     {
-        // Note: While this could make assertions to get the correctly typed
-        // value, that would throw immediately while type system validation
-        // with validateSchema() will produce more actionable results.
+        // Note: This could make assertions to get the correctly typed value.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
         /** @var OutputType&Type $type */
         $type = $this->buildWrappedType($field->type);
 
@@ -398,15 +406,14 @@ class ASTDefinitionBuilder
     }
 
     /**
-     * Given a collection of directives, returns the string value for the
-     * deprecation reason.
+     * Given a collection of directives, returns the string value for the deprecation reason.
      *
      * @param EnumValueDefinitionNode|FieldDefinitionNode|InputValueDefinitionNode $node
      *
      * @throws \Exception
      * @throws InvariantViolation
      */
-    private function getDeprecationReason(Node $node): ?string
+    protected function getDeprecationReason(Node $node): ?string
     {
         $deprecated = Values::getDirectiveValues(
             Directive::deprecatedDirective(),
@@ -417,13 +424,12 @@ class ASTDefinitionBuilder
     }
 
     /**
-     * Returns the specifiedBy URL from a scalar type's definition and extension directives,
-     * reading directly from the AST to safely handle custom @specifiedBy directive definitions
-     * with different argument shapes.
+     * Returns the specifiedBy URL from a scalar type's definition and extension directives.
+     * It reads directly from the AST to safely handle custom @specifiedBy directive definitions with different argument shapes.
      *
      * @param array<ScalarTypeExtensionNode> $extensionNodes
      */
-    private function getSpecifiedByURL(ScalarTypeDefinitionNode $def, array $extensionNodes = []): ?string
+    protected function getSpecifiedByURL(ScalarTypeDefinitionNode $def, array $extensionNodes = []): ?string
     {
         foreach ([$def, ...$extensionNodes] as $node) {
             foreach ($node->directives as $directive) {
@@ -452,11 +458,10 @@ class ASTDefinitionBuilder
      *
      * @return array<int, InterfaceType>
      */
-    private function makeImplementedInterfaces(array $nodes): array
+    protected function makeImplementedInterfaces(array $nodes): array
     {
-        // Note: While this could make early assertions to get the correctly
-        // typed values, that would throw immediately while type system
-        // validation with validateSchema() will produce more actionable results.
+        // Note: This could make early assertions to get the correctly typed values.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
 
         $interfaces = [];
         foreach ($nodes as $node) {
@@ -470,7 +475,7 @@ class ASTDefinitionBuilder
     }
 
     /** @throws InvariantViolation */
-    private function makeInterfaceDef(InterfaceTypeDefinitionNode $def): InterfaceType
+    protected function makeInterfaceDef(InterfaceTypeDefinitionNode $def): InterfaceType
     {
         $name = $def->name->value;
         /** @var array<InterfaceTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -492,7 +497,7 @@ class ASTDefinitionBuilder
      * @throws \ReflectionException
      * @throws InvariantViolation
      */
-    private function makeEnumDef(EnumTypeDefinitionNode $def): EnumType
+    protected function makeEnumDef(EnumTypeDefinitionNode $def): EnumType
     {
         $name = $def->name->value;
         /** @var array<EnumTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -519,7 +524,7 @@ class ASTDefinitionBuilder
     }
 
     /** @throws InvariantViolation */
-    private function makeUnionDef(UnionTypeDefinitionNode $def): UnionType
+    protected function makeUnionDef(UnionTypeDefinitionNode $def): UnionType
     {
         $name = $def->name->value;
         /** @var array<UnionTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -528,9 +533,8 @@ class ASTDefinitionBuilder
         return new UnionType([
             'name' => $name,
             'description' => $def->description->value ?? null,
-            // Note: While this could make assertions to get the correctly typed
-            // values below, that would throw immediately while type system
-            // validation with validateSchema() will produce more actionable results.
+            // Note: This could make assertions to get the correctly typed values below.
+            // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
             'types' => function () use ($def, $extensionASTNodes): array {
                 $types = [];
                 foreach ([$def, ...$extensionASTNodes] as $node) {
@@ -548,7 +552,7 @@ class ASTDefinitionBuilder
     }
 
     /** @throws InvariantViolation */
-    private function makeScalarDef(ScalarTypeDefinitionNode $def): CustomScalarType
+    protected function makeScalarDef(ScalarTypeDefinitionNode $def): CustomScalarType
     {
         $name = $def->name->value;
         /** @var array<ScalarTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -569,7 +573,7 @@ class ASTDefinitionBuilder
      * @throws \ReflectionException
      * @throws InvariantViolation
      */
-    private function makeInputObjectDef(InputObjectTypeDefinitionNode $def): InputObjectType
+    protected function makeInputObjectDef(InputObjectTypeDefinitionNode $def): InputObjectType
     {
         $name = $def->name->value;
         /** @var array<InputObjectTypeExtensionNode> $extensionASTNodes (proven by schema validation) */
@@ -607,7 +611,7 @@ class ASTDefinitionBuilder
      *
      * @return CustomScalarType|EnumType|InputObjectType|InterfaceType|ObjectType|UnionType
      */
-    private function makeSchemaDefFromConfig(Node $def, array $config): Type
+    protected function makeSchemaDefFromConfig(Node $def, array $config): Type
     {
         switch (true) {
             case $def instanceof ObjectTypeDefinitionNode:

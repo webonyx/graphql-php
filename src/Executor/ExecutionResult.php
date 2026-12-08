@@ -8,11 +8,9 @@ use GraphQL\Error\FormattedError;
 
 /**
  * Returned after [query execution](executing-queries.md).
- * Represents both - result of successful execution and of a failed one
- * (with errors collected in `errors` prop).
+ * Represents both - result of successful execution and of a failed one (with errors collected in `errors` prop).
  *
- * Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format)
- * serializable array using `toArray()`.
+ * Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format) serializable array using `toArray()`.
  *
  * @phpstan-type SerializableError array{
  *   message: string,
@@ -45,8 +43,7 @@ class ExecutionResult implements \JsonSerializable
     /**
      * Errors registered during query execution.
      *
-     * If an error was caused by exception thrown in resolver, $error->getPrevious() would
-     * contain original exception.
+     * If an error was caused by exception thrown in resolver, $error->getPrevious() would contain original exception.
      *
      * @api
      *
@@ -68,14 +65,14 @@ class ExecutionResult implements \JsonSerializable
      *
      * @phpstan-var ErrorFormatter|null
      */
-    private $errorFormatter;
+    protected $errorFormatter;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorsHandler|null
      */
-    private $errorsHandler;
+    protected $errorsHandler;
 
     /**
      * @param array<string, mixed>|null $data
@@ -141,11 +138,9 @@ class ExecutionResult implements \JsonSerializable
     }
 
     /**
-     * Converts GraphQL query result to spec-compliant serializable array using provided
-     * errors handler and formatter.
+     * Converts GraphQL query result to spec-compliant serializable array using provided errors handler and formatter.
      *
-     * If debug argument is passed, output of error formatter is enriched which debugging information
-     * ("debugMessage", "trace" keys depending on flags).
+     * If debug argument is passed, output of error formatter is enriched which debugging information ("debugMessage", "trace" keys depending on flags).
      *
      * $debug argument must sum of flags from @see \GraphQL\Error\DebugFlag
      *

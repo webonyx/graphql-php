@@ -194,8 +194,7 @@ final class SyncPromiseAdapterTest extends TestCase
 
         $result = $this->promises->wait($p2);
 
-        // Having single promise queue means that we won't stop in wait
-        // until all pending promises are resolved
+        // Having single promise queue means that we won't stop in wait until all pending promises are resolved
         self::assertSame(2, $result);
 
         self::assertSame(SyncPromise::FULFILLED, $p3->adoptedPromise->state);

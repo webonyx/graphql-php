@@ -71,6 +71,15 @@ final class NoUnusedFragmentsTest extends ValidatorTestCase
         );
     }
 
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testCollectsFragmentsOfAllOperationsOnce(): void
+    {
+        $this->expectPassesRule(
+            new NoUnusedFragments(),
+            self::operationsSpreadingDistinctFragmentsAndOneLargeFragment()
+        );
+    }
+
     /** @see it('contains unknown fragments') */
     public function testContainsUnknownFragments(): void
     {

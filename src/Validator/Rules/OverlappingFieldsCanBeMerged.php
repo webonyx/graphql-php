@@ -22,6 +22,7 @@ use GraphQL\Type\Definition\Type;
 use GraphQL\Utils\AST;
 use GraphQL\Utils\PairSet;
 use GraphQL\Validator\QueryValidationContext;
+use GraphQL\Validator\ValidationAborted;
 
 /**
  * ReasonOrReasons is recursive, but PHPStan does not support that.
@@ -33,63 +34,81 @@ use GraphQL\Validator\QueryValidationContext;
  */
 class OverlappingFieldsCanBeMerged extends ValidationRule
 {
-    public const DEFAULT_MAX_COMPARISON_COUNT = 100_000;
+    protected const MAX_CONFLICT_DETAIL_LENGTH = 1000;
+
+    protected const MAX_CONFLICT_NODES = 20;
 
     /**
-     * A memoization for when two fragments are compared "between" each other for
-     * conflicts. Two fragments may be compared many times, so memoizing this can
-     * dramatically improve the performance of this validator.
+     * A memoization for when two fragments are compared "between" each other for conflicts.
+     * Two fragments may be compared many times, so memoizing this can dramatically improve the performance of this validator.
      */
     protected PairSet $comparedFragmentPairs;
 
     /**
-     * A cache for the "field map" and list of fragment names found in any given
-     * selection set. Selection sets may be asked for this information multiple
-     * times, so this improves the performance of this validator.
+     * A cache for the "field map" and list of fragment names found in any given selection set.
+     * Selection sets may be asked for this information multiple times, so this improves the performance of this validator.
      *
      * @phpstan-var \SplObjectStorage<SelectionSetNode, array{FieldMap, array<int, string>}>
      */
     protected \SplObjectStorage $cachedFieldsAndFragmentNames;
 
-    protected int $comparisonCount;
+    /** @phpstan-var \SplObjectStorage<SelectionSetNode, string> */
+    protected \SplObjectStorage $selectionSetFingerprints;
 
-    protected int $comparisonLimit;
+    /** @phpstan-var \SplObjectStorage<Node, string> */
+    protected \SplObjectStorage $printedValues;
 
-    public function __construct(int $comparisonLimit = self::DEFAULT_MAX_COMPARISON_COUNT)
-    {
-        $this->comparisonLimit = $comparisonLimit;
-    }
+    /** @var array<int, array<int, bool>> */
+    protected array $sameFieldArguments;
 
     public function getVisitor(QueryValidationContext $context): array
     {
-        $this->comparedFragmentPairs = new PairSet();
-        $this->cachedFieldsAndFragmentNames = new \SplObjectStorage();
-        $this->comparisonCount = 0;
+        $this->resetValidationState();
 
         return [
+            NodeKind::DOCUMENT => [
+                'leave' => function (): void {
+                    $this->resetValidationState();
+                },
+            ],
             NodeKind::SELECTION_SET => function (SelectionSetNode $selectionSet) use ($context): void {
-                $conflicts = $this->findConflictsWithinSelectionSet(
-                    $context,
-                    $context->getParentType(),
-                    $selectionSet
-                );
+                try {
+                    $conflicts = $this->findConflictsWithinSelectionSet(
+                        $context,
+                        $context->getParentType(),
+                        $selectionSet
+                    );
 
-                foreach ($conflicts as $conflict) {
-                    [[$responseName, $reason], $fields1, $fields2] = $conflict;
+                    foreach ($conflicts as $conflict) {
+                        [[$responseName, $reason], $fields1, $fields2] = $conflict;
 
-                    $context->reportError(new Error(
-                        static::fieldsConflictMessage($responseName, $reason),
-                        array_merge($fields1, $fields2)
-                    ));
+                        $context->reportError(new Error(
+                            static::fieldsConflictMessage($responseName, $reason),
+                            array_merge($fields1, $fields2)
+                        ));
+                    }
+                } catch (ValidationAborted $aborted) {
+                    $this->resetValidationState();
+
+                    throw $aborted;
                 }
             },
         ];
     }
 
+    /** The rule instance is shared between validations, so its caches must not outlive one. */
+    protected function resetValidationState(): void
+    {
+        $this->comparedFragmentPairs = new PairSet();
+        $this->cachedFieldsAndFragmentNames = new \SplObjectStorage();
+        $this->selectionSetFingerprints = new \SplObjectStorage();
+        $this->printedValues = new \SplObjectStorage();
+        $this->sameFieldArguments = [];
+    }
+
     /**
-     * Find all conflicts found "within" a selection set, including those found
-     * via spreading in fragments. Called when visiting each SelectionSet in the
-     * GraphQL Document.
+     * Find all conflicts found "within" a selection set, including those found via spreading in fragments.
+     * Called when visiting each SelectionSet in the GraphQL Document.
      *
      * @throws \Exception
      *
@@ -118,8 +137,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
 
         $fragmentNamesLength = count($fragmentNames);
         if ($fragmentNamesLength !== 0) {
-            // (B) Then collect conflicts between these fields and those represented by
-            // each spread fragment name found.
+            // (B) Then collect conflicts between these fields and those represented by each spread fragment name found.
             $comparedFragments = [];
             for ($i = 0; $i < $fragmentNamesLength; ++$i) {
                 $this->collectConflictsBetweenFieldsAndFragment(
@@ -130,10 +148,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
                     $fieldMap,
                     $fragmentNames[$i]
                 );
-                // (C) Then compare this fragment with all other fragments found in this
-                // selection set to collect conflicts between fragments spread together.
-                // This compares each item in the list of fragment names to every other item
-                // in that same list (except for itself).
+                // (C) Then compare this fragment with all other fragments found in this selection set to collect conflicts between fragments spread together.
+                // This compares each item in the list of fragment names to every other item in that same list (except for itself).
                 for ($j = $i + 1; $j < $fragmentNamesLength; ++$j) {
                     $this->collectConflictsBetweenFragments(
                         $context,
@@ -150,9 +166,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
-     * Given a selection set, return the collection of fields (a mapping of response
-     * name to field ASTs and definitions) as well as a list of fragment names
-     * referenced via fragment spreads.
+     * Given a selection set, return the collection of fields (a mapping of response name to field ASTs and definitions) as well as a list of fragment names referenced via fragment spreads.
      *
      * @throws \Exception
      *
@@ -163,84 +177,75 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         ?Type $parentType,
         SelectionSetNode $selectionSet
     ): array {
-        if (! isset($this->cachedFieldsAndFragmentNames[$selectionSet])) {
-            /** @phpstan-var FieldMap $astAndDefs */
-            $astAndDefs = [];
+        return $this->cachedFieldsAndFragmentNames[$selectionSet] ??= $this->collectFieldsAndFragmentNames($context, $parentType, $selectionSet);
+    }
 
-            /** @var array<string, bool> $fragmentNames */
-            $fragmentNames = [];
+    /**
+     * @throws \Exception
+     *
+     * @return array{FieldMap, array<int, string>}
+     */
+    protected function collectFieldsAndFragmentNames(
+        QueryValidationContext $context,
+        ?Type $parentType,
+        SelectionSetNode $selectionSet
+    ): array {
+        /** @phpstan-var FieldMap $astAndDefs */
+        $astAndDefs = [];
 
-            $this->internalCollectFieldsAndFragmentNames(
-                $context,
-                $parentType,
-                $selectionSet,
-                $astAndDefs,
-                $fragmentNames
-            );
+        /** @var array<string, bool> $fragmentNames */
+        $fragmentNames = [];
 
-            return $this->cachedFieldsAndFragmentNames[$selectionSet] = [$astAndDefs, array_keys($fragmentNames)];
-        }
+        $this->internalCollectFieldsAndFragmentNames(
+            $context,
+            $parentType,
+            $selectionSet,
+            $astAndDefs,
+            $fragmentNames
+        );
 
-        return $this->cachedFieldsAndFragmentNames[$selectionSet];
+        $uniqueAstAndDefs = array_map([$this, 'deduplicateFields'], $astAndDefs);
+
+        return [$uniqueAstAndDefs, array_keys($fragmentNames)];
     }
 
     /**
      * Algorithm:.
      *
-     * Conflicts occur when two fields exist in a query which will produce the same
-     * response name, but represent differing values, thus creating a conflict.
-     * The algorithm below finds all conflicts via making a series of comparisons
-     * between fields. In order to compare as few fields as possible, this makes
-     * a series of comparisons "within" sets of fields and "between" sets of fields.
+     * Conflicts occur when two fields exist in a query which will produce the same response name, but represent differing values, thus creating a conflict.
+     * The algorithm below finds all conflicts via making a series of comparisons between fields.
+     * In order to compare as few fields as possible, this makes a series of comparisons "within" sets of fields and "between" sets of fields.
      *
-     * Given any selection set, a collection produces both a set of fields by
-     * also including all inline fragments, as well as a list of fragments
-     * referenced by fragment spreads.
+     * Given any selection set, a collection produces both a set of fields by also including all inline fragments, as well as a list of fragments referenced by fragment spreads.
      *
-     * A) Each selection set represented in the document first compares "within" its
-     * collected set of fields, finding any conflicts between every pair of
-     * overlapping fields.
-     * Note: This is the *only time* that a the fields "within" a set are compared
-     * to each other. After this only fields "between" sets are compared.
+     * A) Each selection set represented in the document first compares "within" its collected set of fields.
+     * It finds any conflicts between every pair of overlapping fields.
+     * Note: This is the *only time* that a the fields "within" a set are compared to each other.
+     * After this only fields "between" sets are compared.
      *
-     * B) Also, if any fragment is referenced in a selection set, then a
-     * comparison is made "between" the original set of fields and the
-     * referenced fragment.
+     * B) Also, if any fragment is referenced in a selection set, then a comparison is made "between" the original set of fields and the referenced fragment.
      *
-     * C) Also, if multiple fragments are referenced, then comparisons
-     * are made "between" each referenced fragment.
+     * C) Also, if multiple fragments are referenced, then comparisons are made "between" each referenced fragment.
      *
-     * D) When comparing "between" a set of fields and a referenced fragment, first
-     * a comparison is made between each field in the original set of fields and
-     * each field in the the referenced set of fields.
+     * D) When comparing "between" a set of fields and a referenced fragment, first a comparison is made between each field in the original set of fields and each field in the the referenced set of fields.
      *
-     * E) Also, if any fragment is referenced in the referenced selection set,
-     * then a comparison is made "between" the original set of fields and the
-     * referenced fragment (recursively referring to step D).
+     * E) Also, if any fragment is referenced in the referenced selection set, then a comparison is made "between" the original set of fields and the referenced fragment (recursively referring to step D).
      *
-     * F) When comparing "between" two fragments, first a comparison is made between
-     * each field in the first referenced set of fields and each field in the the
-     * second referenced set of fields.
+     * F) When comparing "between" two fragments, first a comparison is made between each field in the first referenced set of fields and each field in the the second referenced set of fields.
      *
-     * G) Also, any fragments referenced by the first must be compared to the
-     * second, and any fragments referenced by the second must be compared to the
-     * first (recursively referring to step F).
+     * G) Also, any fragments referenced by the first must be compared to the second.
+     * Any fragments referenced by the second must be compared to the first (recursively referring to step F).
      *
-     * H) When comparing two fields, if both have selection sets, then a comparison
-     * is made "between" both selection sets, first comparing the set of fields in
-     * the first selection set with the set of fields in the second.
+     * H) When comparing two fields, if both have selection sets, then a comparison is made "between" both selection sets.
+     * It first compares the set of fields in the first selection set with the set of fields in the second.
      *
-     * I) Also, if any fragment is referenced in either selection set, then a
-     * comparison is made "between" the other set of fields and the
-     * referenced fragment.
+     * I) Also, if any fragment is referenced in either selection set, then a comparison is made "between" the other set of fields and the referenced fragment.
      *
-     * J) Also, if two fragments are referenced in both selection sets, then a
-     * comparison is made "between" the two fragments.
+     * J) Also, if two fragments are referenced in both selection sets, then a comparison is made "between" the two fragments.
      */
 
     /**
-     * Given a reference to a fragment, return the represented collection of fields
-     * as well as a list of nested fragment names referenced via fragment spreads.
+     * Given a reference to a fragment, return the represented collection of fields as well as a list of nested fragment names referenced via fragment spreads.
      *
      * @param array<string, bool> $fragmentNames
      *
@@ -307,22 +312,11 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         array &$conflicts,
         array $fieldMap
     ): void {
-        // A field map is a keyed collection, where each key represents a response
-        // name and the value at that key is a list of all fields which provide that
-        // response name. For every response name, if there are multiple fields, they
-        // must be compared to find a potential conflict.
+        // A field map is a keyed collection, where each key represents a response name and the value at that key is a list of all fields which provide that response name.
+        // For every response name, if there are multiple fields, they must be compared to find a potential conflict.
         foreach ($fieldMap as $responseName => $fields) {
-            // This compares every field in the list to every other field in this list
-            // (except to itself). If the list only has one item, nothing needs to
-            // be compared.
-            $fieldsLength = count($fields);
-            if ($fieldsLength <= 1) {
-                continue;
-            }
-
-            // Deduplicate structurally identical fields to avoid O(n²) blowup
-            // when a query repeats the same field many times.
-            $fields = $this->deduplicateFields($fields);
+            // This compares every field in the list to every other field in this list (except to itself).
+            // If the list only has one item, nothing needs to be compared.
             $fieldsLength = count($fields);
             if ($fieldsLength <= 1) {
                 continue;
@@ -354,6 +348,10 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
      */
     protected function deduplicateFields(array $fields): array
     {
+        if (count($fields) <= 1) {
+            return $fields;
+        }
+
         $unique = [];
         $seen = [];
         foreach ($fields as $field) {
@@ -380,22 +378,61 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             ? spl_object_id($parentType)
             : '';
         $name = $ast->name->value;
-        $selectionSetId = $ast->selectionSet !== null
-            ? spl_object_id($ast->selectionSet)
+        $selectionSetFingerprint = $ast->selectionSet !== null
+            ? $this->selectionSetFingerprint($ast->selectionSet)
             : '';
 
-        $fingerprint = "{$parentTypeId}:{$name}:{$selectionSetId}";
+        $fingerprint = "{$parentTypeId}:{$name}:{$selectionSetFingerprint}";
 
         foreach ($ast->arguments as $argument) {
-            $fingerprint .= ":{$argument->name->value}=" . Printer::doPrint($argument->value);
+            $fingerprint .= ":{$argument->name->value}={$this->printedValue($argument->value)}";
         }
 
         return $fingerprint;
     }
 
+    /** @throws \JsonException */
+    protected function selectionSetFingerprint(SelectionSetNode $selectionSet): string
+    {
+        return $this->selectionSetFingerprints[$selectionSet] ??= $this->computeSelectionSetFingerprint($selectionSet);
+    }
+
+    /** @throws \JsonException */
+    protected function computeSelectionSetFingerprint(SelectionSetNode $selectionSet): string
+    {
+        $selections = [];
+        foreach ($selectionSet->selections as $selection) {
+            if ($selection instanceof FragmentSpreadNode) {
+                $selections[] = ['...', $selection->name->value];
+            } elseif ($selection instanceof InlineFragmentNode) {
+                $selections[] = [
+                    '... on',
+                    $selection->typeCondition->name->value ?? null,
+                    $this->selectionSetFingerprint($selection->selectionSet),
+                ];
+            } else {
+                assert($selection instanceof FieldNode, 'selections are fields, fragment spreads or inline fragments');
+                $arguments = [];
+                foreach ($selection->arguments as $argument) {
+                    $arguments[] = [$argument->name->value, $this->printedValue($argument->value)];
+                }
+
+                $selections[] = [
+                    $selection->alias->value ?? null,
+                    $selection->name->value,
+                    $arguments,
+                    $selection->selectionSet !== null
+                        ? $this->selectionSetFingerprint($selection->selectionSet)
+                        : null,
+                ];
+            }
+        }
+
+        return hash('sha256', json_encode($selections, JSON_THROW_ON_ERROR));
+    }
+
     /**
-     * Determines if there is a conflict between two particular fields, including
-     * comparing their sub-fields.
+     * Determines if there is a conflict between two particular fields, including comparing their sub-fields.
      *
      * @param array{Type|null, FieldNode, FieldDefinition|null} $field1
      * @param array{Type|null, FieldNode, FieldDefinition|null} $field2
@@ -411,25 +448,15 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         array $field1,
         array $field2
     ): ?array {
-        if (++$this->comparisonCount > $this->comparisonLimit) {
-            return [
-                [$responseName, 'Too many field comparisons, query is too complex to validate'],
-                [$field1[1]],
-                [$field2[1]],
-            ];
-        }
+        $context->spendFieldComparisonWork(2);
 
         [$parentType1, $ast1, $def1] = $field1;
         [$parentType2, $ast2, $def2] = $field2;
 
-        // If it is known that two fields could not possibly apply at the same
-        // time, due to the parent types, then it is safe to permit them to diverge
-        // in aliased field or arguments used as they will not present any ambiguity
-        // by differing.
-        // It is known that two parent types could never overlap if they are
-        // different Object types. Interface or Union types might overlap - if not
-        // in the current state of the schema, then perhaps in some future version,
-        // thus may not safely diverge.
+        // If it is known that two fields could not possibly apply at the same time, due to the parent types, then it is safe to permit them to diverge in aliased field or arguments used.
+        // They will not present any ambiguity by differing.
+        // It is known that two parent types could never overlap if they are different Object types.
+        // Interface or Union types might overlap - if not in the current state of the schema, then perhaps in some future version, thus may not safely diverge.
         $areMutuallyExclusive = $parentFieldsAreMutuallyExclusive
             || (
                 $parentType1 !== $parentType2
@@ -450,40 +477,28 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $name1 = $ast1->name->value;
             $name2 = $ast2->name->value;
             if ($name1 !== $name2) {
-                return [
-                    [$responseName, "{$name1} and {$name2} are different fields"],
-                    [$ast1],
-                    [$ast2],
-                ];
+                return $this->leafConflict($context, $responseName, "{$name1} and {$name2} are different fields", $ast1, $ast2);
             }
 
-            if (! $this->sameArguments($ast1->arguments, $ast2->arguments)) {
-                return [
-                    [$responseName, 'they have differing arguments'],
-                    [$ast1],
-                    [$ast2],
-                ];
+            if (! $this->fieldsHaveSameArguments($context, $ast1, $ast2)) {
+                return $this->leafConflict($context, $responseName, 'they have differing arguments', $ast1, $ast2);
             }
         }
 
         if (
             $type1 !== null
             && $type2 !== null
-            && $this->doTypesConflict($type1, $type2)
+            && $this->doTypesConflict($context, $type1, $type2)
         ) {
-            return [
-                [$responseName, "they return conflicting types {$type1} and {$type2}"],
-                [$ast1],
-                [$ast2],
-            ];
+            return $this->leafConflict($context, $responseName, "they return conflicting types {$type1} and {$type2}", $ast1, $ast2);
         }
 
-        // Collect and compare sub-fields. Use the same "visited fragment names" list
-        // for both collections so fields in a fragment reference are never
-        // compared to themselves.
+        // Collect and compare sub-fields.
+        // Use the same "visited fragment names" list for both collections so fields in a fragment reference are never compared to themselves.
         $selectionSet1 = $ast1->selectionSet;
         $selectionSet2 = $ast2->selectionSet;
         if ($selectionSet1 !== null && $selectionSet2 !== null) {
+            $context->enterFieldComparison();
             $conflicts = $this->findConflictsBetweenSubSelectionSets(
                 $context,
                 $areMutuallyExclusive,
@@ -492,6 +507,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
                 Type::getNamedType($type2),
                 $selectionSet2
             );
+            $context->leaveFieldComparison();
 
             return $this->subfieldConflicts(
                 $conflicts,
@@ -505,26 +521,57 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
+     * @throws ValidationAborted
+     *
+     * @phpstan-return Conflict
+     */
+    protected function leafConflict(QueryValidationContext $context, string $responseName, string $reason, FieldNode $ast1, FieldNode $ast2): array
+    {
+        $context->countFieldConflict([$ast1, $ast2]);
+
+        return [
+            [$responseName, static::abbreviate($reason)],
+            [$ast1],
+            [$ast2],
+        ];
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws ValidationAborted
+     */
+    protected function fieldsHaveSameArguments(QueryValidationContext $context, FieldNode $ast1, FieldNode $ast2): bool
+    {
+        if (count($ast1->arguments) === 0 && count($ast2->arguments) === 0) {
+            return true;
+        }
+
+        return $this->sameFieldArguments[spl_object_id($ast1)][spl_object_id($ast2)]
+            ??= $this->sameArguments($context, $ast1->arguments, $ast2->arguments);
+    }
+
+    /**
      * @param NodeList<ArgumentNode> $arguments1 keep
      * @param NodeList<ArgumentNode> $arguments2 keep
      *
      * @throws \JsonException
+     * @throws ValidationAborted
      */
-    protected function sameArguments(NodeList $arguments1, NodeList $arguments2): bool
+    protected function sameArguments(QueryValidationContext $context, NodeList $arguments1, NodeList $arguments2): bool
     {
         if (count($arguments1) !== count($arguments2)) {
             return false;
         }
 
-        foreach ($arguments1 as $argument1) {
-            $argument2 = null;
-            foreach ($arguments2 as $argument) {
-                if ($argument->name->value === $argument1->name->value) {
-                    $argument2 = $argument;
-                    break;
-                }
-            }
+        $argumentsByName2 = [];
+        foreach ($arguments2 as $argument) {
+            $argumentsByName2[$argument->name->value] ??= $argument;
+        }
 
+        foreach ($arguments1 as $argument1) {
+            $context->spendFieldComparisonWork(1);
+
+            $argument2 = $argumentsByName2[$argument1->name->value] ?? null;
             if ($argument2 === null) {
                 return false;
             }
@@ -540,20 +587,33 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     /** @throws \JsonException */
     protected function sameValue(Node $value1, Node $value2): bool
     {
-        return Printer::doPrint($value1) === Printer::doPrint($value2);
+        return $this->printedValue($value1) === $this->printedValue($value2);
+    }
+
+    /** @throws \JsonException */
+    protected function printedValue(Node $value): string
+    {
+        return $this->printedValues[$value] ??= Printer::doPrint($value);
     }
 
     /**
      * Two types conflict if both types could not apply to a value simultaneously.
      *
-     * Composite types are ignored as their individual field types will be compared
-     * later recursively. However, List and Non-Null types must match.
+     * Composite types are ignored as their individual field types will be compared later recursively.
+     * However, List and Non-Null types must match.
+     *
+     * @throws ValidationAborted
      */
-    protected function doTypesConflict(Type $type1, Type $type2): bool
+    protected function doTypesConflict(QueryValidationContext $context, Type $type1, Type $type2): bool
     {
+        if ($type1 === $type2) {
+            return false;
+        }
+
+        $context->spendFieldComparisonWork(1);
         if ($type1 instanceof ListOfType) {
             return $type2 instanceof ListOfType
-                ? $this->doTypesConflict($type1->getWrappedType(), $type2->getWrappedType())
+                ? $this->doTypesConflict($context, $type1->getWrappedType(), $type2->getWrappedType())
                 : true;
         }
 
@@ -563,7 +623,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
 
         if ($type1 instanceof NonNull) {
             return $type2 instanceof NonNull
-                ? $this->doTypesConflict($type1->getWrappedType(), $type2->getWrappedType())
+                ? $this->doTypesConflict($context, $type1->getWrappedType(), $type2->getWrappedType())
                 : true;
         }
 
@@ -579,9 +639,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
-     * Find all conflicts found between two selection sets, including those found
-     * via spreading in fragments. Called when determining if conflicts exist
-     * between the sub-fields of two overlapping fields.
+     * Find all conflicts found between two selection sets, including those found via spreading in fragments.
+     * Called when determining if conflicts exist between the sub-fields of two overlapping fields.
      *
      * @throws \Exception
      *
@@ -617,8 +676,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $fieldMap2
         );
 
-        // (I) Then collect conflicts between the first collection of fields and
-        // those referenced by each fragment name associated with the second.
+        // (I) Then collect conflicts between the first collection of fields and those referenced by each fragment name associated with the second.
         $fragmentNames2Length = count($fragmentNames2);
         if ($fragmentNames2Length !== 0) {
             $comparedFragments = [];
@@ -634,8 +692,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             }
         }
 
-        // (I) Then collect conflicts between the second collection of fields and
-        // those referenced by each fragment name associated with the first.
+        // (I) Then collect conflicts between the second collection of fields and those referenced by each fragment name associated with the first.
         $fragmentNames1Length = count($fragmentNames1);
         if ($fragmentNames1Length !== 0) {
             $comparedFragments = [];
@@ -651,9 +708,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             }
         }
 
-        // (J) Also collect conflicts between any fragment names by the first and
-        // fragment names by the second. This compares each item in the first set of
-        // names to each item in the second set of names.
+        // (J) Also collect conflicts between any fragment names by the first and fragment names by the second.
+        // This compares each item in the first set of names to each item in the second set of names.
         for ($i = 0; $i < $fragmentNames1Length; ++$i) {
             for ($j = 0; $j < $fragmentNames2Length; ++$j) {
                 $this->collectConflictsBetweenFragments(
@@ -670,11 +726,10 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
-     * Collect all Conflicts between two collections of fields. This is similar to,
-     * but different from the `collectConflictsWithin` function above. This check
-     * assumes that `collectConflictsWithin` has already been called on each
-     * provided collection of fields. This is true because this validator traverses
-     * each individual selection set.
+     * Collect all Conflicts between two collections of fields.
+     * This is similar to, but different from the `collectConflictsWithin` function above.
+     * This check assumes that `collectConflictsWithin` has already been called on each provided collection of fields.
+     * This is true because this validator traverses each individual selection set.
      *
      * @phpstan-param array<int, Conflict> $conflicts
      * @phpstan-param FieldMap $fieldMap1
@@ -689,12 +744,10 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         array $fieldMap1,
         array $fieldMap2
     ): void {
-        // A field map is a keyed collection, where each key represents a response
-        // name and the value at that key is a list of all fields which provide that
-        // response name. For any response name which appears in both provided field
-        // maps, each field from the first field map must be compared to every field
-        // in the second field map to find potential conflicts.
+        // A field map is a keyed collection, where each key represents a response name and the value at that key is a list of all fields which provide that response name.
+        // For any response name which appears in both provided field maps, each field from the first field map must be compared to every field in the second field map to find potential conflicts.
         foreach ($fieldMap1 as $responseName => $fields1) {
+            $context->spendFieldComparisonWork(1);
             if (! isset($fieldMap2[$responseName])) {
                 continue;
             }
@@ -720,8 +773,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
-     * Collect all conflicts found between a set of fields and a fragment reference
-     * including via spreading in any nested fragments.
+     * Collect all conflicts found between a set of fields and a fragment reference including via spreading in any nested fragments.
      *
      * @param array<string, true> $comparedFragments
      *
@@ -738,6 +790,12 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         array $fieldMap,
         string $fragmentName
     ): void {
+        $context->spendFieldComparisonWork(1);
+
+        if ($fieldMap === []) {
+            return;
+        }
+
         if (isset($comparedFragments[$fragmentName])) {
             return;
         }
@@ -758,8 +816,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             return;
         }
 
-        // (D) First collect any conflicts between the provided collection of fields
-        // and the collection of fields represented by the given fragment.
+        // (D) First collect any conflicts between the provided collection of fields and the collection of fields represented by the given fragment.
         $this->collectConflictsBetween(
             $context,
             $conflicts,
@@ -768,8 +825,12 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $fieldMap2
         );
 
-        // (E) Then collect any conflicts between the provided collection of fields
-        // and any fragment names found in the given fragment.
+        // (E) Then collect any conflicts between the provided collection of fields and any fragment names found in the given fragment.
+        if ($fragmentNames2 === []) {
+            return;
+        }
+
+        $context->enterFieldComparison();
         $fragmentNames2Length = count($fragmentNames2);
         for ($i = 0; $i < $fragmentNames2Length; ++$i) {
             $this->collectConflictsBetweenFieldsAndFragment(
@@ -781,11 +842,11 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
                 $fragmentNames2[$i]
             );
         }
+        $context->leaveFieldComparison();
     }
 
     /**
-     * Given a reference to a fragment, return the represented collection of fields
-     * as well as a list of nested fragment names referenced via fragment spreads.
+     * Given a reference to a fragment, return the represented collection of fields as well as a list of nested fragment names referenced via fragment spreads.
      *
      * @throws \Exception
      *
@@ -810,8 +871,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
-     * Collect all conflicts found between two fragments, including via spreading in
-     * any nested fragments.
+     * Collect all conflicts found between two fragments, including via spreading in any nested fragments.
      *
      * @phpstan-param array<int, Conflict> $conflicts
      *
@@ -824,6 +884,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         string $fragmentName1,
         string $fragmentName2
     ): void {
+        $context->spendFieldComparisonWork(2);
+
         // No need to compare a fragment to itself.
         if ($fragmentName1 === $fragmentName2) {
             return;
@@ -861,8 +923,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $fragment2
         );
 
-        // (F) First, collect all conflicts between these two collections of fields
-        // (not including any nested fragments).
+        // (F) First, collect all conflicts between these two collections of fields (not including any nested fragments).
         $this->collectConflictsBetween(
             $context,
             $conflicts,
@@ -871,8 +932,13 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $fieldMap2
         );
 
-        // (G) Then collect conflicts between the first fragment and any nested
-        // fragments spread in the second fragment.
+        if ($fragmentNames1 === [] && $fragmentNames2 === []) {
+            return;
+        }
+
+        $context->enterFieldComparison();
+
+        // (G) Then collect conflicts between the first fragment and any nested fragments spread in the second fragment.
         $fragmentNames2Length = count($fragmentNames2);
         for ($j = 0; $j < $fragmentNames2Length; ++$j) {
             $this->collectConflictsBetweenFragments(
@@ -884,8 +950,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             );
         }
 
-        // (G) Then collect conflicts between the second fragment and any nested
-        // fragments spread in the first fragment.
+        // (G) Then collect conflicts between the second fragment and any nested fragments spread in the first fragment.
         $fragmentNames1Length = count($fragmentNames1);
         for ($i = 0; $i < $fragmentNames1Length; ++$i) {
             $this->collectConflictsBetweenFragments(
@@ -896,6 +961,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
                 $fragmentName2
             );
         }
+
+        $context->leaveFieldComparison();
     }
 
     /**
@@ -920,28 +987,37 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $reasons[] = $conflict[0];
         }
 
-        $fields1 = [$ast1];
-        foreach ($conflicts as $conflict) {
-            foreach ($conflict[1] as $field) {
-                $fields1[] = $field;
-            }
-        }
-
-        $fields2 = [$ast2];
-        foreach ($conflicts as $conflict) {
-            foreach ($conflict[2] as $field) {
-                $fields2[] = $field;
-            }
-        }
-
         return [
             [
                 $responseName,
                 $reasons,
             ],
-            $fields1,
-            $fields2,
+            $this->conflictNodes($ast1, $conflicts, 1),
+            $this->conflictNodes($ast2, $conflicts, 2),
         ];
+    }
+
+    /**
+     * Keeps the deepest fields, like graphql-js, so locations stay bounded.
+     *
+     * @phpstan-param array<int, Conflict> $conflicts
+     * @phpstan-param 1|2 $side
+     *
+     * @return array<int, FieldNode>
+     */
+    protected function conflictNodes(FieldNode $ast, array $conflicts, int $side): array
+    {
+        $nodes = [$ast];
+        foreach ($conflicts as $conflict) {
+            $remaining = static::MAX_CONFLICT_NODES - count($nodes);
+            if ($remaining === 0) {
+                break;
+            }
+
+            array_push($nodes, ...array_slice($conflict[$side], -$remaining));
+        }
+
+        return $nodes;
     }
 
     /**
@@ -951,9 +1027,10 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
      */
     public static function fieldsConflictMessage(string $responseName, $reasonOrReasons): string
     {
+        $abbreviatedResponseName = static::abbreviate($responseName);
         $reasonMessage = static::reasonMessage($reasonOrReasons);
 
-        return "Fields \"{$responseName}\" conflict because {$reasonMessage}. Use different aliases on the fields to fetch both if this was intentional.";
+        return "Fields \"{$abbreviatedResponseName}\" conflict because {$reasonMessage}. Use different aliases on the fields to fetch both if this was intentional.";
     }
 
     /**
@@ -967,16 +1044,24 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $reasons = array_map(
                 static function (array $reason): string {
                     [$responseName, $subReason] = $reason;
+                    $abbreviatedResponseName = static::abbreviate($responseName);
                     $reasonMessage = static::reasonMessage($subReason);
 
-                    return "subfields \"{$responseName}\" conflict because {$reasonMessage}";
+                    return "subfields \"{$abbreviatedResponseName}\" conflict because {$reasonMessage}";
                 },
                 $reasonOrReasons
             );
 
-            return implode(' and ', $reasons);
+            return static::abbreviate(implode(' and ', $reasons));
         }
 
         return $reasonOrReasons;
+    }
+
+    protected static function abbreviate(string $text): string
+    {
+        return strlen($text) > static::MAX_CONFLICT_DETAIL_LENGTH
+            ? substr($text, 0, static::MAX_CONFLICT_DETAIL_LENGTH) . '...'
+            : $text;
     }
 }

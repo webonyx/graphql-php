@@ -4,7 +4,9 @@ namespace GraphQL\Tests\Utils;
 
 use GraphQL\Error\ClientAware;
 use GraphQL\Error\CoercionError;
+use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Error\ProvidesExtensions;
 use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
@@ -88,7 +90,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForNonNullValue(): void
     {
-        $result = Value::coerceInputValue(1, $this->testNonNull);
+        $result = Value::coerceInputValue(1, $this->testNonNull, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, 1);
     }
 
@@ -98,7 +100,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForNullValue(): void
     {
-        $result = Value::coerceInputValue(null, $this->testNonNull);
+        $result = Value::coerceInputValue(null, $this->testNonNull, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make('Expected non-nullable type "Int!" not to be null.', null, null)]);
     }
 
@@ -108,7 +110,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForValidInput(): void
     {
-        $result = Value::coerceInputValue(['value' => 1], $this->testScalar);
+        $result = Value::coerceInputValue(['value' => 1], $this->testScalar, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, 1);
     }
 
@@ -119,14 +121,14 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForNullResult(): void
     {
-        $result = Value::coerceInputValue(['value' => null], $this->testScalar);
+        $result = Value::coerceInputValue(['value' => null], $this->testScalar, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, null);
     }
 
     /** @see it('it('returns a thrown error', () => {', () => { */
     public function testReturnsAThrownError(): void
     {
-        $result = Value::coerceInputValue(['error' => 'Some error message'], $this->testScalar);
+        $result = Value::coerceInputValue(['error' => 'Some error message'], $this->testScalar, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Expected type "TestScalar".',
             null,
@@ -141,17 +143,17 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForAKnownEnumName(): void
     {
-        $fooResult = Value::coerceInputValue('FOO', $this->testEnum);
+        $fooResult = Value::coerceInputValue('FOO', $this->testEnum, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($fooResult, 'InternalFoo');
 
-        $barResult = Value::coerceInputValue('BAR', $this->testEnum);
+        $barResult = Value::coerceInputValue('BAR', $this->testEnum, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($barResult, 123456789);
     }
 
     /** @see it('returns an error for misspelled enum value', () => { */
     public function testReturnsAnErrorForMisspelledEnumValue(): void
     {
-        $result = Value::coerceInputValue('foo', $this->testEnum);
+        $result = Value::coerceInputValue('foo', $this->testEnum, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Value "foo" does not exist in "TestEnum" enum. Did you mean the enum value "FOO"?',
             null,
@@ -162,14 +164,14 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns an error for incorrect value type', () => { */
     public function testReturnsErrorForIncorrectValueType(): void
     {
-        $result1 = Value::coerceInputValue(123, $this->testEnum);
+        $result1 = Value::coerceInputValue(123, $this->testEnum, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result1, [CoercionError::make(
             'Enum "TestEnum" cannot represent non-string value: 123.',
             null,
             123
         )]);
 
-        $result2 = Value::coerceInputValue(['field' => 'value'], $this->testEnum);
+        $result2 = Value::coerceInputValue(['field' => 'value'], $this->testEnum, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result2, [CoercionError::make(
             // Differs from graphql-js due to JSON serialization
             'Enum "TestEnum" cannot represent non-string value: {"field":"value"}.',
@@ -198,7 +200,7 @@ final class CoerceInputValueTest extends TestCase
             'parseLiteral' => fn () => null,
         ]);
 
-        $result = Value::coerceInputValue($value, $scalar);
+        $result = Value::coerceInputValue($value, $scalar, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             $message,
             null,
@@ -216,7 +218,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorForAValidInput($input): void
     {
-        $result = Value::coerceInputValue($input, $this->testInputObject);
+        $result = Value::coerceInputValue($input, $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, ['foo' => 123]);
     }
 
@@ -227,10 +229,161 @@ final class CoerceInputValueTest extends TestCase
         yield [(object) ['foo' => 123]];
     }
 
+    /**
+     * @phpstan-param array{code: string}|null $extensions
+     *
+     * @dataProvider provideInputObjectParseValueErrors
+     */
+    public function testInputObjectParseValueErrors(
+        \Throwable $exception,
+        string $message,
+        bool $isClientSafe,
+        ?array $extensions
+    ): void {
+        $parsedValue = null;
+        $input = new InputObjectType([
+            'name' => 'TestInput',
+            'fields' => [
+                'id' => Type::id(),
+                'limit' => [
+                    'type' => Type::int(),
+                    'defaultValue' => 7,
+                ],
+            ],
+            'parseValue' => static function (array $value) use ($exception, &$parsedValue): void {
+                $parsedValue = $value;
+                throw $exception;
+            },
+        ]);
+        $originalValue = ['id' => 123];
+        $path = ['input', 2];
+
+        $result = Value::coerceInputValue($originalValue, $input, $path, null, PHP_INT_MAX);
+
+        self::assertSame(['id' => '123', 'limit' => 7], $parsedValue);
+        self::assertNull($result['value']);
+        self::assertNotNull($result['errors']);
+        self::assertCount(1, $result['errors']);
+        $error = $result['errors'][0];
+        self::assertSame($message, $error->getMessage());
+        self::assertSame($isClientSafe, $error->isClientSafe());
+        self::assertSame($extensions, $error->getExtensions());
+        self::assertSame($exception, $error->getPrevious());
+        self::assertSame($originalValue, $error->invalidValue);
+        self::assertSame($path, $error->inputPath);
+    }
+
+    /** @phpstan-return \Generator<string, array{\Throwable, string, bool, array{code: string}|null}> */
+    public static function provideInputObjectParseValueErrors(): \Generator
+    {
+        foreach ([true, false] as $isClientSafe) {
+            $exception = new class($isClientSafe) extends \Exception implements ClientAware, ProvidesExtensions {
+                private bool $isClientSafe;
+
+                public function __construct(bool $isClientSafe)
+                {
+                    parent::__construct('Client-aware failure.');
+                    $this->isClientSafe = $isClientSafe;
+                }
+
+                public function isClientSafe(): bool
+                {
+                    return $this->isClientSafe;
+                }
+
+                /** @phpstan-return array{code: string} */
+                public function getExtensions(): array
+                {
+                    return ['code' => 'INPUT_INVALID'];
+                }
+            };
+
+            $case = $isClientSafe
+                ? 'client safe with extensions'
+                : 'client unsafe with extensions';
+            $message = $isClientSafe
+                ? 'Client-aware failure.'
+                : 'Expected type "TestInput".';
+
+            yield $case => [
+                $exception,
+                $message,
+                $isClientSafe,
+                ['code' => 'INPUT_INVALID'],
+            ];
+        }
+
+        yield 'unsafe exception' => [new \RuntimeException('Private detail.'), 'Expected type "TestInput".', false, null];
+        yield 'type error' => [new \TypeError('Private type detail.'), 'Expected type "TestInput".', false, null];
+        yield 'graphql error' => [
+            new Error('GraphQL failure.', null, null, [], null, null, ['code' => 'GRAPHQL_INVALID']),
+            'GraphQL failure.',
+            true,
+            ['code' => 'GRAPHQL_INVALID'],
+        ];
+        yield 'graphql error with unsafe previous' => [
+            new Error(
+                'GraphQL failure.',
+                null,
+                null,
+                [],
+                null,
+                new \RuntimeException('Private detail.'),
+                ['code' => 'GRAPHQL_INVALID'],
+            ),
+            'GraphQL failure.',
+            false,
+            ['code' => 'GRAPHQL_INVALID'],
+        ];
+    }
+
+    public function testCollectsNestedInputObjectParseValueErrorsWithoutParsingParent(): void
+    {
+        $parsedValues = [];
+        $child = new InputObjectType([
+            'name' => 'TestInput',
+            'fields' => ['value' => Type::int()],
+            'parseValue' => static function (array $value) use (&$parsedValues): array {
+                $parsedValues[] = $value['value'];
+                if ($value['value'] !== 4) {
+                    throw new Error("Rejected {$value['value']}.");
+                }
+
+                return $value;
+            },
+        ]);
+        $parentCalls = 0;
+        $parent = new InputObjectType([
+            'name' => 'ParentInput',
+            'fields' => ['items' => Type::listOf(Type::listOf($child))],
+            'parseValue' => static function (array $value) use (&$parentCalls): array {
+                ++$parentCalls;
+
+                return $value;
+            },
+        ]);
+
+        $result = Value::coerceInputValue([
+            'items' => [[['value' => 1], ['value' => 'invalid']], [['value' => 3], ['value' => 4]]],
+        ], $parent, ['root'], null, PHP_INT_MAX);
+
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Rejected 1.', ['root', 'items', 0, 0], ['value' => 1]),
+            CoercionError::make(
+                'Int cannot represent non-integer value: "invalid"',
+                ['root', 'items', 0, 1, 'value'],
+                'invalid',
+            ),
+            CoercionError::make('Rejected 3.', ['root', 'items', 1, 0], ['value' => 3]),
+        ]);
+        self::assertSame([1, 3, 4], $parsedValues);
+        self::assertSame(0, $parentCalls);
+    }
+
     /** @see it('returns an error for a non-object type', () => { */
     public function testReturnsAnErrorForANonObjectType(): void
     {
-        $result = Value::coerceInputValue(123, $this->testInputObject);
+        $result = Value::coerceInputValue(123, $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Expected type "TestInputObject" to be an object.',
             null,
@@ -242,7 +395,7 @@ final class CoerceInputValueTest extends TestCase
     public function testReturnsAnErrorForAnInvalidField(): void
     {
         $notInt = new \stdClass();
-        $result = Value::coerceInputValue(['foo' => $notInt], $this->testInputObject);
+        $result = Value::coerceInputValue(['foo' => $notInt], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Int cannot represent non-integer value: {}',
             ['foo'],
@@ -253,7 +406,7 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns multiple errors for multiple invalid fields', () => { */
     public function testReturnsMultipleErrorsForMultipleInvalidFields(): void
     {
-        $result = Value::coerceInputValue(['foo' => 'abc', 'bar' => 'def'], $this->testInputObject);
+        $result = Value::coerceInputValue(['foo' => 'abc', 'bar' => 'def'], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [
             CoercionError::make(
                 'Int cannot represent non-integer value: "abc"',
@@ -271,7 +424,7 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns error for a missing required field', () => { */
     public function testReturnsErrorForAMissingRequiredField(): void
     {
-        $result = Value::coerceInputValue(['bar' => 123], $this->testInputObject);
+        $result = Value::coerceInputValue(['bar' => 123], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Field "foo" of required type "Int!" was not provided.',
             null,
@@ -282,7 +435,7 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns error for an unknown field', () => { */
     public function testReturnsErrorForAnUnknownField(): void
     {
-        $result = Value::coerceInputValue(['foo' => 123, 'unknownField' => 123], $this->testInputObject);
+        $result = Value::coerceInputValue(['foo' => 123, 'unknownField' => 123], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Field "unknownField" is not defined by type "TestInputObject".',
             null,
@@ -293,7 +446,7 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns error for a misspelled field', () => { */
     public function testReturnsErrorForAMisspelledField(): void
     {
-        $result = Value::coerceInputValue(['foo' => 123, 'bart' => 123], $this->testInputObject);
+        $result = Value::coerceInputValue(['foo' => 123, 'bart' => 123], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Field "bart" is not defined by type "TestInputObject". Did you mean "bar"?',
             null,
@@ -329,14 +482,14 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNoErrorsForValidInputValue(): void
     {
-        $result = Value::coerceInputValue(['foo' => 5], $this->makeTestInputObject(7));
+        $result = Value::coerceInputValue(['foo' => 5], $this->makeTestInputObject(7), null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, ['foo' => 5]);
     }
 
     /** @see it('returns object with default value', () => { */
     public function testReturnsObjectWithDefaultValue(): void
     {
-        $result = Value::coerceInputValue([], $this->makeTestInputObject(7));
+        $result = Value::coerceInputValue([], $this->makeTestInputObject(7), null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, ['foo' => 7]);
     }
 
@@ -346,7 +499,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testReturnsNullAsValue(): void
     {
-        $result = Value::coerceInputValue([], $this->makeTestInputObject(null));
+        $result = Value::coerceInputValue([], $this->makeTestInputObject(null), null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, ['foo' => null]);
     }
 
@@ -356,7 +509,7 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testGraphQLListReturnsNoErrorForAValidInput(): void
     {
-        $result = Value::coerceInputValue([1, 2, 3], $this->testList);
+        $result = Value::coerceInputValue([1, 2, 3], $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [1, 2, 3]);
     }
 
@@ -369,14 +522,14 @@ final class CoerceInputValueTest extends TestCase
             yield 3;
         };
 
-        $result = Value::coerceInputValue($listGenerator(), $this->testList);
+        $result = Value::coerceInputValue($listGenerator(), $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [1, 2, 3]);
     }
 
     /** @see it('returns an error for an invalid input', () => { */
     public function testReturnsAnErrorForAnInvalidInput(): void
     {
-        $result = Value::coerceInputValue([1, 'b', true, 4], $this->testList);
+        $result = Value::coerceInputValue([1, 'b', true, 4], $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [
             CoercionError::make(
                 'Int cannot represent non-integer value: "b"',
@@ -391,10 +544,61 @@ final class CoerceInputValueTest extends TestCase
         ]);
     }
 
+    public function testStopsCoercionAtMaxErrors(): void
+    {
+        $invalidList = function (): iterable {
+            yield 'x';
+            yield 'x';
+            self::fail('Coercion must not advance the list beyond the limit.');
+        };
+
+        $result = Value::coerceInputValue($invalidList(), $this->testList, null, null, 2);
+
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Int cannot represent non-integer value: "x"', [0], 'x'),
+            CoercionError::make('Int cannot represent non-integer value: "x"', [1], 'x'),
+        ]);
+    }
+
+    public function testStopsCoercionOfNestedInputAtMaxErrors(): void
+    {
+        $list = new ListOfType($this->testInputObject);
+
+        $result = Value::coerceInputValue([['foo' => 'a', 'bar' => 'b'], ['foo' => 'c']], $list, null, null, 1);
+
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Int cannot represent non-integer value: "a"', [0, 'foo'], 'a'),
+        ]);
+    }
+
+    public function testStopsReportingUnknownFieldsAtMaxErrors(): void
+    {
+        $result = Value::coerceInputValue(['foo' => 1, 'unknown1' => 1, 'unknown2' => 1], $this->testInputObject, null, null, 1);
+
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Field "unknown1" is not defined by type "TestInputObject".', null, ['foo' => 1, 'unknown1' => 1, 'unknown2' => 1]),
+        ]);
+    }
+
+    public function testSkipsOneOfValidationAtMaxErrors(): void
+    {
+        $oneOf = new InputObjectType([
+            'name' => 'TestOneOf',
+            'isOneOf' => true,
+            'fields' => ['a' => Type::int(), 'b' => Type::int()],
+        ]);
+
+        $result = Value::coerceInputValue(['unknown' => 1], $oneOf, null, null, 1);
+
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Field "unknown" is not defined by type "TestOneOf".', null, ['unknown' => 1]),
+        ]);
+    }
+
     /** @see it('returns a list for a non-list value', () => { */
     public function testReturnsAListForANonListValue(): void
     {
-        $result = Value::coerceInputValue(42, $this->testList);
+        $result = Value::coerceInputValue(42, $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [42]);
     }
 
@@ -412,14 +616,14 @@ final class CoerceInputValueTest extends TestCase
             ])
         );
 
-        $result = Value::coerceInputValue((object) ['length' => 100500], $TestListOfObjects);
+        $result = Value::coerceInputValue((object) ['length' => 100500], $TestListOfObjects, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [['length' => 100500]]);
     }
 
     /** @see it('returns an error for a non-list invalid value', () => { */
     public function testReturnsAnErrorForANonListInvalidValue(): void
     {
-        $result = Value::coerceInputValue('INVALID', $this->testList);
+        $result = Value::coerceInputValue('INVALID', $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [
             CoercionError::make(
                 'Int cannot represent non-integer value: "INVALID"',
@@ -432,7 +636,7 @@ final class CoerceInputValueTest extends TestCase
     /** @see it('returns null for a null value', () => { */
     public function testReturnsNullForANullValue(): void
     {
-        $result = Value::coerceInputValue(null, $this->testList);
+        $result = Value::coerceInputValue(null, $this->testList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, null);
     }
 
@@ -442,35 +646,35 @@ final class CoerceInputValueTest extends TestCase
      */
     public function testNestedGraphQLListReturnsNoErrorForAValidInput(): void
     {
-        $result = Value::coerceInputValue([[1], [2, 3]], $this->testNestedList);
+        $result = Value::coerceInputValue([[1], [2, 3]], $this->testNestedList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [[1], [2, 3]]);
     }
 
     /** @see it('returns a list for a non-list value', () => { */
     public function testNestedGraphQLListReturnsAListForANonListValue(): void
     {
-        $result = Value::coerceInputValue(42, $this->testNestedList);
+        $result = Value::coerceInputValue(42, $this->testNestedList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [[42]]);
     }
 
     /** @see it('returns null for a null value', () => { */
     public function testNestedGraphQLListReturnsNullForANullValue(): void
     {
-        $result = Value::coerceInputValue(null, $this->testNestedList);
+        $result = Value::coerceInputValue(null, $this->testNestedList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, null);
     }
 
     /** @see it('returns nested lists for nested non-list values', () => { */
     public function testReturnsNestedListsForNestedNonListValue(): void
     {
-        $result = Value::coerceInputValue([1, 2, 3], $this->testNestedList);
+        $result = Value::coerceInputValue([1, 2, 3], $this->testNestedList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [[1], [2], [3]]);
     }
 
     /** @see it('returns nested null for nested null values', () => { */
     public function testReturnsNestedNullForNestedNullValues(): void
     {
-        $result = Value::coerceInputValue([42, [null], null], $this->testNestedList);
+        $result = Value::coerceInputValue([42, [null], null], $this->testNestedList, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [[42], [null], null]);
     }
 

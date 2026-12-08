@@ -9,6 +9,7 @@ use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Visitor;
 use GraphQL\Language\VisitorOperation;
 use GraphQL\Validator\QueryValidationContext;
+use GraphQL\Validator\ValidationAborted;
 
 class NoFragmentCycles extends ValidationRule
 {
@@ -23,8 +24,7 @@ class NoFragmentCycles extends ValidationRule
 
     public function getVisitor(QueryValidationContext $context): array
     {
-        // Tracks already visited fragments to maintain O(N) and to ensure that cycles
-        // are not redundantly reported.
+        // Tracks already visited fragments to maintain O(N) and to ensure that cycles are not redundantly reported.
         $this->visitedFrags = [];
 
         // Array of AST nodes used to produce meaningful errors
@@ -43,6 +43,7 @@ class NoFragmentCycles extends ValidationRule
         ];
     }
 
+    /** @throws ValidationAborted */
     protected function detectCycleRecursive(FragmentDefinitionNode $fragment, QueryValidationContext $context): void
     {
         if (isset($this->visitedFrags[$fragment->name->value])) {

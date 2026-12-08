@@ -50,7 +50,8 @@ use GraphQL\Language\AST\VariableDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
 
 /**
- * Prints AST to string. Capable of printing GraphQL queries and Type definition language.
+ * Prints AST to string.
+ * Capable of printing GraphQL queries and Type definition language.
  * Useful for pretty-printing queries or printing back AST for logging, documentation, etc.
  *
  * Usage example:
@@ -467,8 +468,7 @@ class Printer
                 $directives = static::printList($node->directives, ' ');
                 $selectionSet = static::p($node->selectionSet);
 
-                // Anonymous queries with no directives or variable definitions can use
-                // the query short form.
+                // Anonymous queries with no directives or variable definitions can use the query short form.
                 return $name === '' && $directives === '' && $varDefs === '' && $op === 'query'
                     ? $selectionSet
                     : static::join([$op, static::join([$name, $varDefs]), $directives, $selectionSet], ' ');
@@ -614,10 +614,7 @@ class Printer
         return static::join([static::p($description), $body], "\n");
     }
 
-    /**
-     * If maybeString is not null or empty, then wrap with start and end, otherwise
-     * print an empty string.
-     */
+    /** If maybeString is not null or empty, then wrap with start and end, otherwise print an empty string. */
     protected static function wrap(string $start, ?string $maybeString, string $end = ''): string
     {
         if ($maybeString === null || $maybeString === '') {
