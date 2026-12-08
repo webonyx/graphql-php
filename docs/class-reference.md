@@ -852,6 +852,7 @@ Usage example:
   types?: Types|null,
   scalarOverrides?: array<ScalarType>|null,
   directives?: array<Directive>|null,
+  schemaDirectives?: array<DirectiveNode>|null,
   typeLoader?: TypeLoader|null,
   assumeValid?: bool|null,
   astNode?: SchemaDefinitionNode|null,
@@ -993,6 +994,24 @@ function getDirectives(): ?array
  * @api
  */
 function setDirectives(?array $directives): self
+```
+
+```php
+/**
+ * @return array<DirectiveNode>
+ *
+ * @api
+ */
+function getSchemaDirectives(): array
+```
+
+```php
+/**
+ * @param array<DirectiveNode>|null $directives
+ *
+ * @api
+ */
+function setSchemaDirectives(?array $directives): self
 ```
 
 ```php
@@ -3236,7 +3255,9 @@ If not given or `false`, the original schema definition order will be used.
   sortFields?: bool,
   sortInputFields?: bool,
   sortTypes?: bool,
+  includeAppliedDirectives?: bool,
 }
+@phpstan-type AppliedDirectiveDefinition Schema|Argument|FieldDefinition|InputObjectField|EnumValueDefinition|ScalarType|ObjectType|InterfaceType|UnionType|EnumType|InputObjectType
 ```
 
 @see \GraphQL\Tests\Utils\SchemaPrinterTest

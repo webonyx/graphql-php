@@ -212,6 +212,7 @@ class SchemaExtender
             ->setSubscription($operationTypes['subscription'])
             ->setTypes($types)
             ->setDirectives($this->getMergedDirectives($schema, $directiveDefinitions))
+            ->setSchemaDirectives($schema->getConfig()->schemaDirectives)
             ->setAstNode($schema->astNode ?? $schemaDef)
             ->setExtensionASTNodes([...$schema->extensionASTNodes, ...$schemaExtensions]);
 
@@ -268,6 +269,7 @@ class SchemaExtender
             'parseLiteral' => [$type, 'parseLiteral'],
             'specifiedByURL' => $specifiedByURL,
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
     }
@@ -284,6 +286,7 @@ class SchemaExtender
             'types' => fn (): array => $this->extendUnionPossibleTypes($type),
             'resolveType' => [$type, 'resolveType'],
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
     }
@@ -303,6 +306,7 @@ class SchemaExtender
             'description' => $type->description,
             'values' => $this->extendEnumValueMap($type),
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
     }
@@ -319,6 +323,7 @@ class SchemaExtender
             'fields' => fn (): array => $this->extendInputFieldMap($type),
             'parseValue' => [$type, 'parseValue'],
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
             'isOneOf' => $type->isOneOf,
         ]);
@@ -344,6 +349,7 @@ class SchemaExtender
                 'type' => $extendedType,
                 'deprecationReason' => $field->deprecationReason,
                 'astNode' => $field->astNode,
+                'directives' => $field->directives,
             ];
 
             if ($field->defaultValueExists()) {
@@ -383,6 +389,7 @@ class SchemaExtender
                 'value' => $value->value,
                 'deprecationReason' => $value->deprecationReason,
                 'astNode' => $value->astNode,
+                'directives' => $value->directives,
             ];
         }
 
@@ -503,6 +510,7 @@ class SchemaExtender
                 'description' => $arg->description,
                 'deprecationReason' => $arg->deprecationReason,
                 'astNode' => $arg->astNode,
+                'directives' => $arg->directives,
             ];
 
             if ($arg->defaultValueExists()) {
@@ -541,6 +549,7 @@ class SchemaExtender
                 'resolve' => $field->resolveFn,
                 'argsMapper' => $field->argsMapper,
                 'astNode' => $field->astNode,
+                'directives' => $field->directives,
             ] + $field->config;
         }
 
@@ -575,6 +584,7 @@ class SchemaExtender
             'resolveField' => $type->resolveFieldFn,
             'argsMapper' => $type->argsMapper,
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
     }
@@ -592,6 +602,7 @@ class SchemaExtender
             'fields' => fn (): array => $this->extendFieldMap($type),
             'resolveType' => [$type, 'resolveType'],
             'astNode' => $type->astNode,
+            'directives' => $type->directives,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
     }

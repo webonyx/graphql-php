@@ -38,7 +38,7 @@ class HugeSchemaBench
         $this->smallQuery = $queryBuilder->buildQuery();
     }
 
-    #[Expected(instructions: '130.5M', cycles: '246.9M', memory: '4.239MiB')]
+    #[Expected(instructions: '135.6M', cycles: '252.9M', memory: '4.239MiB')]
     public function benchSchema(): void
     {
         $this->schemaGenerator
@@ -46,7 +46,7 @@ class HugeSchemaBench
             ->getTypeMap();
     }
 
-    #[Expected(instructions: '9.520K', cycles: '15.07K', memory: '800B')]
+    #[Expected(instructions: '9.958K', cycles: '15.39K', memory: '832B')]
     public function benchSchemaLazy(): void
     {
         $this->createLazySchema();
