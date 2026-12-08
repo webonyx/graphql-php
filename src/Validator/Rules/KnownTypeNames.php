@@ -17,8 +17,7 @@ use GraphQL\Validator\ValidationContext;
 /**
  * Known type names.
  *
- * A GraphQL document is only valid if referenced types (specifically
- * variable definitions and fragment conditions) are defined by the type schema.
+ * A GraphQL document is only valid if referenced types (specifically variable definitions and fragment conditions) are defined by the type schema.
  *
  * @phpstan-import-type VisitorArray from \GraphQL\Language\Visitor
  */
@@ -45,8 +44,13 @@ class KnownTypeNames extends ValidationRule
             }
         }
 
+        // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
+        $suggestableDefinedTypes = $context instanceof SDLValidationContext
+            ? $definedTypes
+            : [];
+
         return [
-            NodeKind::NAMED_TYPE => static function (NamedTypeNode $node, $_1, $parent, $_2, $ancestors) use ($context, $definedTypes): void {
+            NodeKind::NAMED_TYPE => static function (NamedTypeNode $node, $_1, $parent, $_2, $ancestors) use ($context, $definedTypes, $suggestableDefinedTypes): void {
                 $typeName = $node->name->value;
                 $schema = $context->getSchema();
 
@@ -69,7 +73,7 @@ class KnownTypeNames extends ValidationRule
                     : [];
                 $typeNames = [
                     ...array_keys($existingTypesMap),
-                    ...$definedTypes,
+                    ...$suggestableDefinedTypes,
                 ];
                 $context->reportError(new Error(
                     static::unknownTypeMessage(

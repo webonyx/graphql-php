@@ -3,6 +3,7 @@
 namespace GraphQL\Validator\Rules;
 
 use GraphQL\Error\Error;
+use GraphQL\Language\AST\DirectiveDefinitionNode;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\ExecutableDefinitionNode;
 use GraphQL\Language\AST\NodeKind;
@@ -17,8 +18,7 @@ use GraphQL\Validator\QueryValidationContext;
 /**
  * Executable definitions.
  *
- * A GraphQL document is only valid for execution if all definitions are either
- * operation or fragment definitions.
+ * A GraphQL document is only valid for execution if all definitions are either operation or fragment definitions.
  */
 class ExecutableDefinitions extends ValidationRule
 {
@@ -30,6 +30,8 @@ class ExecutableDefinitions extends ValidationRule
                     if (! $definition instanceof ExecutableDefinitionNode) {
                         if ($definition instanceof SchemaDefinitionNode || $definition instanceof SchemaExtensionNode) {
                             $defName = 'schema';
+                        } elseif ($definition instanceof DirectiveDefinitionNode) {
+                            $defName = "\"{$definition->name->value}\"";
                         } else {
                             assert(
                                 $definition instanceof TypeDefinitionNode || $definition instanceof TypeExtensionNode,

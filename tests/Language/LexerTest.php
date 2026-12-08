@@ -434,6 +434,77 @@ final class LexerTest extends TestCase
         );
     }
 
+    public function testLexesBlockStringWithMultibyteCharacters(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 16,
+                'value' => 'é😀 ünïcödé',
+            ],
+            (array) $this->lexOne('"""é😀 ünïcödé"""')
+        );
+    }
+
+    public function testLexesBlockStringWithEscapedTripleQuoteBeforeClosingQuotes(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 10,
+                'value' => '"""',
+            ],
+            (array) $this->lexOne('"""\\""""""')
+        );
+    }
+
+    public function testLexesBlockStringWithQuotesAfterOpeningQuotes(): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::BLOCK_STRING,
+                'start' => 0,
+                'end' => 9,
+                'value' => '""a',
+            ],
+            (array) $this->lexOne('"""""a"""')
+        );
+    }
+
+    public function testTracksLineAndColumnAfterBlockString(): void
+    {
+        $lexer = new Lexer(new Source("\"\"\"a\n\"\r\nü\"\"\" next"));
+        $lexer->advance();
+
+        self::assertArraySubset(
+            [
+                'kind' => Token::NAME,
+                'start' => 13,
+                'line' => 3,
+                'column' => 6,
+            ],
+            (array) $lexer->advance()
+        );
+    }
+
+    public function testCountsCarriageReturnAsLineTerminatorInBlockString(): void
+    {
+        $lexer = new Lexer(new Source("\"\"\"a\rb\r\nc\r\"\"\" next"));
+        $lexer->advance();
+
+        self::assertArraySubset(
+            [
+                'kind' => Token::NAME,
+                'start' => 14,
+                'line' => 4,
+                'column' => 5,
+            ],
+            (array) $lexer->advance()
+        );
+    }
+
     /** @return iterable<array{string, string, SourceLocation}> */
     public static function reportsUsefulStringErrors(): iterable
     {
@@ -489,6 +560,9 @@ line"', 'Unterminated string.', self::loc(1, 7)];
             'Invalid character within String: "\\u0000"',
             self::loc(1, 21),
         ];
+        yield ['"""é"', 'Unterminated string.', self::loc(1, 6)];
+        yield ['"""a\\"""', 'Unterminated string.', self::loc(1, 9)];
+        yield ["\"\"\"a\r\nü \x07\"\"\"", 'Invalid character within String: "\\u0007"', self::loc(2, 3)];
     }
 
     /**
@@ -674,6 +748,30 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         $this->expectSyntaxError($str, $expectedMessage, $location);
     }
 
+    /** @return iterable<array{string, string, SourceLocation}> */
+    public static function reportsInvalidUTF8(): iterable
+    {
+        yield 'in name position' => ["\xFF", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 1)];
+        yield 'in string' => ["\"a\xFFbcd\"", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 3)];
+        yield 'after multibyte character' => ["\"ä\xC3x\"", 'Invalid UTF-8 byte: 0xC3', self::loc(1, 3)];
+        yield 'truncated at end' => ["\"ab\xE2\x82", 'Invalid UTF-8 byte: 0xE2', self::loc(1, 4)];
+        yield 'encoded surrogate' => ["\"\xED\xA0\x80\"", 'Invalid UTF-8 byte: 0xED', self::loc(1, 2)];
+        yield 'overlong encoding' => ["\"\xC0\xAF\"", 'Invalid UTF-8 byte: 0xC0', self::loc(1, 2)];
+        yield 'in block string' => ["\"\"\"\xFF\"\"\"", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 4)];
+        yield 'in comment' => ["# \xFF\nfoo", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 3)];
+        yield 'after the first token' => ["foo\n  \"\xFF\"", 'Invalid UTF-8 byte: 0xFF', self::loc(2, 4)];
+        yield 'after a line with a multibyte character' => ["# ä\nxx\xFF", 'Invalid UTF-8 byte: 0xFF', self::loc(2, 3)];
+        yield 'after BOM' => ["\u{FEFF}\xFF", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 2)];
+        yield 'first of two' => ["\"a\xFEb\xFF\"", 'Invalid UTF-8 byte: 0xFE', self::loc(1, 3)];
+        yield 'after long multibyte prefix' => ['"' . str_repeat('€', 2000) . "\xFF\"", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 2002)];
+    }
+
+    /** @dataProvider reportsInvalidUTF8 */
+    public function testReportsInvalidUTF8(string $str, string $expectedMessage, SourceLocation $location): void
+    {
+        $this->expectSyntaxError($str, $expectedMessage, $location);
+    }
+
     /** @see it('lex reports useful information for dashes in names') */
     public function testReportsUsefulDashesInfo(): void
     {
@@ -707,8 +805,7 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         $startToken = $lexer->token;
         do {
             $endToken = $lexer->advance();
-            // Lexer advances over ignored comment tokens to make writing parsers
-            // easier, but will include them in the linked list result.
+            // Lexer advances over ignored comment tokens to make writing parsers easier, but will include them in the linked list result.
             self::assertNotSame('Comment', $endToken->kind);
         } while ($endToken->kind !== '<EOF>');
 

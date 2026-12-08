@@ -17,6 +17,11 @@ use GraphQL\Type\Schema;
  * @phpstan-type QueryPlanOptions array{
  *   groupImplementorFields?: bool,
  * }
+ * @phpstan-type QueryPlanConstructorOptions array{
+ *   groupImplementorFields?: bool,
+ *   maxLookAheadFields?: int,
+ * }
+ * @phpstan-type AnalyzedFragment array{array<mixed>, array<string, mixed>}
  */
 class QueryPlan
 {
@@ -25,26 +30,37 @@ class QueryPlan
      *
      * @var array<string, array<string, true>>
      */
-    private array $typeToFields = [];
+    protected array $typeToFields = [];
 
-    private Schema $schema;
+    /** @var array<string, true> */
+    protected array $referencedTypes = [];
+
+    /** @var array<string, true> */
+    protected array $referencedFields = [];
+
+    protected Schema $schema;
 
     /** @var array<string, mixed> */
-    private array $queryPlan = [];
+    protected array $queryPlan = [];
 
     /** @var array<string, mixed> */
-    private array $variableValues;
+    protected array $variableValues;
 
     /** @var array<string, FragmentDefinitionNode> */
-    private array $fragments;
+    protected array $fragments;
 
-    private bool $groupImplementorFields;
+    protected bool $groupImplementorFields;
+
+    /** @var array<string, AnalyzedFragment> */
+    protected array $analyzedFragments = [];
+
+    protected LookAheadCounter $counter;
 
     /**
      * @param iterable<FieldNode> $fieldNodes
      * @param array<string, mixed> $variableValues
      * @param array<string, FragmentDefinitionNode> $fragments
-     * @param QueryPlanOptions $options
+     * @param QueryPlanConstructorOptions $options
      *
      * @throws \Exception
      * @throws Error
@@ -56,6 +72,7 @@ class QueryPlan
         $this->variableValues = $variableValues;
         $this->fragments = $fragments;
         $this->groupImplementorFields = $options['groupImplementorFields'] ?? false;
+        $this->counter = new LookAheadCounter($options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS);
         $this->analyzeQueryPlan($parentType, $fieldNodes);
     }
 
@@ -68,12 +85,12 @@ class QueryPlan
     /** @return array<int, string> */
     public function getReferencedTypes(): array
     {
-        return array_keys($this->typeToFields);
+        return array_keys($this->referencedTypes);
     }
 
     public function hasType(string $type): bool
     {
-        return isset($this->typeToFields[$type]);
+        return isset($this->referencedTypes[$type]);
     }
 
     /**
@@ -83,25 +100,12 @@ class QueryPlan
      */
     public function getReferencedFields(): array
     {
-        $allFields = [];
-        foreach ($this->typeToFields as $fields) {
-            foreach ($fields as $field => $_) {
-                $allFields[$field] = true;
-            }
-        }
-
-        return array_keys($allFields);
+        return array_keys($this->referencedFields);
     }
 
     public function hasField(string $field): bool
     {
-        foreach ($this->typeToFields as $fields) {
-            if (array_key_exists($field, $fields)) {
-                return true;
-            }
-        }
-
-        return false;
+        return isset($this->referencedFields[$field]);
     }
 
     /**
@@ -121,7 +125,7 @@ class QueryPlan
      * @throws Error
      * @throws InvariantViolation
      */
-    private function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
+    protected function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
     {
         $queryPlan = [];
         $implementors = [];
@@ -134,8 +138,8 @@ class QueryPlan
                 $parentType->getField($fieldNode->name->value)->getType()
             );
 
-            $subfields = $this->analyzeSelectionSet($fieldNode->selectionSet, $type, $implementors);
-            $queryPlan = $this->arrayMergeDeep($queryPlan, $subfields);
+            $subfields = $this->analyzeSelectionSet($fieldNode->selectionSet, $type, $implementors, []);
+            $this->arrayMergeDeep($queryPlan, $subfields);
         }
 
         if ($this->groupImplementorFields) {
@@ -152,6 +156,7 @@ class QueryPlan
     /**
      * @param Type&NamedType $parentType
      * @param array<string, mixed> $implementors
+     * @param array<string, true> $enclosingTypeNames types that the fields of this fragment selection merge into
      *
      * @throws \Exception
      * @throws Error
@@ -159,11 +164,17 @@ class QueryPlan
      *
      * @return array<mixed>
      */
-    private function analyzeSelectionSet(SelectionSetNode $selectionSet, Type $parentType, array &$implementors): array
-    {
+    protected function analyzeSelectionSet(
+        SelectionSetNode $selectionSet,
+        Type $parentType,
+        array &$implementors,
+        array $enclosingTypeNames
+    ): array {
+        $parentTypeName = $parentType->name();
         $fields = [];
         $implementors = [];
         foreach ($selectionSet->selections as $selection) {
+            $this->counter->countVisit();
             if ($selection instanceof FieldNode) {
                 $fieldName = $selection->name->value;
 
@@ -172,6 +183,9 @@ class QueryPlan
                 }
 
                 assert($parentType instanceof HasFieldsType, 'ensured by query validation');
+                $this->referencedFields[$fieldName] = true;
+                $this->typeToFields[$parentTypeName][$fieldName] = true;
+                $this->referenceFields($enclosingTypeNames, [$fieldName => true]);
 
                 $type = $parentType->getField($fieldName);
                 $selectionType = $type->getType();
@@ -200,8 +214,31 @@ class QueryPlan
                 $type = $this->schema->getType($fragment->typeCondition->name->value);
                 assert($type instanceof Type, 'ensured by query validation');
 
-                $subfields = $this->analyzeSubFields($type, $fragment->selectionSet);
-                $fields = $this->mergeFields($parentType, $type, $fields, $subfields, $implementors);
+                $analyzedFragment = $this->analyzedFragments[$spreadName] ?? null;
+                if ($analyzedFragment === null) {
+                    $fragmentEnclosingTypeNames = $this->fragmentEnclosingTypeNames(
+                        $parentType,
+                        $type,
+                        $enclosingTypeNames
+                    );
+                    $analyzedFragment = $this->analyzeFragment($type, $fragment, $fragmentEnclosingTypeNames);
+                    $this->analyzedFragments[$spreadName] = $analyzedFragment;
+                    [$subfields, $subImplementors] = $analyzedFragment;
+                } else {
+                    $this->counter->countSelection($analyzedFragment);
+                    [$subfields, $subImplementors] = $analyzedFragment;
+                    if ($subfields !== []) {
+                        $fragmentEnclosingTypeNames = $this->fragmentEnclosingTypeNames(
+                            $parentType,
+                            $type,
+                            $enclosingTypeNames
+                        );
+                        $this->referenceFields($fragmentEnclosingTypeNames, $subfields);
+                    }
+                }
+
+                $this->mergeFields($parentType, $type, $fields, $subfields, $implementors);
+                $this->mergeSubImplementors($parentType, $fields, $subImplementors, $implementors);
             } elseif ($selection instanceof InlineFragmentNode) {
                 $typeCondition = $selection->typeCondition;
                 $type = $typeCondition === null
@@ -209,37 +246,111 @@ class QueryPlan
                     : $this->schema->getType($typeCondition->name->value);
                 assert($type instanceof Type, 'ensured by query validation');
 
-                $subfields = $this->analyzeSubFields($type, $selection->selectionSet);
-                $fields = $this->mergeFields($parentType, $type, $fields, $subfields, $implementors);
+                $subImplementors = [];
+                $fragmentEnclosingTypeNames = $this->fragmentEnclosingTypeNames(
+                    $parentType,
+                    $type,
+                    $enclosingTypeNames
+                );
+                $subfields = $this->analyzeSubFields(
+                    $type,
+                    $selection->selectionSet,
+                    $subImplementors,
+                    $fragmentEnclosingTypeNames
+                );
+                $this->mergeFields($parentType, $type, $fields, $subfields, $implementors);
+                $this->mergeSubImplementors($parentType, $fields, $subImplementors, $implementors);
             }
         }
 
-        $parentTypeName = $parentType->name();
-
-        // TODO evaluate if this line is really necessary.
-        // It causes abstract types to appear in getReferencedTypes() even if they do not have any fields directly referencing them.
-        $this->typeToFields[$parentTypeName] ??= [];
-        foreach ($fields as $fieldName => $_) {
-            $this->typeToFields[$parentTypeName][$fieldName] = true;
-        }
+        // TODO evaluate whether abstract types without fields of their own belong in getReferencedTypes()
+        $this->referencedTypes[$parentTypeName] = true;
 
         return $fields;
     }
 
     /**
+     * @param array<string, true> $typeNames
+     * @param array<mixed> $fields
+     *
+     * @throws Error
+     */
+    protected function referenceFields(array $typeNames, array $fields): void
+    {
+        foreach ($typeNames as $typeName => $_) {
+            foreach ($fields as $fieldName => $__) {
+                $this->counter->countVisit();
+                $this->typeToFields[$typeName][$fieldName] = true;
+            }
+        }
+    }
+
+    /**
+     * @param Type&NamedType $parentType
+     * @param Type&NamedType $type
+     * @param array<string, true> $enclosingTypeNames
+     *
+     * @throws Error
+     *
+     * @return array<string, true>
+     */
+    protected function fragmentEnclosingTypeNames(Type $parentType, Type $type, array $enclosingTypeNames): array
+    {
+        if ($this->groupsAsImplementor($parentType, $type)) {
+            return [];
+        }
+
+        $parentTypeName = $parentType->name();
+        $typeName = $type->name();
+        if ($parentTypeName === $typeName) {
+            return $enclosingTypeNames;
+        }
+
+        foreach ($enclosingTypeNames as $_) {
+            $this->counter->countVisit();
+        }
+
+        $fragmentEnclosingTypeNames = $enclosingTypeNames + [$parentTypeName => true];
+        unset($fragmentEnclosingTypeNames[$typeName]);
+
+        return $fragmentEnclosingTypeNames;
+    }
+
+    /**
+     * @param array<string, true> $enclosingTypeNames
+     *
+     * @throws \Exception
+     * @throws Error
+     *
+     * @return AnalyzedFragment
+     */
+    protected function analyzeFragment(Type $type, FragmentDefinitionNode $fragment, array $enclosingTypeNames): array
+    {
+        $implementors = [];
+        $fields = $this->analyzeSubFields($type, $fragment->selectionSet, $implementors, $enclosingTypeNames);
+
+        return [$fields, $implementors];
+    }
+
+    /**
      * @param array<string, mixed> $implementors
+     * @param array<string, true> $enclosingTypeNames
      *
      * @throws \Exception
      * @throws Error
      *
      * @return array<mixed>
      */
-    private function analyzeSubFields(Type $type, SelectionSetNode $selectionSet, array &$implementors = []): array
-    {
+    protected function analyzeSubFields(
+        Type $type,
+        SelectionSetNode $selectionSet,
+        array &$implementors = [],
+        array $enclosingTypeNames = []
+    ): array {
         $type = Type::getNamedType($type);
 
         return $type instanceof ObjectType || $type instanceof AbstractType
-            ? $this->analyzeSelectionSet($selectionSet, $type, $implementors)
+            ? $this->analyzeSelectionSet($selectionSet, $type, $implementors, $enclosingTypeNames)
             : [];
     }
 
@@ -250,56 +361,119 @@ class QueryPlan
      * @param array<mixed> $subfields
      * @param array<string, mixed> $implementors
      *
-     * @return array<mixed>
+     * @throws Error
      */
-    private function mergeFields(Type $parentType, Type $type, array $fields, array $subfields, array &$implementors): array
-    {
-        if ($this->groupImplementorFields && $parentType instanceof AbstractType && ! $type instanceof AbstractType) {
+    protected function mergeFields(
+        Type $parentType,
+        Type $type,
+        array &$fields,
+        array $subfields,
+        array &$implementors
+    ): void {
+        if ($this->groupsAsImplementor($parentType, $type)) {
             $name = $type->name;
             assert(is_string($name));
 
-            $implementors[$name] = [
-                'type' => $type,
-                'fields' => $this->arrayMergeDeep(
-                    $implementors[$name]['fields'] ?? [],
-                    array_diff_key($subfields, $fields)
-                ),
-            ];
-
-            return $this->arrayMergeDeep(
+            $implementors[$name]['type'] = $type;
+            $implementors[$name]['fields'] ??= [];
+            $this->arrayMergeDeep(
+                $implementors[$name]['fields'],
+                array_diff_key($subfields, $fields)
+            );
+            $this->arrayMergeDeep(
                 $fields,
                 array_intersect_key($subfields, $fields)
             );
+
+            return;
         }
 
-        return $this->arrayMergeDeep($subfields, $fields);
+        $this->arrayMergeDeep($fields, $subfields, false);
     }
 
     /**
-     * Merges nested arrays, but handles non array values differently from array_merge_recursive.
-     * While array_merge_recursive tries to merge non-array values, in this implementation they will be overwritten.
+     * @param Type&NamedType $parentType
+     * @param Type&NamedType $type
+     */
+    protected function groupsAsImplementor(Type $parentType, Type $type): bool
+    {
+        return $this->groupImplementorFields
+            && $parentType instanceof AbstractType
+            && ! $type instanceof AbstractType;
+    }
+
+    /**
+     * Merges implementors collected within a fragment on an abstract type into the current selection.
+     *
+     * @param Type&NamedType $parentType
+     * @param array<mixed> $fields
+     * @param array<string, mixed> $subImplementors
+     * @param array<string, mixed> $implementors
+     *
+     * @throws Error
+     * @throws InvariantViolation
+     */
+    protected function mergeSubImplementors(
+        Type $parentType,
+        array &$fields,
+        array $subImplementors,
+        array &$implementors
+    ): void {
+        if (! $this->groupImplementorFields || $subImplementors === []) {
+            return;
+        }
+
+        if ($parentType instanceof AbstractType) {
+            foreach ($subImplementors as $name => $implementor) {
+                if (! $this->schema->isSubType($parentType, $implementor['type'])) {
+                    continue;
+                }
+
+                $implementors[$name] ??= [];
+                $this->arrayMergeDeep($implementors[$name], $implementor);
+            }
+
+            return;
+        }
+
+        // A concrete parent type can only ever match the implementor of its own name
+        $parentImplementor = $subImplementors[$parentType->name()] ?? null;
+        if ($parentImplementor === null) {
+            return;
+        }
+
+        $this->arrayMergeDeep($fields, $parentImplementor['fields']);
+    }
+
+    /**
+     * Merges $array2 into $array1 recursively, visiting only $array2.
+     * Unlike array_merge_recursive, a non-array value replaces the other side, lists merge by index, and field arguments merge by name only.
      *
      * @see https://stackoverflow.com/a/25712428
      *
      * @param array<mixed> $array1
      * @param array<mixed> $array2
      *
-     * @return array<mixed>
+     * @throws Error
      */
-    private function arrayMergeDeep(array $array1, array $array2): array
+    protected function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
     {
-        foreach ($array2 as $key => &$value) {
-            if (is_numeric($key)) {
-                if (! in_array($value, $array1, true)) {
-                    $array1[] = $value;
-                }
+        foreach ($array2 as $key => $value) {
+            $this->counter->countVisit();
+            if (
+                $key === 'args'
+                && is_array($value)
+                && is_array($array1['args'] ?? null)
+                && ($array1['type'] ?? null) instanceof Type
+            ) {
+                $array1['args'] = $array2Wins
+                    ? array_replace($array1['args'], $value)
+                    : $array1['args'] + $value;
             } elseif (is_array($value) && isset($array1[$key]) && is_array($array1[$key])) {
-                $array1[$key] = $this->arrayMergeDeep($array1[$key], $value);
-            } else {
+                $this->arrayMergeDeep($array1[$key], $value, $array2Wins);
+            } elseif ($array2Wins || ! array_key_exists($key, $array1)) {
                 $array1[$key] = $value;
             }
         }
-
-        return $array1;
     }
 }

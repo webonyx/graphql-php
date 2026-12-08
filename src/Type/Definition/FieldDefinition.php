@@ -30,7 +30,8 @@ use GraphQL\Utils\Utils;
  *     deprecationReason?: string|null,
  *     directives?: array<DirectiveNode>|null,
  *     astNode?: FieldDefinitionNode|null,
- *     complexity?: ComplexityFn|null
+ *     complexity?: ComplexityFn|null,
+ *     ...<string, mixed>,
  * }
  * @phpstan-type UnnamedFieldDefinitionConfig array{
  *     type: FieldType,
@@ -42,7 +43,8 @@ use GraphQL\Utils\Utils;
  *     deprecationReason?: string|null,
  *     directives?: array<DirectiveNode>|null,
  *     astNode?: FieldDefinitionNode|null,
- *     complexity?: ComplexityFn|null
+ *     complexity?: ComplexityFn|null,
+ *     ...<string, mixed>,
  * }
  * @phpstan-type FieldsConfig iterable<mixed>|callable(): iterable<mixed>
  */
@@ -111,7 +113,7 @@ class FieldDefinition
     public array $config;
 
     /** @var Type&OutputType */
-    private Type $type;
+    protected Type $type;
 
     /** @param FieldDefinitionConfig $config */
     public function __construct(array $config)

@@ -117,10 +117,8 @@ final class BreakingChangesFinderTest extends TestCase
     /**
      * We need to compare type of class A (old type) and type of class B (new type)
      * Class B extends A but are evaluated as same types (if all properties match).
-     * The reason is that when constructing schema from remote schema,
-     * we have no certain way to get information about our classes.
-     * Thus object types from remote schema are constructed as Object Type
-     * while their local counterparts are usually a subclass of Object Type.
+     * The reason is that when constructing schema from remote schema, we have no certain way to get information about our classes.
+     * Thus object types from remote schema are constructed as Object Type while their local counterparts are usually a subclass of Object Type.
      *
      * @see https://github.com/webonyx/graphql-php/pull/431
      */
@@ -158,8 +156,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => ['type' => Type::string()],
             ],
         ]);
-        // logically equivalent to TypeA; findBreakingFieldChanges shouldn't
-        // treat this as different than TypeA
+        // logically equivalent to TypeA; findBreakingFieldChanges shouldn't treat this as different than TypeA
         $typeA2 = new ObjectType([
             'name' => 'TypeA',
             'fields' => [
@@ -516,8 +513,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => Type::string(),
             ],
         ]);
-        // logically equivalent to type1; findTypesRemovedFromUnions should not
-        // treat this as different than type1
+        // logically equivalent to type1; findTypesRemovedFromUnions should not treat this as different than type1
         $type1a = new ObjectType([
             'name' => 'Type1',
             'fields' => [
@@ -831,6 +827,48 @@ final class BreakingChangesFinderTest extends TestCase
                         'arg1' => Type::string(),
                         'newRequiredArg' => Type::nonNull(Type::string()),
                         'newOptionalArg' => Type::int(),
+                    ],
+                ],
+            ],
+        ]);
+        $oldSchema = new Schema([
+            'query' => $this->queryType,
+            'types' => [$oldType],
+        ]);
+        $newSchema = new Schema([
+            'query' => $this->queryType,
+            'types' => [$newType],
+        ]);
+
+        self::assertSame(
+            [
+                [
+                    'type' => BreakingChangesFinder::BREAKING_CHANGE_REQUIRED_ARG_ADDED,
+                    'description' => 'A required arg newRequiredArg on Type1.field1 was added',
+                ],
+            ],
+            BreakingChangesFinder::findArgChanges($oldSchema, $newSchema)['breakingChanges']
+        );
+    }
+
+    public function testShouldDetectIfANonNullFieldArgumentWasAddedToAFieldWithNoPriorArgs(): void
+    {
+        $oldType = new ObjectType([
+            'name' => 'Type1',
+            'fields' => [
+                'field1' => [
+                    'type' => Type::string(),
+                    'args' => [],
+                ],
+            ],
+        ]);
+        $newType = new ObjectType([
+            'name' => 'Type1',
+            'fields' => [
+                'field1' => [
+                    'type' => Type::string(),
+                    'args' => [
+                        'newRequiredArg' => Type::nonNull(Type::string()),
                     ],
                 ],
             ],
@@ -1678,8 +1716,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => Type::string(),
             ],
         ]);
-        // logically equivalent to type1; findTypesRemovedFromUnions should not
-        // treat this as different than type1
+        // logically equivalent to type1; findTypesRemovedFromUnions should not treat this as different than type1
         $type1a = new ObjectType([
             'name' => 'Type1',
             'fields' => [

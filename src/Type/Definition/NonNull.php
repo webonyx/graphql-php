@@ -14,7 +14,7 @@ class NonNull extends Type implements WrappingType, OutputType, InputType
      *
      * @phpstan-var WrappedType
      */
-    private $wrappedType;
+    protected $wrappedType;
 
     /**
      * @param Type|callable $type

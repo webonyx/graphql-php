@@ -2,12 +2,311 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
-## Unreleased
+## v15.52.4
+
+### Fixed
+
+- Report field conflicts when a programmatically built document shares a selection set between types https://github.com/webonyx/graphql-php/pull/2053
+
+## v15.52.3
+
+### Fixed
+
+- Stack overflow in `NoFragmentCycles` validation through deep chains of fragment spreads, fixed by detecting cycles iteratively https://github.com/webonyx/graphql-php/security/advisories/GHSA-5g6h-mm4j-65qm
+
+## v15.52.2
+
+### Fixed
+
+- Disable fragment variables in `Parser` when the `experimentalFragmentVariables` option is `false` https://github.com/webonyx/graphql-php/pull/2052
+
+## v15.52.1
+
+### Changed
+
+- Make the `private` class members of `src` `protected` https://github.com/webonyx/graphql-php/pull/2051
+
+## v15.52.0
+
+### Added
+
+- Pass parser and validation options in the `executionOptions` of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2049
+- Type the options of `SchemaExtender::extend()` as `SchemaExtenderOptions` https://github.com/webonyx/graphql-php/pull/2049
+
+## v15.51.0
+
+### Added
+
+- `Complexity::calculate()` to calculate the complexity of the operation that execution selects https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+- `maxQueryComplexity` execution option of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Changed
+
+- `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` enforce the `QueryComplexity` rule's limit after validation and only for the executed operation, so operations that do not run no longer reject the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Deprecated
+
+- `QueryComplexity` validation rule, use the `maxQueryComplexity` execution option or `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Fixed
+
+- Avoid quadratic validation cost in `QueryComplexity` from re-coercing request variables for every operation, for `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer`; direct `DocumentValidator::validate()` callers should switch to `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+## v15.50.0
+
+### Added
+
+- Configure the limit of `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` with the `maxLookAheadFields` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2035
+
+### Fixed
+
+- Serialize and unserialize `GraphQL\Language\Token` doubly-linked lists iteratively so large ASTs do not exceed PHP's `unserialize_max_depth` limit https://github.com/webonyx/graphql-php/pull/2018
+
+## v15.49.3
+
+### Fixed
+
+- Reject documents with duplicate names of the requested operation in `Server\Helper`, so GET cannot run a mutation behind a query of the same name https://github.com/webonyx/graphql-php/pull/2048
+
+## v15.49.2
+
+### Fixed
+
+- Report a validation error instead of throwing when a query document contains a directive definition https://github.com/webonyx/graphql-php/pull/2046
+- Return execution errors instead of throwing when an operation root type is missing in direct `Executor::execute()` and `Executor::promiseToExecute()` calls https://github.com/webonyx/graphql-php/pull/2031
+
+## v15.49.1
+
+### Fixed
+
+- Stack overflow in `OverlappingFieldsCanBeMerged` validation through deep chains of nested fragment spreads, fixed by aborting validation with `Field comparison depth limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-64g5-xmf8-4gxm
+
+## v15.49.0
+
+### Added
+
+- `maxFieldComparisonWork` and `maxFieldConflicts` options of `DocumentValidator::validate()` to change the limits of `OverlappingFieldsCanBeMerged` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Changed
+
+- Spend the `OverlappingFieldsCanBeMerged` comparison budget like graphql-js, raising it to 1000000 and removing the rule's constructor argument in favor of `maxFieldComparisonWork` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+### Fixed
+
+- Denial of Service via quadratic complexity in `OverlappingFieldsCanBeMerged` validation through conflicting fields and fragment comparisons, fixed by aborting validation with `Field comparison work limit reached. Validation aborted.` or, after 100 conflicts, `Field conflict limit reached. Validation aborted.` https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6
+
+## v15.48.0
+
+### Added
+
+- Support PHP 8.6 https://github.com/webonyx/graphql-php/pull/2041
+
+## v15.47.0
+
+### Added
+
+- `maxFragmentWork` option of `DocumentValidator::validate()` to raise the fragment work limit, for example when validating a whole persisted query store at once https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff
+
+### Fixed
+
+- Denial of Service via validation cost growing with operations times document size, fixed by sharing fragment collection across operations and aborting validation with `Fragment work limit reached. Validation aborted.` once its rules walk more than 50000 selections, fragment spreads, directives, argument values and variable usages while following fragments, `QueryComplexity` included https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff https://github.com/webonyx/graphql-php/security/advisories/GHSA-8vf2-xc29-jgjh
+
+## v15.46.0
+
+### Added
+
+- `Source::getLine()` returns the text of one line https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+
+### Fixed
+
+- Denial of Service via memory exhaustion in `Source::getLocation()` when locating an error after many lines, and via CPU time when locating or printing many errors in a large document https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- Error columns after lines with multibyte characters https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- Error locations count only CR, LF and CRLF as line terminators, not U+2028 and U+2029, matching the GraphQL specification and graphql-js https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+- `Source::getLocation()` keeps a position between CR and LF on the preceding line, like graphql-js https://github.com/webonyx/graphql-php/security/advisories/GHSA-f74w-4g25-pc7p
+
+## v15.45.1
+
+### Changed
+
+- Query validation no longer suggests type names or directive arguments that the executable document defines https://github.com/webonyx/graphql-php/security/advisories/GHSA-x958-wpc5-3pwf
+
+### Fixed
+
+- Denial of Service via memory exhaustion in suggestion lists for oversized enum values and input object field names, and via CPU exhaustion in suggestion lists for type names and directive arguments an executable document defines https://github.com/webonyx/graphql-php/security/advisories/GHSA-x958-wpc5-3pwf
+
+## v15.45.0
+
+### Fixed
+
+- Denial of Service via memory exhaustion from many variable coercion errors, fixed by aborting variable coercion after 50 errors by default and cutting the invalid value printed in front of each error reason to 1000 characters, with the error limit configurable through the `maxCoercionErrors` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-xm5x-qq66-pr94
+
+## v15.44.4
+
+### Changed
+
+- `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more than `ResolveInfo::MAX_LOOK_AHEAD_FIELDS` (100000) fields, fragments and merged keys, counting every entry of a reused fragment's result, argument names included, and each list as one entry https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+- `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `QueryPlan::queryPlan()` list fields in document order; fields of a fragment spread no longer come before the fields selected ahead of it https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+- `QueryPlan::getReferencedFields()` and `subFields()` list fields in the order the query first selects them: a field now comes before the fields nested in it, and `getReferencedFields()` is no longer grouped by type https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+- `ResolveInfo::getFieldSelectionWithAliases()` and `lookAhead()` merge the arguments of a field reached through several fragments by argument name, instead of recursively into their values https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+
+### Fixed
+
+- Denial of Service via exponential complexity in `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` through repeated fragment spreads https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+- `ResolveInfo::getFieldSelection()` returns `true` for a leaf field selected more than once, instead of a list of `true` https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+- `ResolveInfo::getFieldSelection()` keeps a field's subtree when the same field name is also selected as a leaf on another type, instead of dropping it or throwing a `TypeError` https://github.com/webonyx/graphql-php/security/advisories/GHSA-mv4h-fwrm-xmjg
+
+## v15.44.3
+
+### Changed
+
+- Cache lazily computed types of arguments and input object fields and the results of the validation context with null coalescing assignment https://github.com/webonyx/graphql-php/pull/2024
+
+## v15.44.2
+
+### Fixed
+
+- Handle block strings, line number padding in printed errors and suggestions as UTF-8 when `mb_internal_encoding()` is set to another encoding https://github.com/webonyx/graphql-php/pull/2027
+
+## v15.44.1
+
+### Fixed
+
+- Count a bare CR as a line terminator in block strings, so the line and column of later tokens are correct https://github.com/webonyx/graphql-php/pull/2026
+
+## v15.44.0
+
+### Fixed
+
+- Denial of Service via memory exhaustion from many validation errors, fixed by aborting validation after 100 errors by default, configurable through the `maxErrors` option of `DocumentValidator::validate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-x56v-c3qc-pvvr
+
+## v15.43.3
+
+### Changed
+
+- Speed up `Lexer::readBlockString()` by bulk-scanning ordinary bytes with `strcspn()` instead of reading one character at a time https://github.com/webonyx/graphql-php/pull/2025
+
+## v15.43.2
+
+### Fixed
+
+- Denial of Service via exponential complexity in `QueryComplexity` and `QueryDepth` validation through nested fragment spreads https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+- Bypass of the `QueryComplexity` limit through variable defaults of another operation in the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-g978-23cc-2hqm
+
+### Changed
+
+- `QueryComplexity` no longer calls a field's `complexity` function once its children exceed the maximum, and counts a negative result as 0 https://github.com/webonyx/graphql-php/security/advisories/GHSA-49ch-qr58-h58v
+
+## v15.43.1
+
+### Fixed
+
+- Denial of Service via quadratic complexity in block string parsing https://github.com/webonyx/graphql-php/security/advisories/GHSA-3q8h-w9h9-m9mh
+
+## v15.43.0
+
+### Added
+
+- Add `ResolveInfo::$rawVariableValues`, the variables as the client provided them, before coercion https://github.com/webonyx/graphql-php/pull/2021
+
+## v15.42.0
+
+### Added
+
+- Add the `maxTokens` parser option to limit the number of tokens a document may contain https://github.com/webonyx/graphql-php/pull/1990
+
+## v15.41.0
+
+### Added
+
+- Allow omitting deprecated introspection arguments/fields for legacy servers https://github.com/webonyx/graphql-php/pull/1849
+
+## v15.40.0
+
+### Added
+
+- Allow custom keys in `FieldDefinitionConfig` and `UnnamedFieldDefinitionConfig` https://github.com/webonyx/graphql-php/pull/1672
+
+### Fixed
+
+- Keep custom field config in `SchemaExtender::extend()` https://github.com/webonyx/graphql-php/pull/1672
+
+## v15.39.3
+
+### Fixed
+
+- Preserve type instances, arguments and nested selections when merging repeated fields in `ResolveInfo::getFieldSelectionWithAliases()` https://github.com/webonyx/graphql-php/pull/1997
+
+## v15.39.2
+
+### Fixed
+
+- Keep implementor fields in `QueryPlan` with `groupImplementorFields` when a fragment on an abstract type contains fragments on concrete types https://github.com/webonyx/graphql-php/pull/1983
+
+## v15.39.1
+
+### Changed
+
+- Speed up `Visitor::visitInParallel()`, which validation runs https://github.com/webonyx/graphql-php/pull/1953
+
+### Fixed
+
+- Preserve `isOneOf` on input object types built with `BuildClientSchema::build()` https://github.com/webonyx/graphql-php/pull/2005
+
+## v15.39.0
+
+### Added
+
+- Allow injecting pre-built type instances when building a schema from SDL https://github.com/webonyx/graphql-php/pull/1872
+
+## v15.38.5
+
+### Fixed
+
+- Report input object `parseValue()` exceptions as variable coercion errors, including operation variable defaults https://github.com/webonyx/graphql-php/pull/1991
+
+## v15.38.4
+
+### Fixed
+
+- Detect `REQUIRED_ARG_ADDED` in `BreakingChangesFinder::findArgChanges()` when the old field had no prior arguments https://github.com/webonyx/graphql-php/pull/1976
+
+## v15.38.3
+
+### Fixed
+
+- Report variable coercion errors from `QueryComplexity` through the validation context instead of throwing them out of `DocumentValidator::validate()` https://github.com/webonyx/graphql-php/pull/1969
+
+## v15.38.2
+
+### Fixed
+
+- Avoid undefined array key warning when visiting nodes with a custom kind https://github.com/webonyx/graphql-php/pull/1952
+
+## v15.38.1
+
+### Fixed
+
+- Throw `RequestError` instead of `TypeError` for scalar batch entries, such as `["x"]` or `{"query":"{ a }","0":"x"}` https://github.com/webonyx/graphql-php/pull/1993
+
+## v15.38.0
+
+### Added
+
+- Add `Printer::stripIgnoredCharacters()` to remove characters that do not change a document's meaning https://github.com/webonyx/graphql-php/pull/1985
+
+### Fixed
+
+- Reject invalid UTF-8 in documents https://github.com/webonyx/graphql-php/pull/1987
+
+## v15.37.3
+
+### Fixed
+
+- Strip tab-only leading and trailing lines from block string values https://github.com/webonyx/graphql-php/pull/1984
 
 ## v15.37.2
 
@@ -1023,7 +1322,8 @@ Fixes:
 
 ## v14.0.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 - **BREAKING/BUGFIX:** Strict coercion of scalar types (https://github.com/webonyx/graphql-php/issues/278)
 - **BREAKING/BUGFIX:** Spec-compliance: Fixed ambiguity with null variable values and default values (https://github.com/webonyx/graphql-php/issues/274)
@@ -1032,7 +1332,8 @@ This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.
 - **BREAKING:** renamed several types of dangerous/breaking changes (returned by `BreakingChangesFinder`)
 - **BREAKING:** Renamed `GraphQL\Error\Debug` to `GraphQL\Error\DebugFlag`.
 - **BREAKING:** Debug flags in `GraphQL\Executor\ExecutionResult`, `GraphQL\Error\FormattedError` and `GraphQL\Server\ServerConfig` do not accept `boolean` value anymore but `int` only.
-- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore. Same can be expressed by passing an empty array.
+- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore.
+  Same can be expressed by passing an empty array.
 
 ### Added
 
@@ -1109,7 +1410,8 @@ Special thanks to @simPod, @spawnia and @shmax for their major contributions!
 
 ## v0.13.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1118,8 +1420,7 @@ New features and notable changes:
 - New experimental executor with improved performance (https://github.com/webonyx/graphql-php/issues/314).<br>
   It is a one-line switch: `GraphQL::useExperimentalExecutor()`.<br>
   <br>
-  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397**
-  (as it may become the default one in future)
+  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397** (as it may become the default one in future)
   <br>
   <br>
 - Ported `extendSchema` from the reference implementation under `GraphQL\Utils\SchemaExtender` (https://github.com/webonyx/graphql-php/issues/362)
@@ -1195,9 +1496,8 @@ This release brings little changes but there are two reasons why it is released 
 1. To follow reference implementation versions (it matches 0.11.x series of graphql-js)
 2. It may break existing applications because scalar input coercion rules are stricter now:<br>
    In previous versions sloppy client input could leak through with unexpected results.
-   For example string `"false"` accidentally sent in variables was converted to boolean `true`
-   and passed to field arguments. In the new version, such input will produce an error
-   (which is a spec-compliant behavior).
+   For example string `"false"` accidentally sent in variables was converted to boolean `true` and passed to field arguments.
+   In the new version, such input will produce an error (which is a spec-compliant behavior).
 
 Improvements:
 
@@ -1215,7 +1515,8 @@ Improvements:
 
 ## v0.10.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1282,8 +1583,7 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.9.4
 
-- Tools to help building schema out of Schema definition language as well as printing existing
-  schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
+- Tools to help building schema out of Schema definition language as well as printing existing schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
 
 ## v0.9.3
 
@@ -1305,7 +1605,8 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.8.0
 
-This release brings several minor breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several minor breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features:
 

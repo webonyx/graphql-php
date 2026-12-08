@@ -2,8 +2,13 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\FragmentDefinitionNode;
+use GraphQL\Language\AST\Node;
 use GraphQL\Language\Parser;
+use GraphQL\Language\Printer;
 use GraphQL\Language\SourceLocation;
 use GraphQL\Tests\ErrorHelper;
 use GraphQL\Type\Definition\InterfaceType;
@@ -14,8 +19,13 @@ use GraphQL\Utils\BuildSchema;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\OverlappingFieldsCanBeMerged;
 
+/**
+ * @phpstan-import-type ValidationOptions from DocumentValidator
+ */
 final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
 {
+    private const ARGUMENT_VALUES = ['1', '1.0', '"1"', '"""1"""', 'true', 'false', 'null', 'VALUE', '$value', '[]', '{}', '[1, 2]', '[2, 1]', '{ a: 1 }', '{ b: 1 }', '{ a: 2 }', '{ a: 1, a: 2 }', '{ a: 2, a: 1 }'];
+
     // Validate: Overlapping fields can be merged
 
     /** @see it('unique fields') */
@@ -105,9 +115,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('different skip/include directives accepted') */
     public function testDifferentSkipIncludeDirectivesAccepted(): void
     {
-        // Note: Differing skip/include directives don't create an ambiguous return
-        // value and are acceptable in conditions where differing runtime values
-        // may have the same desired effect of including or skipping a field.
+        // Note: Differing skip/include directives don't create an ambiguous return value.
+        // They are acceptable in conditions where differing runtime values may have the same desired effect of including or skipping a field.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -145,8 +154,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('Same aliases allowed on non-overlapping fields') */
     public function testSameAliasesAllowedOnNonOverlappingFields(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -257,8 +265,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('allows different args where no conflict is possible') */
     public function testAllowsDifferentArgsWhereNoConflictIsPossible(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -616,10 +623,9 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('conflicting return types which potentially overlap') */
     public function testConflictingReturnTypesWhichPotentiallyOverlap(): void
     {
-        // This is invalid since an object could potentially be both the Object
-        // type IntBox and the interface type NonNullStringBox1. While that
-        // condition does not exist in the current schema, the schema could
-        // expand in the future to allow this. Thus it is invalid.
+        // This is invalid since an object could potentially be both the Object type IntBox and the interface type NonNullStringBox1.
+        // While that condition does not exist in the current schema, the schema could expand in the future to allow this.
+        // Thus it is invalid.
         $this->expectFailsRuleWithSchema(
             $this->getSchema(),
             new OverlappingFieldsCanBeMerged(),
@@ -766,8 +772,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('compatible return shapes on different return types') */
     public function testCompatibleReturnShapesOnDifferentReturnTypes(): void
     {
-        // In this case `deepBox` returns `SomeBox` in the first usage, and
-        // `StringBox` in the second usage. These return types are not the same!
+        // In this case `deepBox` returns `SomeBox` in the first usage, and `StringBox` in the second usage.
+        // These return types are not the same!
         // however this is valid because the return *shapes* are compatible.
         $this->expectPassesRuleWithSchema(
             $this->getSchema(),
@@ -1198,8 +1204,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('error message contains hint for alias conflict') */
     public function testErrorMessageContainsHintForAliasConflict(): void
     {
-        // The error template should end with a hint for the user to try using
-        // different aliases.
+        // The error template should end with a hint for the user to try using different aliases.
         $error = OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields');
         $hint = 'Use different aliases on the fields to fetch both if this was intentional.';
 
@@ -1286,11 +1291,342 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         $rule = new OverlappingFieldsCanBeMerged();
         $errors = DocumentValidator::validate($schema, Parser::parse($query), [$rule]);
 
-        self::assertNotEmpty($errors);
-        self::assertStringContainsString(
-            'Too many field comparisons',
+        self::assertSame([], $errors);
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-vfv6-vf9f-x8h6 */
+    public function testStopsAfterTooManyConflicts(): void
+    {
+        $schema = BuildSchema::build('type Query { f(x: String): String }');
+
+        $fields = implode(' ', array_map(static fn (int $i): string => "f(x: \"{$i}\")", range(0, 299)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field conflict limit reached. Validation aborted.',
             $errors[0]->getMessage(),
         );
+    }
+
+    public function testReportsConflictsUpToTheCap(): void
+    {
+        $schema = BuildSchema::build('type Query { f(x: Int): Int }');
+
+        $fields = implode(' ', array_map(static fn (int $i): string => "a{$i}: f(x: 1) a{$i}: f(x: 2)", range(1, 100)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(100, $errors);
+    }
+
+    public function testLocatesTheConflictThatExceedsTheCap(): void
+    {
+        $schema = BuildSchema::build('type Query { f(x: Int): Int }');
+
+        $fields = implode(' ', array_map(static fn (int $i): string => "a{$i}: f(x: 1) a{$i}: f(x: 2)", range(1, 101)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field conflict limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+        self::assertCount(2, $errors[0]->getLocations());
+    }
+
+    public function testLowersTheConflictCapWithMaxFieldConflicts(): void
+    {
+        $schema = BuildSchema::build('type Query { f(x: Int): Int }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ a: f(x: 1) a: f(x: 2) b: f(x: 1) b: f(x: 2) }'), [new OverlappingFieldsCanBeMerged()], null, ['maxFieldConflicts' => 1]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field conflict limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-m2cj-8m56-p4p4 */
+    public function testStopsComparingFragmentsAfterTooManyComparisons(): void
+    {
+        $schema = BuildSchema::build('type Query { hello: String }');
+
+        $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(0, 999)));
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment F{$i} on Query { hello }", range(0, 999)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$spreads} } {$fragments}"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison work limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @return iterable<array{string}> */
+    public static function deepFragmentChains(): iterable
+    {
+        $range = range(0, 9999);
+
+        yield 'fragments nested in fields' => [self::fragmentsNestedInFields(10000)];
+        yield 'fragment pairs spread directly' => [
+            '{ a { ...P0 ...Q0 } } '
+            . implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { ...P" . ($i + 1) . ' } fragment Q' . $i . ' on A { ...Q' . ($i + 1) . ' }', $range))
+            . ' fragment P10000 on A { f(x: 1) } fragment Q10000 on A { f(x: 2) }',
+        ];
+        yield 'fragments spread directly' => [
+            '{ a { f(x: 3) ...P0 } } '
+            . implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { ...P" . ($i + 1) . ' }', $range))
+            . ' fragment P10000 on A { f(x: 1) }',
+        ];
+    }
+
+    /**
+     * @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-64g5-xmf8-4gxm
+     *
+     * @dataProvider deepFragmentChains
+     */
+    public function testStopsComparingTooDeeplyNestedFragments(string $query): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
+        $errors = DocumentValidator::validate($schema, Parser::parse($query), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison depth limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @return iterable<array{int, non-empty-string}> */
+    public static function fragmentChainsAroundTheDepthLimit(): iterable
+    {
+        yield 'at the limit' => [256, 'Fields "a" conflict because subfields "a" conflict because'];
+        yield 'beyond the limit' => [257, 'Field comparison depth limit reached. Validation aborted.'];
+    }
+
+    /**
+     * @dataProvider fragmentChainsAroundTheDepthLimit
+     *
+     * @param non-empty-string $expectedMessageStart
+     */
+    public function testComparesFragmentChainsUpToTheDepthLimit(int $depth, string $expectedMessageStart): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
+        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth)), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringStartsWith($expectedMessageStart, $errors[0]->getMessage());
+    }
+
+    private static function fragmentsNestedInFields(int $depth): string
+    {
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { a { ...P" . ($i + 1) . ' } } fragment Q' . $i . ' on A { a { ...Q' . ($i + 1) . ' } }', range(0, $depth - 1)));
+
+        return "{ a { ...P0 ...Q0 } } {$fragments} fragment P{$depth} on A { f(x: 1) } fragment Q{$depth} on A { f(x: 2) }";
+    }
+
+    public function testStopsAfterTooManyFieldComparisons(): void
+    {
+        $schema = BuildSchema::build('type Query { node: Node } type Node { id: ID }');
+
+        $fields = implode(' ', array_map(static fn (int $i): string => "node { id{$i}: id }", range(0, 19)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} }"), [new OverlappingFieldsCanBeMerged()], null, ['maxFieldComparisonWork' => 100]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison work limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    public function testKeepsRepeatedFieldsWithInlineFragmentsOnDifferentTypes(): void
+    {
+        $schema = BuildSchema::build('interface I { id: ID } type A implements I { id: ID, v: Int } type B implements I { id: ID, v: String } type Query { i: I }');
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ i { ... on A { v } } i { ... on B { v } } }'), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+    }
+
+    public function testKeepsRepeatedFieldsWithDifferentlyAliasedSubfields(): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { f: Int g: Int h: Int }');
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ a { f: g } a { g } a { g: h } }'), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+    }
+
+    /** @return iterable<array{ValidationOptions}> */
+    public static function validationOptions(): iterable
+    {
+        yield 'completed' => [[]];
+        yield 'comparison work limit' => [['maxFieldComparisonWork' => 0]];
+        yield 'conflict limit' => [['maxFieldConflicts' => 0]];
+        yield 'error limit' => [['maxErrors' => 0]];
+    }
+
+    /**
+     * @dataProvider validationOptions
+     *
+     * @param ValidationOptions $options
+     */
+    public function testReleasesCachesAfterValidation(array $options): void
+    {
+        $schema = BuildSchema::build('type Query { f(x: Int): Int o: Query }');
+        $rule = new class extends OverlappingFieldsCanBeMerged {
+            public function cachedCount(): int
+            {
+                return count($this->cachedFieldsAndFragmentNames)
+                    + count($this->cachedFragmentFieldsAndFragmentNames)
+                    + count($this->selectionSetFingerprints)
+                    + count($this->printedValues)
+                    + count($this->sameFieldArguments);
+            }
+
+            public function hasComparedFragments(string $fragmentName1, string $fragmentName2): bool
+            {
+                return $this->comparedFragmentPairs->has($fragmentName1, $fragmentName2, false);
+            }
+        };
+
+        DocumentValidator::validate($schema, Parser::parse('{ ...A ...B f(x: 1) f(x: 1) f(x: 2) o { f(x: 1) } o { f(x: 1) } } fragment A on Query { f(x: 1) } fragment B on Query { f(x: 2) }'), [$rule], null, $options);
+
+        self::assertSame(0, $rule->cachedCount());
+        self::assertFalse($rule->hasComparedFragments('A', 'B'));
+    }
+
+    public function testStopsComparingFragmentsWithoutCommonResponseNames(): void
+    {
+        $schema = BuildSchema::build('type Query { hello: String }');
+
+        $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(0, 999)));
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment F{$i} on Query { hello{$i}: hello }", range(0, 999)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$spreads} } {$fragments}"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison work limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    public function testStopsComparingUndefinedFragments(): void
+    {
+        $schema = BuildSchema::build('type Query { hello: String }');
+
+        $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(0, 1499)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$spreads} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison work limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    public function testCountsRepeatedFragmentComparisons(): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { hello: String }');
+
+        $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(0, 199)));
+        $fields = implode(' ', array_map(static fn (int $i): string => "a { hello{$i}: hello {$spreads} }", range(0, 29)));
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment F{$i} on A { hello }", range(0, 199)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} } {$fragments}"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Field comparison work limit reached. Validation aborted.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    public function testAcceptsSharedFragmentsSpreadByManyFragments(): void
+    {
+        $schema = BuildSchema::build('type Query { u: U } type U { a: String, b: String, c: String }');
+
+        $leafSpreads = implode(' ', array_map(static fn (int $j): string => "...L{$j}", range(1, 50)));
+        $leafFragments = implode(' ', array_map(static fn (int $j): string => "fragment L{$j} on U { a b }", range(1, 50)));
+        $midFragments = implode(' ', array_map(static fn (int $i): string => "fragment M{$i} on U { c {$leafSpreads} }", range(1, 50)));
+        $midSpreads = implode(' ', array_map(static fn (int $i): string => "...M{$i}", range(1, 50)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ u { {$midSpreads} } } {$midFragments} {$leafFragments}"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
+    }
+
+    public function testChargesComparedArgumentsToTheBudget(): void
+    {
+        $schema = BuildSchema::build('type Query { f: Int }');
+
+        $arguments = implode(' ', array_map(static fn (int $i): string => "a{$i}: 1", range(0, 199)));
+        $reversedArguments = implode(' ', array_map(static fn (int $i): string => "a{$i}: 1", range(199, 0, -1)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ f({$arguments}) f({$reversedArguments}) }"), [new OverlappingFieldsCanBeMerged()], null, ['maxFieldComparisonWork' => 100]);
+
+        self::assertCount(1, $errors);
+        self::assertSame('Field comparison work limit reached. Validation aborted.', $errors[0]->getMessage());
+    }
+
+    public function testChargesNonIdenticalTypeChecksToTheBudget(): void
+    {
+        $schema = BuildSchema::build('interface I { id: ID } type A implements I { id: ID, v: [[[Int]]] } type B implements I { id: ID, v: [[[Int]]] } type Query { i: I }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ i { ... on A { v } ... on B { v } } }'), [new OverlappingFieldsCanBeMerged()], null, ['maxFieldComparisonWork' => 4]);
+
+        self::assertCount(1, $errors);
+        self::assertSame('Field comparison work limit reached. Validation aborted.', $errors[0]->getMessage());
+    }
+
+    public function testAbbreviatesLongConflictMessages(): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { f(x: Int): Int }');
+
+        $fields1 = implode(' ', array_map(static fn (int $i): string => "x{$i}: f(x: 1)", range(0, 99)));
+        $fields2 = implode(' ', array_map(static fn (int $i): string => "x{$i}: f(x: 2)", range(0, 99)));
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ a { {$fields1} } a { {$fields2} } }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringEndsWith('.... Use different aliases on the fields to fetch both if this was intentional.', $errors[0]->getMessage());
+        self::assertCount(40, $errors[0]->getLocations());
+    }
+
+    public function testCountsNestedConflictOnce(): void
+    {
+        $schema = BuildSchema::build('type Query { a: A } type A { a: A, f(x: Int): Int }');
+
+        $nesting = str_repeat('a { ', 150);
+        $closing = str_repeat('} ', 150);
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$nesting} f(x: 1) {$closing} {$nesting} f(x: 2) {$closing} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringStartsWith(
+            'Fields "a" conflict because subfields "a" conflict because subfields "a" conflict because',
+            $errors[0]->getMessage(),
+        );
+        self::assertCount(40, $errors[0]->getLocations());
+
+        $locations = $errors[0]->getLocations();
+        self::assertSame(604, $locations[19]->column);
+        self::assertSame(1514, $locations[39]->column);
+    }
+
+    public function testDeduplicatesRepeatedFieldsBetweenSelectionSets(): void
+    {
+        $schema = BuildSchema::build('type Query { root: Root } type Root { node: Node, id: ID } type Node { id: ID }');
+
+        $fields = str_repeat('node { __typename } ', 400);
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ root { {$fields} } root { {$fields} id } }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-2434-pxcq-p9rj */
+    public function testDeduplicatesRepeatedFieldsWithSubSelections(): void
+    {
+        $schema = BuildSchema::build('type Query { node: Node } type Node { id: ID }');
+
+        $fields = str_repeat('node { __typename } ', 400);
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$fields} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
     }
 
     /** @see it('find invalid case even with immediately recursive fragment') */
@@ -1318,5 +1654,257 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ),
             ]
         );
+    }
+
+    /** @see it('different args, first has two, second missing one') */
+    public function testDifferentArgsFirstHasTwoSecondMissingOne(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            '
+      fragment conflictingArgs on Dog {
+        doesKnowCommand(dogCommand: SIT, atExpertLevel: true)
+        doesKnowCommand(dogCommand: SIT)
+      }
+        ',
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage(
+                        'doesKnowCommand',
+                        'they have differing arguments'
+                    ),
+                    [new SourceLocation(3, 9), new SourceLocation(4, 9)]
+                ),
+            ]
+        );
+    }
+
+    /** @see it('conflicting arg names') */
+    public function testConflictingArgNames(): void
+    {
+        $schema = BuildSchema::build('type Query { isAtLocation(x: Int, y: Int): Boolean }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ isAtLocation(x: 0) isAtLocation(y: 0) }'), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Fields "isAtLocation" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @see it('allows different order of args') */
+    public function testAllowsDifferentOrderOfArgs(): void
+    {
+        $schema = BuildSchema::build('type Query { someField(a: String, b: String): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ someField(a: null, b: null) someField(b: null, a: null) }'), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
+    }
+
+    /** @see it('accepts several overlapping fields with identical values') */
+    public function testAcceptsSeveralOverlappingFieldsWithIdenticalValues(): void
+    {
+        $schema = BuildSchema::build('type Query { field(value: Int): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ field(value: 1) field(value: 1) field(value: 1) }'), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
+    }
+
+    /** @see it('compares wrapped return types across object types') */
+    public function testComparesWrappedReturnTypesAcrossObjectTypes(): void
+    {
+        $schema = BuildSchema::build('type Query { result: Result } union Result = A | B type A { value: [Int!]! } type B { value: [String!]! }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ result { ... on A { value value } ... on B { value value } } }'), [new OverlappingFieldsCanBeMerged()]);
+
+        // graphql-js reports this conflict 4 times, once per field pair; repeated fields deduplicate here.
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Fields "value" conflict because they return conflicting types [Int!]! and [String!]!. Use different aliases on the fields to fetch both if this was intentional.',
+            $errors[0]->getMessage(),
+        );
+    }
+
+    /** @see it('retains the first described conflict when abbreviating locations') */
+    public function testRetainsTheFirstDescribedConflictWhenAbbreviatingLocations(): void
+    {
+        $schema = BuildSchema::build('type Query { child: Query, left: Int, right: Int }');
+
+        $nesting = str_repeat('child { ', 10);
+        $closing = str_repeat(' }', 10);
+        $left = "early: child { cause: left } middle: {$nesting} leaf: left {$closing} late: {$nesting} leaf: left {$closing}";
+        $right = "early: child { cause: right } middle: {$nesting} leaf: right {$closing} late: {$nesting} leaf: right {$closing}";
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ child { {$left} } child { {$right} } }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('subfields "early" conflict', $errors[0]->getMessage());
+        self::assertCount(40, $errors[0]->getLocations());
+        self::assertCount(2, self::fieldNodesWithAlias($errors[0]->getNodes(), 'cause'));
+    }
+
+    /** @see it('retains small nested descriptions and conflict locations') */
+    public function testRetainsSmallNestedDescriptionsAndConflictLocations(): void
+    {
+        $schema = BuildSchema::build('type Query { child: Query, left: Int, right: Int }');
+
+        $nesting = str_repeat('child { ', 7);
+        $closing = str_repeat(' }', 7);
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$nesting} same: left {$closing} {$nesting} same: right {$closing} }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('left and right are different fields', $errors[0]->getMessage());
+        self::assertCount(16, $errors[0]->getLocations());
+        self::assertCount(2, self::fieldNodesWithAlias($errors[0]->getNodes(), 'same'));
+    }
+
+    /** @see it('reports conflicts without source locations') */
+    public function testReportsConflictsWithoutSourceLocations(): void
+    {
+        $schema = BuildSchema::build('type Query { field(value: Int): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{ field(value: 1) field(value: 2) }', ['noLocation' => true]));
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Fields "field" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional.',
+            $errors[0]->getMessage(),
+        );
+        self::assertSame([], $errors[0]->getLocations());
+    }
+
+    /** @see it('abbreviates long names in conflict messages') */
+    public function testAbbreviatesLongNamesInConflictMessages(): void
+    {
+        $schema = BuildSchema::build('type Query { field(value: Int): String }');
+
+        $name = str_repeat('name', 260);
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ {$name}: {$name} {$name}: field }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString(str_repeat('name', 250) . '...', $errors[0]->getMessage());
+        self::assertStringNotContainsString($name, $errors[0]->getMessage());
+        self::assertCount(2, $errors[0]->getLocations());
+    }
+
+    /**
+     * @see it('distinguishes value kinds, string forms, and collection order')
+     *
+     * @dataProvider argumentValues
+     */
+    public function testAcceptsIdenticalArgumentValues(string $value): void
+    {
+        $schema = BuildSchema::build('scalar Input type Query { field(value: Input): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ field(value: {$value}) field(value: {$value}) }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame([], $errors);
+    }
+
+    /**
+     * @see it('distinguishes value kinds, string forms, and collection order')
+     *
+     * @dataProvider distinctArgumentValuePairs
+     */
+    public function testDistinguishesArgumentValueKindsStringFormsAndCollectionOrder(string $first, string $second): void
+    {
+        $schema = BuildSchema::build('scalar Input type Query { field(value: Input): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse("{ field(value: {$first}) field(value: {$second}) }"), [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function argumentValues(): iterable
+    {
+        foreach (self::ARGUMENT_VALUES as $value) {
+            yield $value => [$value];
+        }
+    }
+
+    /** @return iterable<array{string, string}> */
+    public static function distinctArgumentValuePairs(): iterable
+    {
+        foreach (self::ARGUMENT_VALUES as $first) {
+            foreach (self::ARGUMENT_VALUES as $second) {
+                if ($first !== $second) {
+                    yield "{$first} vs {$second}" => [$first, $second];
+                }
+            }
+        }
+    }
+
+    /** @see it('compares nested input values with empty collections and block strings') */
+    public function testComparesNestedInputValuesWithEmptyCollectionsAndBlockStrings(): void
+    {
+        $schema = BuildSchema::build('input SomeInput { text: String children: [SomeInput] } type Query { someField(arg: SomeInput): String }');
+
+        $errors = DocumentValidator::validate($schema, Parser::parse('{
+          someField(arg: { text: """first line
+second line""", children: [{ text: "value", children: [] }, {}] })
+          someField(arg: { children: [{ children: [], text: "value" }, {}], text: """first line
+second line""" })
+        }'), [new OverlappingFieldsCanBeMerged()]);
+
+        // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
+        self::assertCount(1, $errors);
+    }
+
+    /** @see it('compares object fields without changing the source AST') */
+    public function testComparesObjectFieldsWithoutChangingTheSourceAst(): void
+    {
+        $schema = BuildSchema::build('scalar Input type Query { field(value: Input): String }');
+        $document = Parser::parse('{
+          field(value: { z: [{ b: 2, a: 1 }], a: true, a: false })
+          field(value: { a: true, z: [{ a: 1, b: 2 }], a: false })
+        }');
+        $printedDocument = Printer::doPrint($document);
+
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
+        self::assertCount(1, $errors);
+        self::assertSame($printedDocument, Printer::doPrint($document));
+    }
+
+    /** @see it('keeps field definitions separate when a selection set is shared between types') */
+    public function testKeepsFieldDefinitionsSeparateWhenASelectionSetIsSharedBetweenTypes(): void
+    {
+        $schema = BuildSchema::build('
+          type Query { node: Union }
+          union Union = First | Second
+          type First { value: Int }
+          type Second { value: String }
+        ');
+        $document = Parser::parse('
+          { node { ...First ...Second } }
+          fragment First on First { value }
+          fragment Second on Second { value }
+        ');
+        $first = $document->definitions[1];
+        $second = $document->definitions[2];
+        self::assertInstanceOf(FragmentDefinitionNode::class, $first);
+        self::assertInstanceOf(FragmentDefinitionNode::class, $second);
+        $second->selectionSet = $first->selectionSet;
+
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame(
+            [OverlappingFieldsCanBeMerged::fieldsConflictMessage('value', 'they return conflicting types Int and String')],
+            array_map(static fn (Error $error): string => $error->getMessage(), $errors)
+        );
+    }
+
+    /**
+     * @param array<Node>|null $nodes
+     *
+     * @return array<FieldNode>
+     */
+    private static function fieldNodesWithAlias(?array $nodes, string $alias): array
+    {
+        return array_filter($nodes ?? [], static fn (Node $node): bool => $node instanceof FieldNode && $node->alias !== null && $node->alias->value === $alias);
     }
 }

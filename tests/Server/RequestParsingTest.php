@@ -195,6 +195,27 @@ final class RequestParsingTest extends TestCase
         }
     }
 
+    public function testParsesPsrGetRequestUnderNonUtf8DefaultCharset(): void
+    {
+        ini_set('default_charset', 'UTF-16');
+        set_error_handler(static function (int $severity, string $message): bool {
+            throw new \ErrorException($message, 0, $severity);
+        });
+
+        try {
+            $parsedBody = (new Helper())->parsePsrRequest(
+                new Request('GET', (new Uri())->withQuery('query=%7B&eacute;%7D&amp;operationName=op'))
+            );
+        } finally {
+            restore_error_handler();
+            ini_restore('default_charset');
+        }
+
+        self::assertInstanceOf(OperationParams::class, $parsedBody);
+        self::assertSame('{é}', $parsedBody->query);
+        self::assertSame('op', $parsedBody->operation);
+    }
+
     /**
      * @param array<string, mixed> $getValue
      *
@@ -443,6 +464,30 @@ final class RequestParsingTest extends TestCase
                 $method
             );
         }
+    }
+
+    public function testParsesJSONObjectWithNullKeyZeroAsSingleOperation(): void
+    {
+        $parsedBody = $this->parseRawRequest('application/json', '{"0":null,"query":"{ a }"}');
+
+        self::assertInstanceOf(OperationParams::class, $parsedBody);
+        self::assertSame('{ a }', $parsedBody->query);
+    }
+
+    /** @dataProvider nonArrayBatchEntries */
+    public function testFailsParsingBatchWithNonArrayEntry(string $body, string $message): void
+    {
+        $this->expectException(RequestError::class);
+        $this->expectExceptionMessage($message);
+        $this->parseRawRequest('application/json', $body);
+    }
+
+    /** @return iterable<array{string, string}> */
+    public static function nonArrayBatchEntries(): iterable
+    {
+        yield ['["x"]', 'Expected batch entry 0 to be an object, got: "x"'];
+        yield ['[{"query":"{ a }"},"x"]', 'Expected batch entry 1 to be an object, got: "x"'];
+        yield ['{"query":"{ a }","0":"x"}', 'Expected batch entry query to be an object, got: "{ a }"'];
     }
 
     public function testFailsParsingInvalidRawJsonRequestRaw(): void

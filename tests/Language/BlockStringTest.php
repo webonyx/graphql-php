@@ -221,6 +221,12 @@ final class BlockStringTest extends TestCase
         );
     }
 
+    public function testRemovesTabOnlyLeadingAndTrailingLines(): void
+    {
+        $rawValue = self::joinLines("\t", "\t\t", 'Hello,', "\t", "\t");
+        self::assertSame('Hello,', BlockString::dedentBlockStringLines($rawValue));
+    }
+
     /** @see it('retains indentation from first line', () => { */
     public function testRetainsIndentationFromFirstLine(): void
     {
@@ -325,6 +331,7 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame("\"\"\"\n{$str}\"\"\"", BlockString::print($str, true));
     }
 
     /** @see it('by default print block strings as single line', () => { */
@@ -332,6 +339,7 @@ final class BlockStringTest extends TestCase
     {
         $str = 'one liner';
         self::assertSame('"""one liner"""', BlockString::print($str));
+        self::assertSame('"""one liner"""', BlockString::print($str, true));
     }
 
     /** @see it('by default print block strings ending with triple quotation as multi-line', () => { */
@@ -346,6 +354,7 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame('"""triple quotation \\""""""', BlockString::print($str, true));
     }
 
     /** @see it('correctly prints single-line with leading space') */
@@ -353,6 +362,7 @@ final class BlockStringTest extends TestCase
     {
         $str = '    space-led string';
         self::assertSame('"""    space-led string"""', BlockString::print($str));
+        self::assertSame('"""    space-led string"""', BlockString::print($str, true));
     }
 
     /** @see it('correctly prints single-line with leading space and trailing quotation', () => { */
@@ -366,6 +376,7 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame("\"\"\"    space-led value \"quoted string\"\n\"\"\"", BlockString::print($str, true));
     }
 
     /** @see it('correctly prints single-line with trailing backslash') */
@@ -380,6 +391,7 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame("\"\"\"backslash \\\n\"\"\"", BlockString::print($str, true));
     }
 
     /** @see it('correctly prints multi-line with internal indent', () => { */
@@ -398,6 +410,7 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame("\"\"\"\nno indent\n with indent\"\"\"", BlockString::print($str, true));
     }
 
     /** @see it('correctly prints string with a first line indentation') */
@@ -420,11 +433,68 @@ final class BlockStringTest extends TestCase
             EOF,
             BlockString::print($str)
         );
+        self::assertSame("\"\"\"{$str}\"\"\"", BlockString::print($str, true));
     }
 
     public function testCorrectlyPrintsEmptyString(): void
     {
         $str = '';
         self::assertSame('""""""', BlockString::print($str));
+        self::assertSame('""""""', BlockString::print($str, true));
+    }
+
+    public function testDedentsMultiByteLines(): void
+    {
+        self::assertSame(
+            "ä\n é\nü",
+            BlockString::dedentBlockStringLines("\r\n  ä\r   é\n\t ü\n  \n")
+        );
+    }
+
+    public function testGetsIndentationAcrossLineTerminators(): void
+    {
+        self::assertSame(1, BlockString::getIndentation("a\r\n  b\r c\n\t\td"));
+    }
+
+    public function testDedentsBlankLinesShorterThanCommonIndent(): void
+    {
+        self::assertSame("a\n\nb", BlockString::dedentBlockStringLines("\n    a\n  \n    b\n  "));
+    }
+
+    public function testRemovesTrailingEmptyLine(): void
+    {
+        self::assertSame('a', BlockString::dedentBlockStringLines("\n    a\n"));
+    }
+
+    public function testDedentsUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                "ab\ncd",
+                BlockString::dedentBlockStringLines("\n  ab\n  cd")
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testPrintsLongLineOnMultipleLinesUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            $longLine = str_repeat('a', 71);
+
+            self::assertSame(
+                "\"\"\"\n{$longLine}\n\"\"\"",
+                BlockString::print($longLine)
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
     }
 }

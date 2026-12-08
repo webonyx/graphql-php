@@ -6,6 +6,7 @@ use GraphQL\Error\InvariantViolation;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\EnumValueDefinition;
+use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
@@ -164,6 +165,38 @@ SDL;
             $schema->getType('CustomScalar'),
             $clientSchema->getType('CustomScalar')
         );
+    }
+
+    public function testBuildsSchemaFromIntrospectionWithoutDeprecatedFields(): void
+    {
+        $sdl = '
+          type Query {
+            active: String
+            legacy: String @deprecated(reason: "Use active")
+          }
+
+          enum Status {
+            OK
+            OLD @deprecated(reason: "Use OK")
+          }
+        ';
+
+        $schema = BuildSchema::build($sdl);
+        $introspection = Introspection::fromSchema($schema, [
+            'includeDeprecated' => false,
+        ]);
+
+        $clientSchema = BuildClientSchema::build($introspection);
+
+        $queryType = $clientSchema->getQueryType();
+        self::assertNotNull($queryType);
+        self::assertArrayHasKey('active', $queryType->getFields());
+        self::assertArrayNotHasKey('legacy', $queryType->getFields());
+
+        $statusEnum = $clientSchema->getType('Status');
+        self::assertInstanceOf(EnumType::class, $statusEnum);
+        self::assertNotNull($statusEnum->getValue('OK'));
+        self::assertNull($statusEnum->getValue('OLD'));
     }
 
     /** it('includes standard types only if they are used', () => {. */
@@ -406,8 +439,7 @@ SDL;
         $vegetables = $clientFoodEnum->getValue('VEGETABLES');
         self::assertInstanceOf(EnumValueDefinition::class, $vegetables);
 
-        // Client types do not get server-only values, so `value` mirrors `name`,
-        // rather than using the integers defined in the "server" schema.
+        // Client types do not get server-only values, so `value` mirrors `name`, rather than using the integers defined in the "server" schema.
         self::assertSame('VEGETABLES', $vegetables->value);
         self::assertSame('Foods that are vegetables', $vegetables->description);
         self::assertFalse($vegetables->isDeprecated());
@@ -448,6 +480,48 @@ SDL;
             ): String
           }
         ');
+    }
+
+    public function testBuildsASchemaWithAOneOfInputObject(): void
+    {
+        self::assertCycleIntrospection('
+          input LookupInput @oneOf {
+            id: ID
+            name: String
+          }
+
+          type Query {
+            lookup(input: LookupInput): String
+          }
+        ');
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function typeIsOneOfOptions(): iterable
+    {
+        yield 'introspection with isOneOf' => [true];
+        yield 'introspection without isOneOf' => [false];
+    }
+
+    /** @dataProvider typeIsOneOfOptions */
+    public function testBuildsOneOfInputObjectFromIntrospection(bool $typeIsOneOf): void
+    {
+        $serverSchema = BuildSchema::build('
+          input LookupInput @oneOf {
+            id: ID
+            name: String
+          }
+
+          type Query {
+            lookup(input: LookupInput): String
+          }
+        ');
+        $introspection = Introspection::fromSchema($serverSchema, ['typeIsOneOf' => $typeIsOneOf]);
+        $clientSchema = BuildClientSchema::build($introspection);
+
+        $lookupInput = $clientSchema->getType('LookupInput');
+        self::assertInstanceOf(InputObjectType::class, $lookupInput);
+        self::assertSame($typeIsOneOf, $lookupInput->isOneOf());
     }
 
     /** it('builds a schema with field arguments with default values', () => {. */

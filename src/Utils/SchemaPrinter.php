@@ -47,7 +47,8 @@ use GraphQL\Type\Schema;
 /**
  * Prints the contents of a Schema in schema definition language.
  *
- * All sorting options sort alphabetically. If not given or `false`, the original schema definition order will be used.
+ * All sorting options sort alphabetically.
+ * If not given or `false`, the original schema definition order will be used.
  *
  * @phpstan-type Options array{
  *   sortArguments?: bool,
@@ -197,16 +198,14 @@ class SchemaPrinter
         $mutationType = $schema->getMutationType();
         $subscriptionType = $schema->getSubscriptionType();
 
-        // Special case: When a schema has no root operation types, no valid schema
-        // definition can be printed.
+        // Special case: When a schema has no root operation types, no valid schema definition can be printed.
         if ($queryType === null && $mutationType === null && $subscriptionType === null) {
             return null;
         }
 
         $schemaDirectives = self::printAppliedDirectivesIfEnabled($options, $schema);
 
-        // Only print a schema definition if there is a description, directives, or if it should
-        // not be omitted because of having default type names.
+        // Only print a schema definition if there is a description, directives, or if it should not be omitted because of having default type names.
         if ($schema->description !== null || $schemaDirectives !== '' || ! static::hasDefaultRootOperationTypes($schema)) {
             return static::printDescription([], $schema) . "schema{$schemaDirectives} {\n"
                 . ($queryType !== null ? "  query: {$queryType->name}\n" : '')
@@ -219,9 +218,8 @@ class SchemaPrinter
     }
 
     /**
-     * GraphQL schema define root types for each type of operation. These types are
-     * the same as any other type and can be named in any manner, however there is
-     * a common naming convention:.
+     * GraphQL schema define root types for each type of operation.
+     * These types are the same as any other type and can be named in any manner, however there is a common naming convention:.
      *
      * ```graphql
      *   schema {
@@ -232,12 +230,9 @@ class SchemaPrinter
      * ```
      *
      * When using this naming convention, the schema description can be omitted.
-     * When using this naming convention, the schema description can be omitted so
-     * long as these names are only used for operation types.
+     * When using this naming convention, the schema description can be omitted so long as these names are only used for operation types.
      *
-     * Note however that if any of these default names are used elsewhere in the
-     * schema but not as a root operation type, the schema definition must still
-     * be printed to avoid ambiguity.
+     * Note however that if any of these default names are used elsewhere in the schema but not as a root operation type, the schema definition must still be printed to avoid ambiguity.
      *
      * @throws InvariantViolation
      */

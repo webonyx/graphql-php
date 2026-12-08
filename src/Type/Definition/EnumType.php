@@ -56,17 +56,17 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      *
      * @var array<int, EnumValueDefinition>
      */
-    private array $values;
+    protected array $values;
 
     /**
      * Lazily initialized.
      *
      * @var MixedStore<EnumValueDefinition>
      */
-    private MixedStore $valueLookup;
+    protected MixedStore $valueLookup;
 
     /** @var array<string, EnumValueDefinition> */
-    private array $nameLookup;
+    protected array $nameLookup;
 
     /**
      * @phpstan-param EnumTypeConfig $config
@@ -161,7 +161,7 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      *
      * @return MixedStore<EnumValueDefinition>
      */
-    private function getValueLookup(): MixedStore
+    protected function getValueLookup(): MixedStore
     {
         if (! isset($this->valueLookup)) {
             $this->valueLookup = new MixedStore();
@@ -240,7 +240,7 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
     }
 
     /** @throws InvariantViolation */
-    private function initializeNameLookup(): void
+    protected function initializeNameLookup(): void
     {
         $this->nameLookup = [];
         foreach ($this->getValues() as $value) {

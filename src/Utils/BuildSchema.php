@@ -14,6 +14,7 @@ use GraphQL\Language\AST\TypeExtensionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Source;
 use GraphQL\Type\Definition\Directive;
+use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaConfig;
@@ -45,31 +46,35 @@ use GraphQL\Validator\DocumentValidator;
  */
 class BuildSchema
 {
-    private DocumentNode $ast;
+    protected DocumentNode $ast;
 
     /**
      * @var callable|null
      *
      * @phpstan-var TypeConfigDecorator|null
      */
-    private $typeConfigDecorator;
+    protected $typeConfigDecorator;
 
     /**
      * @var callable|null
      *
      * @phpstan-var FieldConfigDecorator|null
      */
-    private $fieldConfigDecorator;
+    protected $fieldConfigDecorator;
 
     /**
      * @var array<string, bool>
      *
      * @phpstan-var BuildSchemaOptions
      */
-    private array $options;
+    protected array $options;
+
+    /** @var iterable<Type&NamedType> */
+    protected iterable $types;
 
     /**
      * @param array<string, bool> $options
+     * @param iterable<Type&NamedType> $types
      *
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
      * @phpstan-param BuildSchemaOptions $options
@@ -78,20 +83,22 @@ class BuildSchema
         DocumentNode $ast,
         ?callable $typeConfigDecorator = null,
         array $options = [],
-        ?callable $fieldConfigDecorator = null
+        ?callable $fieldConfigDecorator = null,
+        iterable $types = []
     ) {
         $this->ast = $ast;
         $this->typeConfigDecorator = $typeConfigDecorator;
         $this->options = $options;
         $this->fieldConfigDecorator = $fieldConfigDecorator;
+        $this->types = $types;
     }
 
     /**
-     * A helper function to build a GraphQLSchema directly from a source
-     * document.
+     * A helper function to build a GraphQLSchema directly from a source document.
      *
      * @param DocumentNode|Source|string $source
      * @param array<string, bool> $options
+     * @param iterable<Type&NamedType> $types
      *
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
      * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
@@ -109,13 +116,14 @@ class BuildSchema
         $source,
         ?callable $typeConfigDecorator = null,
         array $options = [],
-        ?callable $fieldConfigDecorator = null
+        ?callable $fieldConfigDecorator = null,
+        iterable $types = []
     ): Schema {
         $doc = $source instanceof DocumentNode
             ? $source
             : Parser::parse($source);
 
-        return self::buildAST($doc, $typeConfigDecorator, $options, $fieldConfigDecorator);
+        return self::buildAST($doc, $typeConfigDecorator, $options, $fieldConfigDecorator, $types);
     }
 
     /**
@@ -123,10 +131,11 @@ class BuildSchema
      *
      * If no schema definition is provided, then it will look for types named Query and Mutation.
      *
-     * Given that AST it constructs a @see \GraphQL\Type\Schema. The resulting schema
-     * has no resolve methods, so execution will use default resolvers.
+     * Given that AST it constructs a @see \GraphQL\Type\Schema.
+     * The resulting schema has no resolve methods, so execution will use default resolvers.
      *
      * @param array<string, bool> $options
+     * @param iterable<Type&NamedType> $types
      *
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
      * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
@@ -143,9 +152,10 @@ class BuildSchema
         DocumentNode $ast,
         ?callable $typeConfigDecorator = null,
         array $options = [],
-        ?callable $fieldConfigDecorator = null
+        ?callable $fieldConfigDecorator = null,
+        iterable $types = []
     ): Schema {
-        return (new self($ast, $typeConfigDecorator, $options, $fieldConfigDecorator))->buildSchema();
+        return (new self($ast, $typeConfigDecorator, $options, $fieldConfigDecorator, $types))->buildSchema();
     }
 
     /**
@@ -201,6 +211,27 @@ class BuildSchema
                 'subscription' => 'Subscription',
             ];
 
+        /** @var array<string, Type&NamedType> $typeOverrides */
+        $typeOverrides = [];
+        /** @var array<string, Type&NamedType> $extraTypesMap */
+        $extraTypesMap = [];
+        foreach ($this->types as $type) {
+            // @phpstan-ignore function.alreadyNarrowedType, instanceof.alwaysTrue (unnecessary according to types, but can happen during runtime)
+            assert($type instanceof NamedType, 'Types passed to BuildSchema must be named types, got: ' . Utils::printSafe($type) . '.');
+            $typeName = $type->name;
+            $knownType = $typeOverrides[$typeName] ?? $extraTypesMap[$typeName] ?? $type;
+            assert(
+                $knownType === $type,
+                "Schema must contain unique named types but contains multiple types named \"{$typeName}\" (see https://webonyx.github.io/graphql-php/type-definitions/#type-registry).",
+            );
+
+            if (isset($typeDefinitionsMap[$typeName])) {
+                $typeOverrides[$typeName] = $type;
+            } else {
+                $extraTypesMap[$typeName] = $type;
+            }
+        }
+
         $definitionBuilder = new ASTDefinitionBuilder(
             $typeDefinitionsMap,
             $typeExtensionsMap,
@@ -208,7 +239,8 @@ class BuildSchema
                 throw self::unknownType($typeName);
             },
             $this->typeConfigDecorator,
-            $this->fieldConfigDecorator
+            $this->fieldConfigDecorator,
+            $typeOverrides
         );
 
         $directives = array_map(
@@ -238,9 +270,8 @@ class BuildSchema
             $directives[] = Directive::oneOfDirective();
         }
 
-        // Note: While this could make early assertions to get the correctly
-        // typed values below, that would throw immediately while type system
-        // validation with validateSchema() will produce more actionable results.
+        // Note: This could make early assertions to get the correctly typed values below.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
         return new Schema(
             (new SchemaConfig())
                 ->setDescription($schemaDef->description->value ?? null)
@@ -256,18 +287,22 @@ class BuildSchema
                 ->setSubscription(isset($operationTypes['subscription'])
                     ? $definitionBuilder->maybeBuildType($operationTypes['subscription'])
                     : null)
-                ->setTypeLoader(static fn (string $name): ?Type => $definitionBuilder->maybeBuildType($name))
+                ->setTypeLoader(static fn (string $name): ?Type => $definitionBuilder->maybeBuildType($name)
+                    ?? ($extraTypesMap[$name] ?? null))
                 ->setDirectives($directives)
                 ->setAstNode($schemaDef)
-                ->setTypes(fn (): array => array_map(
-                    static fn (TypeDefinitionNode $def): Type => $definitionBuilder->buildType($def->getName()->value),
-                    $typeDefinitionsMap,
+                ->setTypes(fn (): array => array_merge(
+                    array_map(
+                        static fn (TypeDefinitionNode $def): Type => $definitionBuilder->buildType($def->getName()->value),
+                        $typeDefinitionsMap,
+                    ),
+                    array_values($extraTypesMap),
                 ))
         );
     }
 
     /** @return array<string, string> */
-    private function getOperationTypes(SchemaDefinitionNode $schemaDef): array
+    protected function getOperationTypes(SchemaDefinitionNode $schemaDef): array
     {
         /** @var array<string, string> $operationTypes */
         $operationTypes = [];

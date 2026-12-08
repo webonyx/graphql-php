@@ -38,8 +38,7 @@ class TypeComparators
     }
 
     /**
-     * Provided a type and a super type, return true if the first type is either
-     * equal or a subset of the second super type (covariant).
+     * Provided a type and a super type, return true if the first type is either equal or a subset of the second super type (covariant).
      *
      * @throws InvariantViolation
      */
@@ -83,8 +82,7 @@ class TypeComparators
         }
 
         if (Type::isAbstractType($superType)) {
-            // If superType type is an abstract type, maybeSubType type may be a currently
-            // possible object or interface type.
+            // If superType type is an abstract type, maybeSubType type may be a currently possible object or interface type.
 
             return $maybeSubType instanceof ImplementingType
                 && $schema->isSubType($superType, $maybeSubType);
@@ -94,10 +92,10 @@ class TypeComparators
     }
 
     /**
-     * Built-in scalars may exist as different instances when a type loader
-     * overrides them. Compare by name to handle this case.
+     * Built-in scalars may exist as different instances when a type loader overrides them.
+     * Compare by name to handle this case.
      */
-    private static function areSameBuiltInScalar(Type $typeA, Type $typeB): bool
+    protected static function areSameBuiltInScalar(Type $typeA, Type $typeB): bool
     {
         return Type::isBuiltInScalar($typeA)
             && Type::isBuiltInScalar($typeB)
