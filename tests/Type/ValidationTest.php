@@ -182,7 +182,7 @@ final class ValidationTest extends TestCaseBase
                 static fn (): InterfaceType => new InterfaceType([]),
                 static fn (): ScalarType => new CustomScalarType([
                     'parseValue' => static fn ($value) => $value,
-                    'parseLiteral' => static fn ($value) => $value,
+                    'parseLiteral' => static fn ($node) => $node,
                 ]),
             ],
             'Must provide name for Type.'
