@@ -69,6 +69,7 @@ $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxE
 ## Validation Fragment Work Limit
 
 Documents that reuse fragments across many operations make validation walk the same fragments again and again.
+Checking for fragment cycles walks every fragment spread, and each cycle error carries the location of every spread of its cycle.
 Validation counts this work and aborts once the work exceeds 50000, adding the error `Fragment work limit reached. Validation aborted.`.
 To raise the limit, for example to validate a whole persisted query store at once, pass the `maxFragmentWork` option:
 

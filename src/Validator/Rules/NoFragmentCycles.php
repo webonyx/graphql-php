@@ -13,6 +13,8 @@ use GraphQL\Validator\ValidationAborted;
 
 class NoFragmentCycles extends ValidationRule
 {
+    protected const MAX_CYCLE_DETAIL_LENGTH = 1000;
+
     /** @var array<string, bool> */
     protected array $visitedFrags;
 
@@ -51,45 +53,54 @@ class NoFragmentCycles extends ValidationRule
             return;
         }
 
-        $stack = [[$fragment->name->value, $spreadNodes, 0]];
-        while ($stack !== []) {
-            $top = count($stack) - 1;
-            [$fragmentName, $spreadNodes, $spreadIndex] = $stack[$top];
+        try {
+            $stack = [[$fragment->name->value, $spreadNodes, 0]];
+            while ($stack !== []) {
+                $top = count($stack) - 1;
+                [$fragmentName, $spreadNodes, $spreadIndex] = $stack[$top];
 
-            if (! isset($spreadNodes[$spreadIndex])) {
-                array_pop($stack);
-                if ($stack !== []) {
-                    array_pop($this->spreadPath);
-                }
+                if (! isset($spreadNodes[$spreadIndex])) {
+                    array_pop($stack);
+                    if ($stack !== []) {
+                        array_pop($this->spreadPath);
+                    }
 
-                $this->spreadPathIndexByName[$fragmentName] = null;
-                continue;
-            }
-
-            $stack[$top] = [$fragmentName, $spreadNodes, $spreadIndex + 1];
-            $spreadNode = $spreadNodes[$spreadIndex];
-            $spreadName = $spreadNode->name->value;
-            $cycleIndex = $this->spreadPathIndexByName[$spreadName] ?? null;
-
-            $this->spreadPath[] = $spreadNode;
-            if ($cycleIndex === null) {
-                $spreadFragment = $context->getFragment($spreadName);
-                $spreadFragmentSpreads = $spreadFragment === null
-                    ? null
-                    : $this->enterFragment($spreadFragment, $context);
-                if ($spreadFragmentSpreads !== null) {
-                    $stack[] = [$spreadName, $spreadFragmentSpreads, 0];
+                    $this->spreadPathIndexByName[$fragmentName] = null;
                     continue;
                 }
-            } else {
-                $this->reportCycle($spreadName, $cycleIndex, $context);
-            }
 
-            array_pop($this->spreadPath);
+                $stack[$top] = [$fragmentName, $spreadNodes, $spreadIndex + 1];
+                $spreadNode = $spreadNodes[$spreadIndex];
+                $spreadName = $spreadNode->name->value;
+                $cycleIndex = $this->spreadPathIndexByName[$spreadName] ?? null;
+
+                $this->spreadPath[] = $spreadNode;
+                if ($cycleIndex === null) {
+                    $spreadFragment = $context->getFragment($spreadName);
+                    $spreadFragmentSpreads = $spreadFragment === null
+                        ? null
+                        : $this->enterFragment($spreadFragment, $context);
+                    if ($spreadFragmentSpreads !== null) {
+                        $stack[] = [$spreadName, $spreadFragmentSpreads, 0];
+                        continue;
+                    }
+                } else {
+                    $this->reportCycle($spreadName, $cycleIndex, $context);
+                }
+
+                array_pop($this->spreadPath);
+            }
+        } finally {
+            $this->spreadPath = [];
+            $this->spreadPathIndexByName = [];
         }
     }
 
-    /** @return list<FragmentSpreadNode>|null */
+    /**
+     * @throws ValidationAborted
+     *
+     * @return list<FragmentSpreadNode>|null
+     */
     protected function enterFragment(FragmentDefinitionNode $fragment, QueryValidationContext $context): ?array
     {
         $fragmentName = $fragment->name->value;
@@ -100,6 +111,7 @@ class NoFragmentCycles extends ValidationRule
         $this->visitedFrags[$fragmentName] = true;
 
         $spreadNodes = $context->getFragmentSpreads($fragment);
+        $context->spendFragmentWork(count($spreadNodes));
         if ($spreadNodes === []) {
             return null;
         }
@@ -112,6 +124,8 @@ class NoFragmentCycles extends ValidationRule
     /** @throws ValidationAborted */
     protected function reportCycle(string $spreadName, int $cycleIndex, QueryValidationContext $context): void
     {
+        $context->spendFragmentWork(count($this->spreadPath) - $cycleIndex);
+
         $cyclePath = array_slice($this->spreadPath, $cycleIndex);
         $fragmentNames = [];
         foreach (array_slice($cyclePath, 0, -1) as $frag) {
@@ -127,10 +141,18 @@ class NoFragmentCycles extends ValidationRule
     /** @param array<string> $spreadNames */
     public static function cycleErrorMessage(string $fragName, array $spreadNames = []): string
     {
+        $abbreviatedFragName = static::abbreviate($fragName);
         $via = $spreadNames === []
             ? ''
-            : ' via ' . implode(', ', $spreadNames);
+            : ' via ' . static::abbreviate(implode(', ', $spreadNames));
 
-        return "Cannot spread fragment \"{$fragName}\" within itself{$via}.";
+        return "Cannot spread fragment \"{$abbreviatedFragName}\" within itself{$via}.";
+    }
+
+    protected static function abbreviate(string $text): string
+    {
+        return strlen($text) > static::MAX_CYCLE_DETAIL_LENGTH
+            ? substr($text, 0, static::MAX_CYCLE_DETAIL_LENGTH) . '...'
+            : $text;
     }
 }
