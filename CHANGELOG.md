@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.3
+
+### Fixed
+
+- Stack overflow in `NoFragmentCycles` validation through deep chains of fragment spreads, fixed by detecting cycles iteratively https://github.com/webonyx/graphql-php/security/advisories/GHSA-5g6h-mm4j-65qm
+
 ## v15.52.2
 
 ### Fixed
