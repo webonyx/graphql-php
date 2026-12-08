@@ -110,7 +110,7 @@ class NodeList implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public function splice(int $offset, int $length, $replacement = null): NodeList
     {
-        if (is_iterable($replacement) && ! is_array($replacement)) {
+        if ($replacement instanceof \Traversable) {
             $replacement = iterator_to_array($replacement);
         }
 

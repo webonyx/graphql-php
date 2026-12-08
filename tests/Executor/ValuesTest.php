@@ -64,7 +64,6 @@ final class ValuesTest extends TestCase
         [$errors, $values] = Values::getVariableValues($schema, $operation->variableDefinitions, []);
 
         self::assertNull($values);
-        self::assertNotNull($errors);
         self::assertCount(2, $errors);
         self::assertSame([$operation->variableDefinitions[0]], $errors[0]->getNodes());
         self::assertSame([$operation->variableDefinitions[1]], $errors[1]->getNodes());
