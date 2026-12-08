@@ -6,25 +6,7 @@ use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\SerializationError;
 use GraphQL\Language\AST\DirectiveNode;
-use GraphQL\Language\AST\EnumTypeDefinitionNode;
-use GraphQL\Language\AST\EnumTypeExtensionNode;
-use GraphQL\Language\AST\EnumValueDefinitionNode;
-use GraphQL\Language\AST\FieldDefinitionNode;
-use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
-use GraphQL\Language\AST\InputObjectTypeExtensionNode;
-use GraphQL\Language\AST\InputValueDefinitionNode;
-use GraphQL\Language\AST\InterfaceTypeDefinitionNode;
-use GraphQL\Language\AST\InterfaceTypeExtensionNode;
-use GraphQL\Language\AST\Node;
-use GraphQL\Language\AST\ObjectTypeDefinitionNode;
-use GraphQL\Language\AST\ObjectTypeExtensionNode;
-use GraphQL\Language\AST\ScalarTypeDefinitionNode;
-use GraphQL\Language\AST\ScalarTypeExtensionNode;
-use GraphQL\Language\AST\SchemaDefinitionNode;
-use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\StringValueNode;
-use GraphQL\Language\AST\UnionTypeDefinitionNode;
-use GraphQL\Language\AST\UnionTypeExtensionNode;
 use GraphQL\Language\BlockString;
 use GraphQL\Language\Printer;
 use GraphQL\Type\Definition\Argument;
@@ -59,7 +41,6 @@ use GraphQL\Type\Schema;
  *   includeAppliedDirectives?: bool,
  * }
  * @phpstan-type AppliedDirectiveDefinition Schema|Argument|FieldDefinition|InputObjectField|EnumValueDefinition|ScalarType|ObjectType|InterfaceType|UnionType|EnumType|InputObjectType
- * @phpstan-type AppliedDirectiveAstNode SchemaDefinitionNode|SchemaExtensionNode|InputValueDefinitionNode|FieldDefinitionNode|EnumValueDefinitionNode|ScalarTypeDefinitionNode|ScalarTypeExtensionNode|ObjectTypeDefinitionNode|ObjectTypeExtensionNode|InterfaceTypeDefinitionNode|InterfaceTypeExtensionNode|UnionTypeDefinitionNode|UnionTypeExtensionNode|EnumTypeDefinitionNode|EnumTypeExtensionNode|InputObjectTypeDefinitionNode|InputObjectTypeExtensionNode
  *
  * @see \GraphQL\Tests\Utils\SchemaPrinterTest
  */
@@ -657,75 +638,41 @@ class SchemaPrinter
     }
 
     /**
+     * Code-first directives replace those from the AST, as in https://github.com/ardatan/graphql-tools/blob/03f21c96159b05f93883b9cd895d69734f7242d6/packages/utils/src/print-schema-with-directives.ts#L241.
+     *
      * @param array<string> $excludedDirectiveNames
      *
      * @phpstan-param AppliedDirectiveDefinition $definition
      *
      * @return array<DirectiveNode>
      */
-    private static function collectAppliedDirectives(object $definition, array $excludedDirectiveNames = []): array
+    private static function collectAppliedDirectives(object $definition, array $excludedDirectiveNames): array
     {
-        $directives = [];
+        $directives = $definition instanceof Schema
+            ? $definition->getConfig()->schemaDirectives
+            : $definition->directives;
 
-        if ($definition instanceof Schema) {
-            self::appendConfiguredDirectives($directives, $definition->getConfig()->schemaDirectives, $excludedDirectiveNames);
-            self::appendDirectivesFromAstNode($directives, $definition->astNode, $excludedDirectiveNames);
-
-            foreach ($definition->extensionASTNodes as $extensionASTNode) {
-                self::appendDirectivesFromAstNode($directives, $extensionASTNode, $excludedDirectiveNames);
-            }
-        } else {
-            self::appendConfiguredDirectives($directives, $definition->directives, $excludedDirectiveNames);
-            self::appendDirectivesFromAstNode($directives, $definition->astNode, $excludedDirectiveNames);
-
-            if (
-                $definition instanceof ScalarType
-                || $definition instanceof ObjectType
-                || $definition instanceof InterfaceType
-                || $definition instanceof UnionType
-                || $definition instanceof EnumType
-                || $definition instanceof InputObjectType
+        if ($directives === []) {
+            $astNodes = [$definition->astNode];
+            if (! $definition instanceof Argument
+                && ! $definition instanceof FieldDefinition
+                && ! $definition instanceof InputObjectField
+                && ! $definition instanceof EnumValueDefinition
             ) {
-                foreach ($definition->extensionASTNodes as $extensionASTNode) {
-                    self::appendDirectivesFromAstNode($directives, $extensionASTNode, $excludedDirectiveNames);
+                array_push($astNodes, ...$definition->extensionASTNodes);
+            }
+
+            foreach ($astNodes as $astNode) {
+                if ($astNode !== null) {
+                    array_push($directives, ...$astNode->directives);
                 }
             }
         }
 
-        return $directives;
-    }
-
-    /**
-     * @param array<DirectiveNode> $directives
-     * @param iterable<DirectiveNode> $configuredDirectives
-     * @param array<string> $excludedDirectiveNames
-     */
-    private static function appendConfiguredDirectives(array &$directives, iterable $configuredDirectives, array $excludedDirectiveNames = []): void
-    {
-        foreach ($configuredDirectives as $directive) {
-            if (! in_array($directive->name->value, $excludedDirectiveNames, true)) {
-                $directives[] = $directive;
-            }
-        }
-    }
-
-    /**
-     * @param array<DirectiveNode> $directives
-     * @param array<string> $excludedDirectiveNames
-     *
-     * @phpstan-param AppliedDirectiveAstNode|null $astNode
-     */
-    private static function appendDirectivesFromAstNode(array &$directives, ?Node $astNode, array $excludedDirectiveNames = []): void
-    {
-        if ($astNode === null) {
-            return;
-        }
-
-        foreach ($astNode->directives as $directive) {
-            if (! in_array($directive->name->value, $excludedDirectiveNames, true)) {
-                $directives[] = $directive;
-            }
-        }
+        return array_filter(
+            $directives,
+            static fn (DirectiveNode $directive): bool => ! in_array($directive->name->value, $excludedDirectiveNames, true)
+        );
     }
 
     /**

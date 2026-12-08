@@ -1551,9 +1551,7 @@ final class SchemaPrinterTest extends TestCase
         $scalarType = new CustomScalarType([
             'name' => 'CustomScalar',
             'directives' => [Parser::directive('@onScalar')],
-            'serialize' => static fn ($value) => $value,
-            'parseValue' => static fn ($value) => $value,
-            'parseLiteral' => static fn ($valueNode) => $valueNode->value,
+            'serialize' => static fn () => null,
         ]);
 
         $unionType = new UnionType([
@@ -1635,6 +1633,31 @@ final class SchemaPrinterTest extends TestCase
 
         self::assertStringContainsString('schema @onSchemaExtension {', $printed);
         self::assertStringContainsString('type Query @onObject @onObjectExtension {', $printed);
+    }
+
+    public function testPrintWithDirectivesPrefersCodeFirstDirectivesOverAst(): void
+    {
+        $schema = BuildSchema::build(
+            <<<'GRAPHQL'
+            directive @fromAst on OBJECT
+            directive @fromCode on OBJECT
+
+            type Query @fromAst {
+              hello: String
+            }
+            GRAPHQL,
+            static function (array $typeConfig): array {
+                if ($typeConfig['name'] === 'Query') {
+                    $typeConfig['directives'] = [Parser::directive('@fromCode')];
+                }
+
+                return $typeConfig;
+            }
+        );
+
+        $printed = SchemaPrinter::doPrint($schema, ['includeAppliedDirectives' => true]);
+
+        self::assertStringContainsString('type Query @fromCode {', $printed);
     }
 
     public function testPrintWithDirectivesPrintsSpecifiedByOnce(): void
