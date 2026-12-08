@@ -6,7 +6,9 @@ use GraphQL\Language\Parser;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Utils\BuildSchema;
 use GraphQL\Validator\DocumentValidator;
+use GraphQL\Validator\Rules\OverlappingFieldsCanBeMerged;
 use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
@@ -55,6 +57,42 @@ class OverlappingFieldsCanBeMergedBench
     public function benchRepeatedFields3000(): void
     {
         $this->validateRepeatedFields(3000);
+    }
+
+    #[Expected(instructions: '45.01M', cycles: '58.68M', memory: '654.6KiB')]
+    public function benchConflictingArguments300(): void
+    {
+        $fields = implode(' ', array_map(static fn (int $i): string => "f(x: \"{$i}\")", range(1, 300)));
+        $this->validateWithRule('type Query { f(x: String): String }', "{ {$fields} }");
+    }
+
+    #[Expected(instructions: '101.1M', cycles: '129.8M', memory: '1.313MiB')]
+    public function benchRepeatedSubSelections400(): void
+    {
+        $this->validateWithRule('type Query { node: Node } type Node { id: ID }', '{ ' . str_repeat('node { __typename } ', 400) . '}');
+    }
+
+    #[Expected(instructions: '1.202B', cycles: '1.411B', memory: '7.515MiB')]
+    public function benchFragmentPairs400(): void
+    {
+        $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(1, 400)));
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment F{$i} on Query { hello }", range(1, 400)));
+        $this->validateWithRule('type Query { hello: String }', "{ {$spreads} } {$fragments}");
+    }
+
+    #[Expected(instructions: '731.4M', cycles: '803.3M', memory: '2.224MiB')]
+    public function benchFragmentFanOut45(): void
+    {
+        $leafSpreads = implode(' ', array_map(static fn (int $j): string => "...L{$j}", range(1, 45)));
+        $leafFragments = implode(' ', array_map(static fn (int $j): string => "fragment L{$j} on U { a b }", range(1, 45)));
+        $midFragments = implode(' ', array_map(static fn (int $i): string => "fragment M{$i} on U { c {$leafSpreads} }", range(1, 45)));
+        $midSpreads = implode(' ', array_map(static fn (int $i): string => "...M{$i}", range(1, 45)));
+        $this->validateWithRule('type Query { u: U } type U { a: String, b: String, c: String }', "{ u { {$midSpreads} } } {$midFragments} {$leafFragments}");
+    }
+
+    private function validateWithRule(string $schema, string $query): void
+    {
+        DocumentValidator::validate(BuildSchema::build($schema), Parser::parse($query), [new OverlappingFieldsCanBeMerged()]);
     }
 
     private function validateRepeatedFields(int $count): void

@@ -12,6 +12,7 @@ use GraphQL\Executor\Promise\Promise;
 use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\GraphQL;
 use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Server\Exception\BatchedQueriesAreNotSupported;
 use GraphQL\Server\Exception\CannotParseJsonBody;
@@ -42,17 +43,14 @@ use Psr\Http\Message\StreamInterface;
 class Helper
 {
     /**
-     * Parses HTTP request using PHP globals and returns GraphQL OperationParams
-     * contained in this request. For batched requests it returns an array of OperationParams.
+     * Parses HTTP request using PHP globals and returns GraphQL OperationParams contained in this request.
+     * For batched requests it returns an array of OperationParams.
      *
-     * This function does not check validity of these params
-     * (validation is performed separately in validateOperationParams() method).
+     * This function does not check validity of these params (validation is performed separately in validateOperationParams() method).
      *
-     * If $readRawBodyFn argument is not provided - will attempt to read raw request body
-     * from `php://input` stream.
+     * If $readRawBodyFn argument is not provided - will attempt to read raw request body from `php://input` stream.
      *
-     * Internally it normalizes input to $method, $bodyParams and $queryParams and
-     * calls `parseRequestParams()` to produce actual return value.
+     * Internally it normalizes input to $method, $bodyParams and $queryParams and calls `parseRequestParams()` to produce actual return value.
      *
      * For PSR-7 request parsing use `parsePsrRequest()` instead.
      *
@@ -100,8 +98,7 @@ class Helper
     }
 
     /**
-     * Parses normalized request params and returns instance of OperationParams
-     * or array of OperationParams in case of batch operation.
+     * Parses normalized request params and returns instance of OperationParams or array of OperationParams in case of batch operation.
      *
      * Returned value is a suitable input for `executeOperation` or `executeBatch` (if array)
      *
@@ -142,8 +139,7 @@ class Helper
     }
 
     /**
-     * Checks validity of OperationParams extracted from HTTP request and returns an array of errors
-     * if params are invalid (or empty array when params are valid).
+     * Checks validity of OperationParams extracted from HTTP request and returns an array of errors if params are invalid (or empty array when params are valid).
      *
      * @return list<RequestError>
      *
@@ -190,8 +186,7 @@ class Helper
     }
 
     /**
-     * Executes GraphQL operation with given server configuration and returns execution result
-     * (or promise when promise adapter is different from SyncPromiseAdapter).
+     * Executes GraphQL operation with given server configuration and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
      *
      * @throws \Exception
      * @throws InvariantViolation
@@ -213,8 +208,7 @@ class Helper
     }
 
     /**
-     * Executes batched GraphQL operations with shared promise queue
-     * (thus, effectively batching deferreds|promises of all queries at once).
+     * Executes batched GraphQL operations with shared promise queue (thus, effectively batching deferreds|promises of all queries at once).
      *
      * @param array<OperationParams> $operations
      *
@@ -281,10 +275,10 @@ class Helper
                 : $op->query;
 
             if (! $doc instanceof DocumentNode) {
-                $doc = Parser::parse($doc);
+                $doc = Parser::parse($doc, $config->getExecutionOptions());
             }
 
-            $operationAST = AST::getOperationAST($doc, $op->operation);
+            $operationAST = $this->findUnambiguousOperation($doc, $op->operation);
 
             if ($operationAST === null) {
                 throw new FailedToDetermineOperationType('Failed to determine operation type');
@@ -304,7 +298,8 @@ class Helper
                 $op->variables,
                 $op->operation,
                 $config->getFieldResolver(),
-                $this->resolveValidationRules($config, $op, $doc, $operationType)
+                $this->resolveValidationRules($config, $op, $doc, $operationType),
+                $config->getExecutionOptions()
             );
         } catch (RequestError $e) {
             $result = $promiseAdapter->createFulfilled(
@@ -355,6 +350,29 @@ class Helper
         }
 
         return $source;
+    }
+
+    protected function findUnambiguousOperation(DocumentNode $document, ?string $operationName): ?OperationDefinitionNode
+    {
+        if ($operationName === null) {
+            return AST::getOperationAST($document);
+        }
+
+        $operation = null;
+        foreach ($document->definitions as $definition) {
+            if ($definition instanceof OperationDefinitionNode
+                && $definition->name !== null
+                && $definition->name->value === $operationName
+            ) {
+                if ($operation !== null) {
+                    return null;
+                }
+
+                $operation = $definition;
+            }
+        }
+
+        return $operation;
     }
 
     /** @return array<mixed>|null */
@@ -490,7 +508,7 @@ class Helper
             }
         }
 
-        parse_str(html_entity_decode($request->getUri()->getQuery()), $queryParams);
+        parse_str(html_entity_decode($request->getUri()->getQuery(), ENT_QUOTES | ENT_HTML401, 'UTF-8'), $queryParams);
 
         return $this->parseRequestParams(
             $request->getMethod(),

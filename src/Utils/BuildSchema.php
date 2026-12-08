@@ -46,31 +46,31 @@ use GraphQL\Validator\DocumentValidator;
  */
 class BuildSchema
 {
-    private DocumentNode $ast;
+    protected DocumentNode $ast;
 
     /**
      * @var callable|null
      *
      * @phpstan-var TypeConfigDecorator|null
      */
-    private $typeConfigDecorator;
+    protected $typeConfigDecorator;
 
     /**
      * @var callable|null
      *
      * @phpstan-var FieldConfigDecorator|null
      */
-    private $fieldConfigDecorator;
+    protected $fieldConfigDecorator;
 
     /**
      * @var array<string, bool>
      *
      * @phpstan-var BuildSchemaOptions
      */
-    private array $options;
+    protected array $options;
 
     /** @var iterable<Type&NamedType> */
-    private iterable $types;
+    protected iterable $types;
 
     /**
      * @param array<string, bool> $options
@@ -94,8 +94,7 @@ class BuildSchema
     }
 
     /**
-     * A helper function to build a GraphQLSchema directly from a source
-     * document.
+     * A helper function to build a GraphQLSchema directly from a source document.
      *
      * @param DocumentNode|Source|string $source
      * @param array<string, bool> $options
@@ -132,8 +131,8 @@ class BuildSchema
      *
      * If no schema definition is provided, then it will look for types named Query and Mutation.
      *
-     * Given that AST it constructs a @see \GraphQL\Type\Schema. The resulting schema
-     * has no resolve methods, so execution will use default resolvers.
+     * Given that AST it constructs a @see \GraphQL\Type\Schema.
+     * The resulting schema has no resolve methods, so execution will use default resolvers.
      *
      * @param array<string, bool> $options
      * @param iterable<Type&NamedType> $types
@@ -271,9 +270,8 @@ class BuildSchema
             $directives[] = Directive::oneOfDirective();
         }
 
-        // Note: While this could make early assertions to get the correctly
-        // typed values below, that would throw immediately while type system
-        // validation with validateSchema() will produce more actionable results.
+        // Note: This could make early assertions to get the correctly typed values below.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
         return new Schema(
             (new SchemaConfig())
                 ->setDescription($schemaDef->description->value ?? null)
@@ -304,7 +302,7 @@ class BuildSchema
     }
 
     /** @return array<string, string> */
-    private function getOperationTypes(SchemaDefinitionNode $schemaDef): array
+    protected function getOperationTypes(SchemaDefinitionNode $schemaDef): array
     {
         /** @var array<string, string> $operationTypes */
         $operationTypes = [];

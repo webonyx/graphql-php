@@ -20,13 +20,13 @@ class StarWarsBench
         $this->introQuery = Introspection::getIntrospectionQuery();
     }
 
-    #[Expected(instructions: '40.26K', cycles: '56.46K', memory: '17.55KiB')]
+    #[Expected(instructions: '38.37K', cycles: '58.48K', memory: '14.92KiB')]
     public function benchSchema(): void
     {
         StarWarsSchema::build();
     }
 
-    #[Expected(instructions: '1.568M', cycles: '2.008M', memory: '86.32KiB')]
+    #[Expected(instructions: '1.600M', cycles: '2.061M', memory: '87.46KiB')]
     public function benchHeroQuery(): void
     {
         $q = '
@@ -43,7 +43,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '3.373M', cycles: '4.473M', memory: '90.95KiB')]
+    #[Expected(instructions: '3.405M', cycles: '4.543M', memory: '97.45KiB')]
     public function benchNestedQuery(): void
     {
         $q = '
@@ -115,7 +115,7 @@ class StarWarsBench
         );
     }
 
-    #[Expected(instructions: '38.49M', cycles: '52.59M', memory: '231.0KiB')]
+    #[Expected(instructions: '39.37M', cycles: '53.75M', memory: '230.3KiB')]
     public function benchStarWarsIntrospectionQuery(): void
     {
         GraphQL::executeQuery(

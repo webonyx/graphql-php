@@ -7,7 +7,10 @@ use GraphQL\Deferred;
 use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Error\UserError;
+use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
+use GraphQL\Executor\Promise\Adapter\ReactPromiseAdapter;
+use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Tests\Executor\TestClasses\NotSpecial;
@@ -19,6 +22,7 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Validator\DocumentValidator;
 use PHPUnit\Framework\TestCase;
 
 use function Safe\json_encode;
@@ -30,6 +34,27 @@ final class ExecutorTest extends TestCase
     public function tearDown(): void
     {
         Executor::setDefaultPromiseAdapter();
+    }
+
+    public function testPassesMaxCoercionErrors(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'test' => [
+                        'type' => Type::string(),
+                        'args' => ['arg' => Type::int()],
+                    ],
+                ],
+            ]),
+        ]);
+        $document = Parser::parse('query($a: Int!, $b: Int!) { a: test(arg: $a) b: test(arg: $b) }');
+
+        $result = Executor::execute($schema, $document, null, null, null, null, null, ['maxCoercionErrors' => 1]);
+
+        self::assertCount(2, $result->errors);
+        self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
     }
 
     // Execute: Handles basic execution tasks
@@ -436,8 +461,7 @@ final class ExecutorTest extends TestCase
             'syncRawError' => static function (): void {
                 throw new UserError('Error getting syncRawError');
             },
-            // inherited from JS reference implementation, but make no sense in this PHP impl
-            // leaving it just to simplify migrations from newer js versions
+            // inherited from JS reference implementation, but make no sense in this PHP impl leaving it just to simplify migrations from newer js versions
             'syncReturnError' => static fn (): UserError => new UserError('Error getting syncReturnError'),
             'syncReturnErrorList' => static fn (): array => [
                 'sync0',
@@ -460,8 +484,7 @@ final class ExecutorTest extends TestCase
             'asyncError' => static fn (): Deferred => new Deferred(static function (): void {
                 throw new UserError('Error getting asyncError');
             }),
-            // inherited from JS reference implementation, but make no sense in this PHP impl
-            // leaving it just to simplify migrations from newer js versions
+            // inherited from JS reference implementation, but make no sense in this PHP impl leaving it just to simplify migrations from newer js versions
             'asyncRawError' => static fn (): Deferred => new Deferred(static function (): void {
                 throw new UserError('Error getting asyncRawError');
             }),
@@ -1008,6 +1031,136 @@ final class ExecutorTest extends TestCase
         ];
 
         self::assertArraySubset($expected, $result->toArray());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unsupportedOperations(): iterable
+    {
+        yield 'query' => ['query', 'Schema does not define the required query root type.'];
+        yield 'mutation' => ['mutation', 'Schema is not configured for mutations.'];
+        yield 'subscription' => ['subscription', 'Schema is not configured for subscriptions.'];
+    }
+
+    /** @dataProvider unsupportedOperations */
+    public function testReturnsAnErrorForAMissingOperationRoot(string $operation, string $message): void
+    {
+        $schema = $operation === 'query'
+            ? new Schema(['assumeValid' => true])
+            : new Schema([
+                'query' => new ObjectType([
+                    'name' => 'Query',
+                    'fields' => ['a' => Type::string()],
+                ]),
+            ]);
+        $document = Parser::parse("\n  {$operation} Unsupported { a }");
+
+        if ($operation !== 'query') {
+            $schema->assertValid();
+            self::assertSame([], DocumentValidator::validate($schema, $document));
+        }
+
+        self::assertSame([
+            'errors' => [[
+                'message' => $message,
+                'locations' => [['line' => 2, 'column' => 3]],
+            ]],
+        ], Executor::execute($schema, $document)->toArray());
+    }
+
+    /** @dataProvider unsupportedOperations */
+    public function testFulfillsWithAnErrorForAMissingOperationRoot(string $operation, string $message): void
+    {
+        $schema = $operation === 'query'
+            ? new Schema(['assumeValid' => true])
+            : new Schema([
+                'query' => new ObjectType([
+                    'name' => 'Query',
+                    'fields' => ['a' => Type::string()],
+                ]),
+            ]);
+        $document = Parser::parse("\n  {$operation} Unsupported { a }");
+
+        foreach ([new SyncPromiseAdapter(), new ReactPromiseAdapter()] as $adapter) {
+            $response = null;
+            $promise = Executor::promiseToExecute($adapter, $schema, $document);
+            $observed = $promise->then(static function (ExecutionResult $result) use (&$response): void {
+                $response = $result->toArray();
+            });
+            if ($adapter instanceof SyncPromiseAdapter) {
+                $adapter->wait($observed);
+            }
+
+            self::assertSame([
+                'errors' => [[
+                    'message' => $message,
+                    'locations' => [['line' => 2, 'column' => 3]],
+                ]],
+            ], $response);
+        }
+    }
+
+    public function testExecutesSupportedOperationsWithPromises(): void
+    {
+        foreach ([null, new SyncPromiseAdapter(), new ReactPromiseAdapter()] as $adapter) {
+            $root = new ObjectType([
+                'name' => 'Root',
+                'fields' => [
+                    'a' => [
+                        'type' => Type::string(),
+                        'resolve' => static fn () => $adapter === null
+                            ? 'resolved'
+                            : $adapter->createFulfilled('resolved'),
+                    ],
+                ],
+            ]);
+            $schema = new Schema(['query' => $root, 'mutation' => $root, 'subscription' => $root]);
+
+            foreach (['query', 'mutation', 'subscription'] as $operation) {
+                $document = Parser::parse("{$operation} { a }");
+                if ($adapter === null) {
+                    self::assertSame(['data' => ['a' => 'resolved']], Executor::execute($schema, $document)->toArray());
+
+                    continue;
+                }
+
+                $response = null;
+                $observed = Executor::promiseToExecute($adapter, $schema, $document)
+                    ->then(static function (ExecutionResult $result) use (&$response): void {
+                        $response = $result->toArray();
+                    });
+                if ($adapter instanceof SyncPromiseAdapter) {
+                    $adapter->wait($observed);
+                }
+
+                self::assertSame(['data' => ['a' => 'resolved']], $response);
+            }
+        }
+    }
+
+    public function testDoesNotConvertRootTypeConfigurationExceptionsToExecutionErrors(): void
+    {
+        $exception = new \LogicException('Root type configuration failed.');
+        $schema = new Schema([
+            'query' => static function () use ($exception): ObjectType {
+                throw $exception;
+            },
+        ]);
+        $document = Parser::parse('{ a }');
+
+        foreach ([null, new SyncPromiseAdapter(), new ReactPromiseAdapter()] as $adapter) {
+            $caught = null;
+            try {
+                if ($adapter === null) {
+                    Executor::execute($schema, $document);
+                } else {
+                    Executor::promiseToExecute($adapter, $schema, $document);
+                }
+            } catch (\LogicException $error) {
+                $caught = $error;
+            }
+
+            self::assertSame($exception, $caught);
+        }
     }
 
     /** @see it('uses a custom field resolver') */

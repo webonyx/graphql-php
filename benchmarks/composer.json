@@ -1,6 +1,7 @@
 {
   "require": {
-    "phpstan/phpstan": "2.3.7",
+    "ext-mbstring": "*",
+    "phpstan/phpstan": "2.4.0",
     "phpstan/tally": "1.0.2",
     "rector/rector": "^2"
   },

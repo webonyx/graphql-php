@@ -5,8 +5,8 @@ It is similar to the Object type, but its fields have no **args** or **resolve**
 
 ## Writing Input Object Types
 
-In graphql-php, **Input Object Type** is an instance of `GraphQL\Type\Definition\InputObjectType`
-(or one of its subclasses) which accepts configuration array in its constructor:
+In graphql-php, **Input Object Type** is an instance of `GraphQL\Type\Definition\InputObjectType` (or one of its subclasses).
+It accepts configuration array in its constructor:
 
 ```php
 use GraphQL\Type\Definition\Type;

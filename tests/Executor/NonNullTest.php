@@ -835,8 +835,7 @@ final class NonNullTest extends TestCase
     /** @see it('field error when missing non-null arg') */
     public function testFieldErrorWhenMissingNonNullArg(): void
     {
-        // Note: validation should identify this issue first (missing args rule)
-        // however execution should still protect against this.
+        // Note: validation should identify this issue first (missing args rule) however execution should still protect against this.
         $result = Executor::execute(
             $this->schemaWithNonNullArg,
             Parser::parse('
@@ -862,8 +861,7 @@ final class NonNullTest extends TestCase
     /** @see it('field error when non-null arg provided null') */
     public function testFieldErrorWhenNonNullArgProvidedNull(): void
     {
-        // Note: validation should identify this issue first (values of correct
-        // type rule) however execution should still protect against this.
+        // Note: validation should identify this issue first (values of correct type rule) however execution should still protect against this.
         $result = Executor::execute(
             $this->schemaWithNonNullArg,
             Parser::parse('
@@ -889,8 +887,7 @@ final class NonNullTest extends TestCase
     /** @see it('field error when non-null arg not provided variable value') */
     public function testFieldErrorWhenNonNullArgNotProvidedVariableValue(): void
     {
-        // Note: validation should identify this issue first (variables in allowed
-        // position rule) however execution should still protect against this.
+        // Note: validation should identify this issue first (variables in allowed position rule) however execution should still protect against this.
         $result = Executor::execute(
             $this->schemaWithNonNullArg,
             Parser::parse('

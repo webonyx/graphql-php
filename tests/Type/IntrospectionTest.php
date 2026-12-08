@@ -1084,7 +1084,7 @@ final class IntrospectionTest extends TestCase
 
         $actual = GraphQL::executeQuery($schema, $source)->toArray();
 
-        self::assertSame($expected, $actual);
+        self::assertSame($expected, $actual); // @phpstan-ignore argument.type (TODO remove after https://github.com/phpstan/phpstan/issues/15986 is fixed)
     }
 
     /** @see it('introspects on input object') */
@@ -2094,6 +2094,27 @@ final class IntrospectionTest extends TestCase
 
         preg_match_all('/\bdescription\b/', Introspection::getIntrospectionQuery(['descriptions' => false, 'schemaDescription' => true]), $matches);
         self::assertCount(0, $matches[0]);
+    }
+
+    public function testExcludeDeprecatedFieldsAndIndicatorsWhenDisabled(): void
+    {
+        $source = Introspection::getIntrospectionQuery(['includeDeprecated' => false]);
+
+        self::assertStringNotContainsString('includeDeprecated: true', $source);
+        self::assertStringNotContainsString('includeDeprecated: false', $source);
+        self::assertStringContainsString('args {', $source);
+        self::assertStringContainsString('fields {', $source);
+        self::assertStringContainsString('inputFields {', $source);
+        self::assertStringContainsString('enumValues {', $source);
+        self::assertStringNotContainsString('isDeprecated', $source);
+        self::assertStringNotContainsString('deprecationReason', $source);
+    }
+
+    public function testIncludeDeprecatedArgumentsByDefault(): void
+    {
+        $source = Introspection::getIntrospectionQuery();
+
+        self::assertStringContainsString('(includeDeprecated: true)', $source);
     }
 
     /** @see it('include "specifiedBy" field') */

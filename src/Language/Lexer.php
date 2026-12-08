@@ -7,8 +7,7 @@ use GraphQL\Utils\Utils;
 
 /**
  * A lexer is a stateful stream generator, it returns the next token in the Source when advanced.
- * Assuming the source is valid, the final returned token will be EOF,
- * after which the lexer will repeatedly return the same EOF token whenever called.
+ * Assuming the source is valid, the final returned token will be EOF, after which the lexer will repeatedly return the same EOF token whenever called.
  *
  * Algorithm is O(N) both on memory and time.
  *
@@ -19,32 +18,32 @@ use GraphQL\Utils\Utils;
 class Lexer
 {
     // https://spec.graphql.org/October2021/#sec-Punctuators
-    private const TOKEN_BANG = 33;
-    private const TOKEN_DOLLAR = 36;
-    private const TOKEN_AMP = 38;
-    private const TOKEN_PAREN_L = 40;
-    private const TOKEN_PAREN_R = 41;
-    private const TOKEN_DOT = 46;
-    private const TOKEN_COLON = 58;
-    private const TOKEN_EQUALS = 61;
-    private const TOKEN_AT = 64;
-    private const TOKEN_BRACKET_L = 91;
-    private const TOKEN_BRACKET_R = 93;
-    private const TOKEN_BRACE_L = 123;
-    private const TOKEN_PIPE = 124;
-    private const TOKEN_BRACE_R = 125;
+    protected const TOKEN_BANG = 33;
+    protected const TOKEN_DOLLAR = 36;
+    protected const TOKEN_AMP = 38;
+    protected const TOKEN_PAREN_L = 40;
+    protected const TOKEN_PAREN_R = 41;
+    protected const TOKEN_DOT = 46;
+    protected const TOKEN_COLON = 58;
+    protected const TOKEN_EQUALS = 61;
+    protected const TOKEN_AT = 64;
+    protected const TOKEN_BRACKET_L = 91;
+    protected const TOKEN_BRACKET_R = 93;
+    protected const TOKEN_BRACE_L = 123;
+    protected const TOKEN_PIPE = 124;
+    protected const TOKEN_BRACE_R = 125;
 
     /**
-     * Bytes that must be individually inspected while scanning a string body:
-     * the closing quote ("), the escape character (\), and all C0 control
-     * characters (0x00-0x1F) except TAB (0x09), which is a legal, unescaped
-     * SourceCharacter per the GraphQL spec and is scanned through like any
-     * other ordinary character.
+     * Bytes that must be individually inspected while scanning a string body: the closing quote ("), the escape character (\), and all C0 control characters (0x00-0x1F) except TAB (0x09).
+     * TAB is a legal, unescaped SourceCharacter per the GraphQL spec and is scanned through like any other ordinary character.
      */
-    private const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+    protected const STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
+
+    /** Like self::STRING_STOP_BYTES, but without the line terminators a block string holds as is. */
+    protected const BLOCK_STRING_STOP_BYTES = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f";
 
     /** Ignored single-byte characters that never start or end a line, so runs of them can be skipped in bulk. */
-    private const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
+    protected const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
 
     public Source $source;
 
@@ -64,10 +63,10 @@ class Lexer
     public int $lineStart = 0;
 
     /** Current cursor position for UTF8 encoding of the source. */
-    private int $position = 0;
+    protected int $position = 0;
 
     /** Current cursor position for ASCII representation of the source. */
-    private int $byteStreamPosition = 0;
+    protected int $byteStreamPosition = 0;
 
     /** @phpstan-param ParserOptions $options */
     public function __construct(Source $source, array $options = [])
@@ -111,7 +110,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readToken(Token $prev): Token
+    protected function readToken(Token $prev): Token
     {
         if ($prev->kind === Token::SOF) {
             $this->assertValidUTF8();
@@ -264,7 +263,7 @@ class Lexer
     }
 
     /** @throws SyntaxError */
-    private function assertValidUTF8(): void
+    protected function assertValidUTF8(): void
     {
         $body = $this->source->body;
         if (mb_check_encoding($body, 'UTF-8')) {
@@ -280,7 +279,7 @@ class Lexer
     }
 
     /** @throws \JsonException */
-    private function unexpectedCharacterMessage(?int $code): string
+    protected function unexpectedCharacterMessage(?int $code): string
     {
         // SourceCharacter
         if ($code < 0x0020 && $code !== 0x0009 && $code !== 0x000A && $code !== 0x000D) {
@@ -299,7 +298,7 @@ class Lexer
      *
      * [_A-Za-z][_0-9A-Za-z]*
      */
-    private function readName(int $line, int $col, Token $prev): Token
+    protected function readName(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
         $body = $this->source->body;
@@ -319,8 +318,7 @@ class Lexer
     }
 
     /**
-     * Reads a number token from the source file, either a float
-     * or an int depending on whether a decimal point appears.
+     * Reads a number token from the source file, either a float or an int depending on whether a decimal point appears.
      *
      * Int:   -?(0|[1-9][0-9]*)
      * Float: -?(0|[1-9][0-9]*)(\.[0-9]+)?((E|e)(+|-)?[0-9]+)?
@@ -328,7 +326,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readNumber(int $line, int $col, Token $prev): Token
+    protected function readNumber(int $line, int $col, Token $prev): Token
     {
         $value = '';
         $start = $this->position;
@@ -393,7 +391,7 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readDigits(): string
+    protected function readDigits(): string
     {
         [$char, $code] = $this->readChar();
 
@@ -419,20 +417,17 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readString(int $line, int $col, Token $prev): Token
+    protected function readString(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
 
         // Skip leading quote
         $this->moveStringCursor(1, 1);
 
-        // Bulk-scan runs of bytes that need no special handling via strcspn()
-        // (a single native call) instead of decoding/validating one UTF-8
-        // character at a time.
+        // Bulk-scan runs of bytes that need no special handling via strcspn() (a single native call) instead of decoding/validating one UTF-8 character at a time.
         //
-        // The stop-byte set includes ASCII control characters (0x00-0x1F),
-        // not just backslash/quote/line-terminators, because
-        // assertValidStringCharacterCode() must still reject most of them.
+        // The stop-byte set includes ASCII control characters (0x00-0x1F), not just backslash/quote/line-terminators.
+        // This is because assertValidStringCharacterCode() must still reject most of them.
         // See self::STRING_STOP_BYTES for details on the excluded TAB (0x09).
 
         $body = $this->source->body;
@@ -446,8 +441,7 @@ class Lexer
             if ($runLength > 0) {
                 $chunk = substr($body, $byteStart, $runLength);
                 $value .= $chunk;
-                // $this->position counts decoded characters, not bytes: use
-                // mb_strlen() to get the codepoint count for multi-byte UTF-8 content.
+                // $this->position counts decoded characters, not bytes: use mb_strlen() to get the codepoint count for multi-byte UTF-8 content.
                 $this->position += mb_strlen($chunk, 'UTF-8');
                 $this->byteStreamPosition = $byteStart + $runLength;
             }
@@ -477,8 +471,7 @@ class Lexer
                 break;
             }
 
-            // Any other control character reaching here must be invalid
-            // (TAB, the only legal one, is excluded from the stop-byte set).
+            // Any other control character reaching here must be invalid (TAB, the only legal one, is excluded from the stop-byte set).
             $this->assertValidStringCharacterCode($code, $this->position);
 
             // $code === 92 (\), i.e. an escape sequence.
@@ -559,27 +552,46 @@ class Lexer
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function readBlockString(int $line, int $col, Token $prev): Token
+    protected function readBlockString(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
 
-        // Skip leading quotes and read first string char:
-        [$char, $code, $bytes] = $this->moveStringCursor(3, 3)->readChar();
+        // Skip leading quotes
+        $this->moveStringCursor(3, 3);
 
-        $chunk = '';
+        $body = $this->source->body;
+        $bodyLength = strlen($body);
         $value = '';
 
-        while ($code !== null) {
-            // Closing Triple-Quote (""")
-            if ($code === 34) {
-                // Move 2 quotes
-                [, $nextCode] = $this->moveStringCursor(1, 1)->readChar();
-                [, $nextNextCode] = $this->moveStringCursor(1, 1)->readChar();
+        while (true) {
+            $byteStart = $this->byteStreamPosition;
+            $runLength = strcspn($body, self::BLOCK_STRING_STOP_BYTES, $byteStart);
 
-                if ($nextCode === 34 && $nextNextCode === 34) {
-                    $value .= $chunk;
+            if ($runLength > 0) {
+                $run = substr($body, $byteStart, $runLength);
+                $value .= $run;
+                $runCharacterCount = mb_strlen($run, 'UTF-8');
+                $this->moveStringCursor($runCharacterCount, $runLength);
 
-                    $this->moveStringCursor(1, 1);
+                $lineTerminatorCount = substr_count($run, "\n") + substr_count($run, "\r") - substr_count($run, "\r\n");
+                if ($lineTerminatorCount > 0) {
+                    $this->line += $lineTerminatorCount;
+                    $lastLineLength = strcspn(strrev($run), "\r\n");
+                    $lastLine = substr($run, $runLength - $lastLineLength);
+                    $this->lineStart = $this->position - mb_strlen($lastLine, 'UTF-8');
+                }
+            }
+
+            $bytePosition = $this->byteStreamPosition;
+            if ($bytePosition >= $bodyLength) {
+                throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
+            }
+
+            $stopByte = $body[$bytePosition];
+
+            if ($stopByte === '"') {
+                if (substr($body, $bytePosition, 3) === '"""') {
+                    $this->moveStringCursor(3, 3);
 
                     return new Token(
                         Token::BLOCK_STRING,
@@ -592,50 +604,28 @@ class Lexer
                     );
                 }
 
-                // move cursor back to before the first quote
-                $this->moveStringCursor(-2, -2);
-            }
-
-            $this->assertValidBlockStringCharacterCode($code, $this->position);
-            $this->moveStringCursor(1, $bytes);
-
-            [, $nextCode] = $this->readChar();
-            [, $nextNextCode] = $this->moveStringCursor(1, 1)->readChar();
-            [, $nextNextNextCode] = $this->moveStringCursor(1, 1)->readChar();
-
-            // Escape Triple-Quote (\""")
-            if (
-                $code === 92
-                && $nextCode === 34
-                && $nextNextCode === 34
-                && $nextNextNextCode === 34
-            ) {
+                $value .= '"';
                 $this->moveStringCursor(1, 1);
-                $value .= $chunk . '"""';
-                $chunk = '';
-            } else {
-                // move cursor back to before the first quote
-                $this->moveStringCursor(-2, -2);
-
-                if ($code === 10) { // new line
-                    ++$this->line;
-                    $this->lineStart = $this->position;
+            } elseif ($stopByte === '\\') {
+                if (substr($body, $bytePosition + 1, 3) === '"""') {
+                    $value .= '"""';
+                    $this->moveStringCursor(4, 4);
+                } else {
+                    $value .= '\\';
+                    $this->moveStringCursor(1, 1);
                 }
-
-                $chunk .= $char;
+            } else {
+                $char = Utils::printCharCode(ord($stopByte));
+                throw new SyntaxError($this->source, $this->position, "Invalid character within String: {$char}");
             }
-
-            [$char, $code, $bytes] = $this->readChar();
         }
-
-        throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
     }
 
     /**
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function assertValidStringCharacterCode(int $code, int $position): void
+    protected function assertValidStringCharacterCode(int $code, int $position): void
     {
         // SourceCharacter
         if ($code < 0x0020 && $code !== 0x0009) {
@@ -644,31 +634,14 @@ class Lexer
         }
     }
 
-    /**
-     * @throws \JsonException
-     * @throws SyntaxError
-     */
-    private function assertValidBlockStringCharacterCode(int $code, int $position): void
-    {
-        // SourceCharacter
-        if ($code < 0x0020 && $code !== 0x0009 && $code !== 0x000A && $code !== 0x000D) {
-            $char = Utils::printCharCode($code);
-            throw new SyntaxError($this->source, $position, "Invalid character within String: {$char}");
-        }
-    }
-
-    /**
-     * Reads from body starting at startPosition until it finds a non-whitespace
-     * or commented character, then places cursor to the position of that character.
-     */
-    private function positionAfterWhitespace(): void
+    /** Reads from body starting at startPosition until it finds a non-whitespace or commented character, then places cursor to the position of that character. */
+    protected function positionAfterWhitespace(): void
     {
         $body = $this->source->body;
 
         while ($this->position < $this->source->length) {
-            // Tab, space, and comma runs carry no line/column bookkeeping, so
-            // an entire run can be consumed in one native scan instead of one
-            // readChar()/moveStringCursor() call per character.
+            // Tab, space, and comma runs carry no line/column bookkeeping.
+            // An entire run can therefore be consumed in one native scan instead of one readChar()/moveStringCursor() call per character.
             $run = strspn($body, self::HORIZONTAL_WHITESPACE_BYTES, $this->byteStreamPosition);
             if ($run > 0) {
                 $this->moveStringCursor($run, $run);
@@ -702,7 +675,7 @@ class Lexer
      *
      * #[\u0009\u0020-\uFFFF]*
      */
-    private function readComment(int $line, int $col, Token $prev): Token
+    protected function readComment(int $line, int $col, Token $prev): Token
     {
         $start = $this->position;
         $value = '';
@@ -733,7 +706,7 @@ class Lexer
      *
      * @return array{string, int|null, int}
      */
-    private function readChar(bool $advance = false, ?int $byteStreamPosition = null): array
+    protected function readChar(bool $advance = false, ?int $byteStreamPosition = null): array
     {
         if ($byteStreamPosition === null) {
             $byteStreamPosition = $this->byteStreamPosition;
@@ -779,7 +752,7 @@ class Lexer
      *
      * @return array{string, int}
      */
-    private function readChars(int $charCount): array
+    protected function readChars(int $charCount): array
     {
         $result = '';
         $totalBytes = 0;
@@ -798,7 +771,7 @@ class Lexer
     }
 
     /** Moves internal string cursor position. */
-    private function moveStringCursor(int $positionOffset, int $byteStreamOffset): self
+    protected function moveStringCursor(int $positionOffset, int $byteStreamOffset): self
     {
         $this->position += $positionOffset;
         $this->byteStreamPosition += $byteStreamOffset;

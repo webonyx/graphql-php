@@ -26,8 +26,9 @@ class Value
     /**
      * Coerce the given value to match the given GraphQL Input Type.
      *
-     * Returns either a value which is valid for the provided type,
-     * or a list of encountered coercion errors.
+     * Returns either a value which is valid for the provided type, or a list of encountered coercion errors.
+     * Coercion stops once it has encountered $maxErrors errors.
+     * $maxErrors must be positive.
      *
      * @param mixed $value
      * @param InputType&Type $type
@@ -38,7 +39,7 @@ class Value
      *
      * @phpstan-return CoercedValue|CoercedErrors
      */
-    public static function coerceInputValue($value, InputType $type, ?array $path = null, ?Schema $schema = null): array
+    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors): array
     {
         if ($type instanceof NonNull) {
             if ($value === null) {
@@ -48,7 +49,7 @@ class Value
             }
 
             // @phpstan-ignore-next-line wrapped type is known to be input type after schema validation
-            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema);
+            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors);
         }
 
         if ($value === null) {
@@ -56,9 +57,8 @@ class Value
             return self::ofValue(null);
         }
 
-        // Account for type loader returning a different scalar instance than
-        // the built-in singleton used in field definitions. Resolve the actual
-        // type from the schema to ensure the correct parseValue() is called.
+        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
+        // Resolve the actual type from the schema to ensure the correct parseValue() is called.
         if ($schema !== null && Type::isBuiltInScalar($type)) {
             $schemaType = $schema->getType($type->name);
             assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$type->name}\".");
@@ -86,10 +86,14 @@ class Value
                         $itemType,
                         [...$path ?? [], $index],
                         $schema,
+                        $maxErrors - count($errors),
                     );
 
                     if (isset($coercedItem['errors'])) {
                         $errors = self::add($errors, $coercedItem['errors']);
+                        if (count($errors) >= $maxErrors) {
+                            break;
+                        }
                     } else {
                         $coercedValue[] = $coercedItem['value'];
                     }
@@ -101,7 +105,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema);
+            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
@@ -124,6 +128,10 @@ class Value
         $coercedValue = [];
         $fields = $type->getFields();
         foreach ($fields as $fieldName => $field) {
+            if (count($errors) >= $maxErrors) {
+                return self::ofErrors($errors);
+            }
+
             if (array_key_exists($fieldName, $value)) {
                 $fieldValue = $value[$fieldName];
                 $coercedField = self::coerceInputValue(
@@ -131,6 +139,7 @@ class Value
                     $field->getType(),
                     [...$path ?? [], $fieldName],
                     $schema,
+                    $maxErrors - count($errors),
                 );
 
                 if (isset($coercedField['errors'])) {
@@ -150,6 +159,10 @@ class Value
 
         // Ensure every provided field is defined.
         foreach ($value as $fieldName => $field) {
+            if (count($errors) >= $maxErrors) {
+                return self::ofErrors($errors);
+            }
+
             if (array_key_exists($fieldName, $fields)) {
                 continue;
             }
@@ -170,7 +183,7 @@ class Value
         }
 
         // Validate OneOf constraints if this is a OneOf input type
-        if ($type->isOneOf()) {
+        if ($type->isOneOf() && count($errors) < $maxErrors) {
             $providedFieldCount = count($coercedValue);
             $nullFieldName = null;
 
@@ -229,7 +242,7 @@ class Value
      *
      * @phpstan-return CoercedErrors
      */
-    private static function ofErrors(array $errors): array
+    protected static function ofErrors(array $errors): array
     {
         return ['errors' => $errors, 'value' => null];
     }
@@ -239,7 +252,7 @@ class Value
      *
      * @phpstan-return CoercedValue
      */
-    private static function ofValue($value): array
+    protected static function ofValue($value): array
     {
         return ['errors' => null, 'value' => $value];
     }
@@ -250,7 +263,7 @@ class Value
      *
      * @return array<int, CoercionError>
      */
-    private static function add(array $errors, $errorOrErrors): array
+    protected static function add(array $errors, $errorOrErrors): array
     {
         $moreErrors = is_array($errorOrErrors)
             ? $errorOrErrors

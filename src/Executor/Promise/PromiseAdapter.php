@@ -30,8 +30,8 @@ interface PromiseAdapter
     public function convertThenable($thenable): Promise;
 
     /**
-     * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described
-     * in Promises/A+ specs. Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
+     * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described in Promises/A+ specs.
+     * Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
      *
      * @phpstan-param Promise<covariant TAdopted> $promise
      *
@@ -73,8 +73,7 @@ interface PromiseAdapter
     public function createRejected(\Throwable $reason): Promise;
 
     /**
-     * Given an iterable of promises (or values), returns a promise that is fulfilled when all the
-     * items in the iterable are fulfilled.
+     * Given an iterable of promises (or values), returns a promise that is fulfilled when all the items in the iterable are fulfilled.
      *
      * @param iterable<Promise|mixed> $promisesOrValues
      *

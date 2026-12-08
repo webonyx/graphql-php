@@ -22,6 +22,9 @@ use GraphQL\Utils\Utils;
 
 use function Safe\file_get_contents;
 
+/**
+ * @phpstan-import-type ParserOptions from Parser
+ */
 final class ParserTest extends TestCaseBase
 {
     /** @return iterable<array{0: string, 1: string, 2: string, 3?: list<int>, 4?: list<SourceLocation>}> */
@@ -137,16 +140,19 @@ fragment MissingOn Type
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function expectSyntaxError(string $text, string $message, SourceLocation $location): void
+    /**
+     * @param ParserOptions $options
+     *
+     * @throws \JsonException
+     */
+    private function expectSyntaxError(string $text, string $message, SourceLocation $location, array $options = []): void
     {
-        $this->expectException(SyntaxError::class);
-        $this->expectExceptionMessage($message);
         try {
-            Parser::parse($text);
+            Parser::parse($text, $options);
+            self::fail('Expected a SyntaxError.');
         } catch (SyntaxError $error) {
+            self::assertStringContainsString($message, $error->getMessage());
             self::assertEquals([$location], $error->getLocations());
-
-            throw $error;
         }
     }
 
@@ -491,6 +497,12 @@ GRAPHQL
         Parser::parse($source);
     }
 
+    public function testRejectsFragmentDefinedVariablesWhenExperimentalFragmentVariablesIsFalse(): void
+    {
+        $this->expectException(SyntaxError::class);
+        Parser::parse('fragment a($v: Boolean = false) on t { f(v: $v) }', ['experimentalFragmentVariables' => false]);
+    }
+
     // Describe: parseValue
 
     /** @see it('contains location information that only stringifys start/end') */
@@ -807,6 +819,32 @@ GRAPHQL
         $query = "{ a {$innerSelection} b {$innerSelection} }";
 
         Parser::parse($query, ['recursionLimit' => $limit]);
+        $this->expectNotToPerformAssertions();
+    }
+
+    /** @see it('limit maximum number of tokens') */
+    public function testLimitMaximumNumberOfTokens(): void
+    {
+        Parser::parse('{ foo }', ['maxTokens' => 3]);
+        $this->expectSyntaxError(
+            '{ foo }',
+            'Document contains more than 2 tokens. Parsing aborted.',
+            $this->loc(1, 7),
+            ['maxTokens' => 2]
+        );
+
+        Parser::parse('{ foo(bar: "baz") }', ['maxTokens' => 8]);
+        $this->expectSyntaxError(
+            '{ foo(bar: "baz") }',
+            'Document contains more than 7 tokens. Parsing aborted.',
+            $this->loc(1, 19),
+            ['maxTokens' => 7]
+        );
+    }
+
+    public function testNoTokenLimitByDefault(): void
+    {
+        Parser::parse('{ ' . str_repeat('a ', 10000) . '}');
         $this->expectNotToPerformAssertions();
     }
 }

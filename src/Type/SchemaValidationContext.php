@@ -48,11 +48,11 @@ use GraphQL\Utils\Utils;
 class SchemaValidationContext
 {
     /** @var list<Error> */
-    private array $errors = [];
+    protected array $errors = [];
 
-    private Schema $schema;
+    protected Schema $schema;
 
-    private InputObjectCircularRefs $inputObjectCircularRefs;
+    protected InputObjectCircularRefs $inputObjectCircularRefs;
 
     public function __construct(Schema $schema)
     {
@@ -108,7 +108,7 @@ class SchemaValidationContext
         $this->addError(new Error($message, $nodes));
     }
 
-    private function addError(Error $error): void
+    protected function addError(Error $error): void
     {
         $this->errors[] = $error;
     }
@@ -204,7 +204,7 @@ class SchemaValidationContext
     }
 
     /** @param (Type&NamedType)|Directive|FieldDefinition|EnumValueDefinition|InputObjectField|Argument $object */
-    private function validateName(object $object): void
+    protected function validateName(object $object): void
     {
         // Ensure names are valid, however introspection types opt out.
         $error = Utils::isValidNameError($object->name, $object->astNode);
@@ -219,7 +219,7 @@ class SchemaValidationContext
     }
 
     /** @return array<int, InputValueDefinitionNode> */
-    private function getAllDirectiveArgNodes(Directive $directive, string $argName): array
+    protected function getAllDirectiveArgNodes(Directive $directive, string $argName): array
     {
         $astNode = $directive->astNode;
         if ($astNode === null) {
@@ -237,7 +237,7 @@ class SchemaValidationContext
     }
 
     /** @return NamedTypeNode|ListTypeNode|NonNullTypeNode|null */
-    private function getDirectiveArgTypeNode(Directive $directive, string $argName): ?TypeNode
+    protected function getDirectiveArgTypeNode(Directive $directive, string $argName): ?TypeNode
     {
         $argNode = $this->getAllDirectiveArgNodes($directive, $argName)[0] ?? null;
 
@@ -296,7 +296,7 @@ class SchemaValidationContext
      *
      * @throws InvariantViolation
      */
-    private function validateDirectivesAtLocation(NodeList $directives, string $location): void
+    protected function validateDirectivesAtLocation(NodeList $directives, string $location): void
     {
         /** @var array<string, array<int, DirectiveNode>> $potentiallyDuplicateDirectives */
         $potentiallyDuplicateDirectives = [];
@@ -335,7 +335,7 @@ class SchemaValidationContext
      *
      * @throws InvariantViolation
      */
-    private function validateFields(Type $type): void
+    protected function validateFields(Type $type): void
     {
         $fieldMap = $type->getFields();
 
@@ -412,7 +412,7 @@ class SchemaValidationContext
      *
      * @return list<SchemaDefinitionNode|SchemaExtensionNode>|list<ObjectTypeDefinitionNode|ObjectTypeExtensionNode>|list<InterfaceTypeDefinitionNode|InterfaceTypeExtensionNode>|list<UnionTypeDefinitionNode|UnionTypeExtensionNode>|list< EnumTypeDefinitionNode|EnumTypeExtensionNode>|list<InputObjectTypeDefinitionNode|InputObjectTypeExtensionNode>|list<DirectiveDefinitionNode>
      */
-    private function getAllNodes(object $obj): array
+    protected function getAllNodes(object $obj): array
     {
         $astNode = $obj->astNode;
 
@@ -439,7 +439,7 @@ class SchemaValidationContext
      *
      * @return list<FieldDefinitionNode>
      */
-    private function getAllFieldNodes(Type $type, string $fieldName): array
+    protected function getAllFieldNodes(Type $type, string $fieldName): array
     {
         $allNodes = array_filter([$type->astNode, ...$type->extensionASTNodes]);
 
@@ -461,7 +461,7 @@ class SchemaValidationContext
      *
      * @return NamedTypeNode|ListTypeNode|NonNullTypeNode|null
      */
-    private function getFieldTypeNode(Type $type, string $fieldName): ?TypeNode
+    protected function getFieldTypeNode(Type $type, string $fieldName): ?TypeNode
     {
         $fieldNode = $this->getFieldNode($type, $fieldName);
 
@@ -471,7 +471,7 @@ class SchemaValidationContext
     }
 
     /** @param ObjectType|InterfaceType $type */
-    private function getFieldNode(Type $type, string $fieldName): ?FieldDefinitionNode
+    protected function getFieldNode(Type $type, string $fieldName): ?FieldDefinitionNode
     {
         $nodes = $this->getAllFieldNodes($type, $fieldName);
 
@@ -483,7 +483,7 @@ class SchemaValidationContext
      *
      * @return array<int, InputValueDefinitionNode>
      */
-    private function getAllFieldArgNodes(Type $type, string $fieldName, string $argName): array
+    protected function getAllFieldArgNodes(Type $type, string $fieldName, string $argName): array
     {
         $argNodes = [];
         $fieldNode = $this->getFieldNode($type, $fieldName);
@@ -503,7 +503,7 @@ class SchemaValidationContext
      *
      * @return NamedTypeNode|ListTypeNode|NonNullTypeNode|null
      */
-    private function getFieldArgTypeNode(Type $type, string $fieldName, string $argName): ?TypeNode
+    protected function getFieldArgTypeNode(Type $type, string $fieldName, string $argName): ?TypeNode
     {
         $fieldArgNode = $this->getFieldArgNode($type, $fieldName, $argName);
 
@@ -513,7 +513,7 @@ class SchemaValidationContext
     }
 
     /** @param ObjectType|InterfaceType $type */
-    private function getFieldArgNode(Type $type, string $fieldName, string $argName): ?InputValueDefinitionNode
+    protected function getFieldArgNode(Type $type, string $fieldName, string $argName): ?InputValueDefinitionNode
     {
         $nodes = $this->getAllFieldArgNodes($type, $fieldName, $argName);
 
@@ -525,7 +525,7 @@ class SchemaValidationContext
      *
      * @throws InvariantViolation
      */
-    private function validateInterfaces(ImplementingType $type): void
+    protected function validateInterfaces(ImplementingType $type): void
     {
         $ifaceTypeNames = [];
         foreach ($type->getInterfaces() as $interface) {
@@ -567,7 +567,7 @@ class SchemaValidationContext
      *
      * @return NodeList<DirectiveNode>
      */
-    private function getDirectives(object $object): NodeList
+    protected function getDirectives(object $object): NodeList
     {
         $directives = [];
         /**
@@ -589,7 +589,7 @@ class SchemaValidationContext
      * @param ObjectType|InterfaceType $type
      * @param Type&NamedType $shouldBeInterface
      */
-    private function getImplementsInterfaceNode(ImplementingType $type, NamedType $shouldBeInterface): ?NamedTypeNode
+    protected function getImplementsInterfaceNode(ImplementingType $type, NamedType $shouldBeInterface): ?NamedTypeNode
     {
         $nodes = $this->getAllImplementsInterfaceNodes($type, $shouldBeInterface);
 
@@ -602,7 +602,7 @@ class SchemaValidationContext
      *
      * @return list<NamedTypeNode>
      */
-    private function getAllImplementsInterfaceNodes(ImplementingType $type, NamedType $shouldBeInterface): array
+    protected function getAllImplementsInterfaceNodes(ImplementingType $type, NamedType $shouldBeInterface): array
     {
         $allNodes = array_filter([$type->astNode, ...$type->extensionASTNodes]);
 
@@ -625,7 +625,7 @@ class SchemaValidationContext
      *
      * @throws InvariantViolation
      */
-    private function validateTypeImplementsInterface(ImplementingType $type, InterfaceType $iface): void
+    protected function validateTypeImplementsInterface(ImplementingType $type, InterfaceType $iface): void
     {
         $typeFieldMap = $type->getFields();
         $ifaceFieldMap = $iface->getFields();
@@ -704,7 +704,7 @@ class SchemaValidationContext
     }
 
     /** @param ObjectType|InterfaceType $type */
-    private function validateTypeImplementsAncestors(ImplementingType $type, InterfaceType $iface): void
+    protected function validateTypeImplementsAncestors(ImplementingType $type, InterfaceType $iface): void
     {
         $typeInterfaces = $type->getInterfaces();
         foreach ($iface->getInterfaces() as $transitive) {
@@ -723,7 +723,7 @@ class SchemaValidationContext
     }
 
     /** @throws InvariantViolation */
-    private function validateUnionMembers(UnionType $union): void
+    protected function validateUnionMembers(UnionType $union): void
     {
         $memberTypes = $union->getTypes();
 
@@ -760,7 +760,7 @@ class SchemaValidationContext
     }
 
     /** @return list<NamedTypeNode> */
-    private function getUnionMemberTypeNodes(UnionType $union, string $typeName): array
+    protected function getUnionMemberTypeNodes(UnionType $union, string $typeName): array
     {
         $allNodes = array_filter([$union->astNode, ...$union->extensionASTNodes]);
 
@@ -777,7 +777,7 @@ class SchemaValidationContext
     }
 
     /** @throws InvariantViolation */
-    private function validateEnumValues(EnumType $enumType): void
+    protected function validateEnumValues(EnumType $enumType): void
     {
         $enumValues = $enumType->getValues();
 
@@ -811,7 +811,7 @@ class SchemaValidationContext
     }
 
     /** @throws InvariantViolation */
-    private function validateInputFields(InputObjectType $inputObj): void
+    protected function validateInputFields(InputObjectType $inputObj): void
     {
         $fieldMap = $inputObj->getFields();
 
@@ -851,7 +851,7 @@ class SchemaValidationContext
     }
 
     /** @throws InvariantViolation */
-    private function validateTypeIsSingleton(Type $type, string $path): void
+    protected function validateTypeIsSingleton(Type $type, string $path): void
     {
         $schemaConfig = $this->schema->getConfig();
         if (! isset($schemaConfig->typeLoader)) {
