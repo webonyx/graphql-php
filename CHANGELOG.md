@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.5
+
+### Fixed
+
+- Denial of Service via memory exhaustion from long fragment cycles in `NoFragmentCycles` validation, fixed by counting the spreads it walks and the spreads of each cycle error toward `maxFragmentWork` and abbreviating fragment names in cycle errors after 1000 characters https://github.com/webonyx/graphql-php/security/advisories/GHSA-p6cx-pg5p-h3wc
+
 ## v15.52.4
 
 ### Fixed
