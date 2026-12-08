@@ -236,35 +236,43 @@ $server = new StandardServer([
 To skip validating a query that already passed, cache the result and pass an empty array as validation rules.
 graphql-php does not cache validation results itself, since your application knows cheaper cache keys and when they become stale.
 
-Validation results depend on the schema, the query document and the validation rules.
+Validation results depend on the schema, the query document, the validation rules and the validation options.
 Build the cache key from all of them:
 
-- the query string, or the persisted query ID when it changes whenever its document changes, such as the hashes of automatic persisted queries
-- a version of your schema that covers its code, such as a deployment ID, since custom scalars validate literals in code
-- a version of the configuration of your validation rules
+- the query string, or a persisted query ID that changes with its document, such as an automatic persisted query hash your server verifies
+- a version of your schema that also changes with its PHP code, such as a deployment ID, since custom scalars validate literals in PHP
+- a version of the configuration of your validation rules and validation options such as `maxFragmentWork`
 - the installed version of graphql-php, since rules change between releases
 
-Cache only successful validations, and validate with the same options you execute with.
-Rules that depend on variables or on the request must not be cached.
-Remove the deprecated `QueryComplexity` rule and limit complexity with the `maxQueryComplexity` execution option, which applies even with an empty array of validation rules, as described in [query complexity analysis](security.md#query-complexity-analysis).
+Cache only successful validations.
+Validate with the same options you execute with, since options such as `maxErrors` change the result.
+Pass rules that depend on variables or on the request on every request, instead of an empty array.
+
+Limit complexity with the `maxQueryComplexity` execution option, which applies even with an empty array of validation rules.
+If you configured a limit on the deprecated `QueryComplexity` rule, remove it, as described in [query complexity analysis](security.md#query-complexity-analysis).
 
 The examples use a [PSR-16](https://www.php-fig.org/psr/psr-16) cache as `$cache`:
 
 ```php
 use Composer\InstalledVersions;
+use GraphQL\Error\SyntaxError;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\GraphQL;
 use GraphQL\Language\Parser;
 use GraphQL\Validator\DocumentValidator;
 
 $executionOptions = ['maxQueryComplexity' => 100];
-$cacheKey = 'graphql-validation-' . hash('sha256', implode("\n", [
+$cacheKey = hash('sha256', implode("\n", [
     $schemaVersion,
     $validationRulesVersion,
     InstalledVersions::getVersion('webonyx/graphql-php'),
     $queryString,
 ]));
-$document = Parser::parse($queryString);
+try {
+    $document = Parser::parse($queryString, $executionOptions);
+} catch (SyntaxError $error) {
+    return new ExecutionResult(null, [$error]);
+}
 
 if (! $cache->has($cacheKey)) {
     $errors = DocumentValidator::validate($schema, $document, null, null, $executionOptions);
@@ -292,7 +300,7 @@ $config = ServerConfig::create()
     ->setSchema($schema)
     ->setExecutionOptions($executionOptions)
     ->setValidationRules(static function (OperationParams $params, DocumentNode $document) use ($schema, $schemaVersion, $validationRulesVersion, $cache, $executionOptions): array {
-        $cacheKey = 'graphql-validation-' . hash('sha256', implode("\n", [
+        $cacheKey = hash('sha256', implode("\n", [
             $schemaVersion,
             $validationRulesVersion,
             InstalledVersions::getVersion('webonyx/graphql-php'),
@@ -309,6 +317,7 @@ $config = ServerConfig::create()
             return [];
         }
 
+        // Validates again to report the errors
         return DocumentValidator::allRules();
     });
 ```
