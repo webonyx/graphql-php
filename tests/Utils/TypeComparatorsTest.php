@@ -14,10 +14,7 @@ final class TypeComparatorsTest extends TestCase
 {
     public function testIsEqualTypeWithDifferentInstancesOfSameNamedType(): void
     {
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertTrue(TypeComparators::isEqualType(Type::string(), $customString));
         self::assertTrue(TypeComparators::isEqualType($customString, Type::string()));
@@ -25,10 +22,7 @@ final class TypeComparatorsTest extends TestCase
 
     public function testIsEqualTypeWithWrappedDifferentInstances(): void
     {
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertTrue(TypeComparators::isEqualType(Type::nonNull(Type::string()), Type::nonNull($customString)));
         self::assertTrue(TypeComparators::isEqualType(Type::listOf(Type::string()), Type::listOf($customString)));
@@ -41,10 +35,7 @@ final class TypeComparatorsTest extends TestCase
     public function testIsTypeSubTypeOfWithDifferentInstancesOfSameNamedType(): void
     {
         $schema = $this->createSchemaWithCustomString();
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertTrue(TypeComparators::isTypeSubTypeOf($schema, $customString, Type::string()));
         self::assertTrue(TypeComparators::isTypeSubTypeOf($schema, Type::string(), $customString));
@@ -53,10 +44,7 @@ final class TypeComparatorsTest extends TestCase
     public function testIsTypeSubTypeOfWithWrappedDifferentInstances(): void
     {
         $schema = $this->createSchemaWithCustomString();
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertTrue(TypeComparators::isTypeSubTypeOf($schema, Type::nonNull($customString), Type::string()));
         self::assertTrue(TypeComparators::isTypeSubTypeOf($schema, Type::nonNull($customString), Type::nonNull(Type::string())));
@@ -69,10 +57,7 @@ final class TypeComparatorsTest extends TestCase
 
     public function testIsEqualTypeReturnsFalseForDifferentBuiltInScalars(): void
     {
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertFalse(TypeComparators::isEqualType(Type::string(), Type::int()));
         self::assertFalse(TypeComparators::isEqualType($customString, Type::int()));
@@ -81,10 +66,7 @@ final class TypeComparatorsTest extends TestCase
 
     public function testIsEqualTypeReturnsFalseForDifferentWrapping(): void
     {
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertFalse(TypeComparators::isEqualType(Type::nonNull($customString), Type::string()));
         self::assertFalse(TypeComparators::isEqualType(Type::listOf($customString), Type::string()));
@@ -93,13 +75,19 @@ final class TypeComparatorsTest extends TestCase
     public function testIsTypeSubTypeOfReturnsFalseForDifferentBuiltInScalars(): void
     {
         $schema = $this->createSchemaWithCustomString();
-        $customString = new CustomScalarType([
-            'name' => Type::STRING,
-            'serialize' => static fn ($value) => $value,
-        ]);
+        $customString = self::createCustomString();
 
         self::assertFalse(TypeComparators::isTypeSubTypeOf($schema, $customString, Type::int()));
         self::assertFalse(TypeComparators::isTypeSubTypeOf($schema, Type::int(), $customString));
+    }
+
+    /** @throws InvariantViolation */
+    private static function createCustomString(): CustomScalarType
+    {
+        return new CustomScalarType([
+            'name' => Type::STRING,
+            'serialize' => static fn ($value) => $value,
+        ]);
     }
 
     /** @throws InvariantViolation */
