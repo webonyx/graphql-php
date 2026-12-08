@@ -18,7 +18,7 @@ class NodeList implements \ArrayAccess, \IteratorAggregate, \Countable
      *
      * @phpstan-var array<T|array<string, mixed>>
      */
-    private array $nodes;
+    protected array $nodes;
 
     /**
      * @param array<Node|array> $nodes

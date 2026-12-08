@@ -38,6 +38,7 @@ use GraphQL\Utils\Utils;
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type Path from ResolveInfo
  * @phpstan-import-type ArgsMapper from Executor
+ * @phpstan-import-type ExecutionOptions from Executor
  *
  * @phpstan-type Fields \ArrayObject<string, \ArrayObject<int, FieldNode>>
  */
@@ -93,6 +94,7 @@ class ReferenceExecutor implements ExecutorImplementation
      *
      * @phpstan-param FieldResolver $fieldResolver
      * @phpstan-param ArgsMapper $argsMapper
+     * @phpstan-param ExecutionOptions $options
      *
      * @throws \Exception
      */
@@ -105,7 +107,8 @@ class ReferenceExecutor implements ExecutorImplementation
         array $variableValues,
         ?string $operationName,
         callable $fieldResolver,
-        ?callable $argsMapper = null // TODO make non-optional in next major release
+        ?callable $argsMapper = null, // TODO make non-optional in next major release
+        array $options = []
     ): ExecutorImplementation {
         $exeContext = static::buildExecutionContext(
             $schema,
@@ -117,6 +120,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $fieldResolver,
             $argsMapper ?? Executor::getDefaultArgsMapper(),
             $promiseAdapter,
+            $options,
         );
 
         if (is_array($exeContext)) {
@@ -130,14 +134,14 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Constructs an ExecutionContext object from the arguments passed to execute,
-     * which we will pass throughout the other execution methods.
+     * Constructs an ExecutionContext object from the arguments passed to execute, which we will pass throughout the other execution methods.
      *
      * @param mixed $rootValue
      * @param mixed $contextValue
      * @param array<string, mixed> $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      *
      * @throws \Exception
      *
@@ -152,7 +156,8 @@ class ReferenceExecutor implements ExecutorImplementation
         ?string $operationName,
         callable $fieldResolver,
         callable $argsMapper,
-        PromiseAdapter $promiseAdapter
+        PromiseAdapter $promiseAdapter,
+        array $options = []
     ) {
         /** @var list<Error> $errors */
         $errors = [];
@@ -203,7 +208,8 @@ class ReferenceExecutor implements ExecutorImplementation
             [$coercionErrors, $coercedVariableValues] = Values::getVariableValues(
                 $schema,
                 $operation->variableDefinitions,
-                $rawVariableValues
+                $rawVariableValues,
+                $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;
@@ -229,7 +235,9 @@ class ReferenceExecutor implements ExecutorImplementation
             $errors,
             $fieldResolver,
             $argsMapper,
-            $promiseAdapter
+            $promiseAdapter,
+            $rawVariableValues,
+            $options
         );
     }
 
@@ -239,13 +247,10 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     public function doExecute(): Promise
     {
-        // Return a Promise that will eventually resolve to the data described by
-        // the "Response" section of the GraphQL specification.
+        // Return a Promise that will eventually resolve to the data described by the "Response" section of the GraphQL specification.
         //
-        // If errors are encountered while executing a GraphQL field, only that
-        // field and its descendants will be omitted, and sibling fields will still
-        // be executed. An execution which encounters errors will still result in a
-        // resolved Promise.
+        // If errors are encountered while executing a GraphQL field, only that field and its descendants will be omitted, and sibling fields will still be executed.
+        // An execution which encounters errors will still result in a resolved Promise.
         $data = $this->executeOperation($this->exeContext->operation, $this->exeContext->rootValue);
         $result = $this->buildResponse($data);
 
@@ -295,16 +300,15 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function executeOperation(OperationDefinitionNode $operation, $rootValue)
     {
-        $type = $this->getOperationRootType($this->exeContext->schema, $operation);
-        $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
         $path = [];
         $unaliasedPath = [];
-        // Errors from sub-fields of a NonNull type may propagate to the top level,
-        // at which point we still log the error and null the parent field, which
-        // in this case is the entire response.
+        // Errors from sub-fields of a NonNull type may propagate to the top level.
+        // At that point we still log the error and null the parent field, which in this case is the entire response.
         //
         // Similar to completeValueCatchingError.
         try {
+            $type = $this->getOperationRootType($this->exeContext->schema, $operation);
+            $fields = $this->collectFields($type, $operation->selectionSet, new \ArrayObject(), new \ArrayObject());
             $result = $operation->operation === 'mutation'
                 ? $this->executeFieldsSerially($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue)
                 : $this->executeFields($type, $rootValue, $path, $unaliasedPath, $fields, $this->exeContext->contextValue);
@@ -373,12 +377,10 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Given a selectionSet, adds all fields in that selection to
-     * the passed in map of fields, and returns it at the end.
+     * Given a selectionSet, adds all fields in that selection to the passed in map of fields, and returns it at the end.
      *
-     * CollectFields requires the "runtime type" of an object. For a field which
-     * returns an Interface or Union type, the "runtime type" will be the actual
-     * Object type returned by that field.
+     * CollectFields requires the "runtime type" of an object.
+     * For a field which returns an Interface or Union type, the "runtime type" will be the actual Object type returned by that field.
      *
      * @param \ArrayObject<string, true> $visitedFragmentNames
      *
@@ -454,8 +456,7 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Determines if a field should be included based on the @include and @skip
-     * directives, where @skip has higher precedence than @include.
+     * Determines if a field should be included based on the @include and @skip directives, where @skip has higher precedence than @include.
      *
      * @param FragmentSpreadNode|FieldNode|InlineFragmentNode $node
      *
@@ -583,9 +584,8 @@ class ReferenceExecutor implements ExecutorImplementation
     /**
      * Resolves the field on the given root value.
      *
-     * In particular, this figures out the value that the field returns
-     * by calling its resolve function, then calls completeValue to complete promises,
-     * serialize scalars, or execute the sub-selection-set for objects.
+     * In particular, this figures out the value that the field returns by calling its resolve function.
+     * It then calls completeValue to complete promises, serialize scalars, or execute the sub-selection-set for objects.
      *
      * @param mixed $rootValue
      * @param list<string|int> $path
@@ -625,11 +625,9 @@ class ReferenceExecutor implements ExecutorImplementation
         $unaliasedPath[] = $fieldName;
 
         $returnType = $fieldDef->getType();
-        // The resolve function's optional 3rd argument is a context value that
-        // is provided to every resolve function within an execution. It is commonly
-        // used to represent an authenticated user, or request-specific caches.
-        // The resolve function's optional 4th argument is a collection of
-        // information about the current execution state.
+        // The resolve function's optional 3rd argument is a context value that is provided to every resolve function within an execution.
+        // It is commonly used to represent an authenticated user, or request-specific caches.
+        // The resolve function's optional 4th argument is a collection of information about the current execution state.
         $info = new ResolveInfo(
             $fieldDef,
             $fieldNodes,
@@ -640,7 +638,9 @@ class ReferenceExecutor implements ExecutorImplementation
             $exeContext->rootValue,
             $exeContext->operation,
             $exeContext->variableValues,
-            $unaliasedPath
+            $unaliasedPath,
+            $exeContext->rawVariableValues,
+            $exeContext->resolveInfoOptions
         );
 
         $resolveFn = $fieldDef->resolveFn
@@ -651,8 +651,7 @@ class ReferenceExecutor implements ExecutorImplementation
             ?? $parentType->argsMapper
             ?? $this->exeContext->argsMapper;
 
-        // Get the resolve function, regardless of if its result is normal
-        // or abrupt (error).
+        // Get the resolve function, regardless of if its result is normal or abrupt (error).
         $result = $this->resolveFieldValueOrError(
             $fieldDef,
             $fieldNode,
@@ -677,12 +676,9 @@ class ReferenceExecutor implements ExecutorImplementation
     /**
      * This method looks up the field on the given type definition.
      *
-     * It has special casing for the two introspection fields, __schema
-     * and __typename. __typename is special because it can always be
-     * queried as a field, even in situations where no other fields
-     * are allowed, like on a Union. __schema could get automatically
-     * added to the query type, but that would require mutating type
-     * definitions, which would cause issues.
+     * It has special casing for the two introspection fields, __schema and __typename.
+     * __typename is special because it can always be queried as a field, even in situations where no other fields are allowed, like on a Union.
+     * __schema could get automatically added to the query type, but that would require mutating type definitions, which would cause issues.
      *
      * @throws InvariantViolation
      */
@@ -734,8 +730,7 @@ class ReferenceExecutor implements ExecutorImplementation
         $contextValue
     ) {
         try {
-            // Build a map of arguments from the field.arguments AST, using the
-            // variables scope to fulfill any variable references.
+            // Build a map of arguments from the field.arguments AST, using the variables scope to fulfill any variable references.
             // @phpstan-ignore-next-line generics of SplObjectStorage are not inferred from empty instantiation
             $this->fieldArgsCache[$fieldDef] ??= new \SplObjectStorage();
 
@@ -753,8 +748,7 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * This is a small wrapper around completeValue which detects and logs errors
-     * in the execution context.
+     * This is a small wrapper around completeValue which detects and logs errors in the execution context.
      *
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
@@ -778,8 +772,7 @@ class ReferenceExecutor implements ExecutorImplementation
         $result,
         $contextValue
     ) {
-        // Otherwise, error protection is applied, logging the error and resolving
-        // a null value for this field if one is encountered.
+        // Otherwise, error protection is applied, logging the error and resolving a null value for this field if one is encountered.
         try {
             $promise = $this->getPromise($result);
             if ($promise !== null) {
@@ -820,37 +813,28 @@ class ReferenceExecutor implements ExecutorImplementation
             $unaliasedPath
         );
 
-        // If the field type is non-nullable, then it is resolved without any
-        // protection from errors, however it still properly locates the error.
+        // If the field type is non-nullable, then it is resolved without any protection from errors, however it still properly locates the error.
         if ($returnType instanceof NonNull) {
             throw $error;
         }
 
-        // Otherwise, error protection is applied, logging the error and resolving
-        // a null value for this field if one is encountered.
+        // Otherwise, error protection is applied, logging the error and resolving a null value for this field if one is encountered.
         $this->exeContext->addError($error);
     }
 
     /**
-     * Implements the instructions for completeValue as defined in the
-     * "Field entries" section of the spec.
+     * Implements the instructions for completeValue as defined in the "Field entries" section of the spec.
      *
-     * If the field type is Non-Null, then this recursively completes the value
-     * for the inner type. It throws a field error if that completion returns null,
-     * as per the "Nullability" section of the spec.
+     * If the field type is Non-Null, then this recursively completes the value for the inner type.
+     * It throws a field error if that completion returns null, as per the "Nullability" section of the spec.
      *
-     * If the field type is a List, then this recursively completes the value
-     * for the inner type on each item in the list.
+     * If the field type is a List, then this recursively completes the value for the inner type on each item in the list.
      *
-     * If the field type is a Scalar or Enum, ensures the completed value is a legal
-     * value of the type by calling the `serialize` method of GraphQL type
-     * definition.
+     * If the field type is a Scalar or Enum, ensures the completed value is a legal value of the type by calling the `serialize` method of GraphQL type definition.
      *
-     * If the field is an abstract type, determine the runtime type of the value
-     * and then complete based on that type.
+     * If the field is an abstract type, determine the runtime type of the value and then complete based on that type.
      *
-     * Otherwise, the field type expects a sub-selection set, and will complete the
-     * value by evaluating all sub-selections.
+     * Otherwise, the field type expects a sub-selection set, and will complete the value by evaluating all sub-selections.
      *
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
@@ -877,8 +861,7 @@ class ReferenceExecutor implements ExecutorImplementation
             throw $result;
         }
 
-        // If field type is NonNull, complete for inner type, and throw field error
-        // if result is null.
+        // If field type is NonNull, complete for inner type, and throw field error if result is null.
         if ($returnType instanceof NonNull) {
             $completed = $this->completeValue(
                 $returnType->getWrappedType(),
@@ -913,8 +896,7 @@ class ReferenceExecutor implements ExecutorImplementation
 
         assert($returnType instanceof NamedType, 'Wrapping types should return early');
 
-        // Account for invalid schema definition when typeLoader returns different
-        // instance than `resolveType` or $field->getType() or $arg->getType()
+        // Account for invalid schema definition when typeLoader returns different instance than `resolveType` or $field->getType() or $arg->getType()
         assert(
             $returnType === $this->exeContext->schema->getType($returnType->name)
             || Type::isBuiltInScalar($returnType),
@@ -952,8 +934,7 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Only returns the value if it acts like a Promise, i.e. has a "then" function,
-     * otherwise returns null.
+     * Only returns the value if it acts like a Promise, i.e. has a "then" function, otherwise returns null.
      *
      * @param mixed $value
      */
@@ -972,11 +953,9 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Similar to array_reduce(), however the reducing callback may return
-     * a Promise, in which case reduction will continue after each promise resolves.
+     * Similar to array_reduce(), however the reducing callback may return a Promise, in which case reduction will continue after each promise resolves.
      *
-     * If the callback does not return a Promise, then this function will also not
-     * return a Promise.
+     * If the callback does not return a Promise, then this function will also not return a Promise.
      *
      * @param array<mixed> $values
      * @param Promise|mixed|null $initialValue
@@ -1069,8 +1048,7 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Complete a value of an abstract type by determining the runtime object type
-     * of that value, then complete the value for that type.
+     * Complete a value of an abstract type by determining the runtime object type of that value, then complete the value for that type.
      *
      * @param AbstractType&Type $returnType
      * @param \ArrayObject<int, FieldNode> $fieldNodes
@@ -1140,14 +1118,11 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * If a resolveType function is not given, then a default resolve behavior is
-     * used which attempts two strategies:.
+     * If a resolveType function is not given, then a default resolve behavior is used which attempts two strategies:.
      *
-     * First, See if the provided value has a `__typename` field defined, if so, use
-     * that value as name of the resolved type.
+     * First, See if the provided value has a `__typename` field defined, if so, use that value as name of the resolved type.
      *
-     * Otherwise, test each possible type for the abstract type by calling
-     * isTypeOf for the object being coerced, returning the first type that matches.
+     * Otherwise, test each possible type for the abstract type by calling isTypeOf for the object being coerced, returning the first type that matches.
      *
      * @param mixed|null $value
      * @param mixed|null $contextValue
@@ -1228,9 +1203,8 @@ class ReferenceExecutor implements ExecutorImplementation
         $result,
         $contextValue
     ) {
-        // If there is an isTypeOf predicate function, call it with the
-        // current result. If isTypeOf returns false, then raise an error rather
-        // than continuing execution.
+        // If there is an isTypeOf predicate function, call it with the current result.
+        // If isTypeOf returns false, then raise an error rather than continuing execution.
         $isTypeOf = $returnType->isTypeOf($result, $contextValue, $info);
         if ($isTypeOf !== null) {
             $promise = $this->getPromise($isTypeOf);
@@ -1317,9 +1291,8 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * A memoized collection of relevant subfields with regard to the return
-     * type. Memoizing ensures the subfields are not repeatedly calculated, which
-     * saves overhead when resolving lists of values.
+     * A memoized collection of relevant subfields with regard to the return type.
+     * Memoizing ensures the subfields are not repeatedly calculated, which saves overhead when resolving lists of values.
      *
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      *
@@ -1399,9 +1372,8 @@ class ReferenceExecutor implements ExecutorImplementation
             return static::fixResultsIfEmptyArray($results);
         }
 
-        // Otherwise, results is a map from field name to the result of resolving that
-        // field, which is possibly a promise. Return a promise that will return this
-        // same map, but with any promises replaced with the values they resolved to.
+        // Otherwise, results is a map from field name to the result of resolving that field, which is possibly a promise.
+        // Return a promise that will return this same map, but with any promises replaced with the values they resolved to.
         return $this->promiseForAssocArray($results);
     }
 
@@ -1424,8 +1396,7 @@ class ReferenceExecutor implements ExecutorImplementation
     }
 
     /**
-     * Transform an associative array with Promises to a Promise which resolves to an
-     * associative array where all Promises were resolved.
+     * Transform an associative array with Promises to a Promise which resolves to an associative array where all Promises were resolved.
      *
      * @param array<string, Promise|mixed> $assoc
      */
@@ -1490,7 +1461,7 @@ class ReferenceExecutor implements ExecutorImplementation
      *
      * @return mixed
      */
-    private function maybeScopeContext($contextValue)
+    protected function maybeScopeContext($contextValue)
     {
         if ($contextValue instanceof ScopedContext) {
             return $contextValue->clone();

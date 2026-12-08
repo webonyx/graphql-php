@@ -4,11 +4,13 @@ namespace GraphQL;
 
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Executor\Complexity;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Executor\Promise\PromiseAdapter;
+use GraphQL\Executor\Values;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Source;
@@ -27,6 +29,25 @@ use GraphQL\Validator\Rules\ValidationRule;
  * @phpstan-import-type ArgsMapper from Executor
  * @phpstan-import-type FieldResolver from Executor
  *
+ * @phpstan-type RequestOptions array{
+ *   noLocation?: bool,
+ *   allowLegacySDLEmptyFields?: bool,
+ *   allowLegacySDLImplementsInterfaces?: bool,
+ *   experimentalFragmentVariables?: bool,
+ *   recursionLimit?: int<0, max>,
+ *   maxTokens?: int<1, max>|null,
+ *   maxErrors?: int,
+ *   maxFragmentWork?: int,
+ *   maxFieldComparisonWork?: int,
+ *   maxFieldConflicts?: int,
+ *   maxCoercionErrors?: int,
+ *   maxLookAheadFields?: int,
+ *   maxQueryComplexity?: int,
+ * }
+ *
+ * Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+ * Each step reads its own keys, so the steps must not share a key name.
+ *
  * @see \GraphQL\Tests\GraphQLTest
  */
 class GraphQL
@@ -34,9 +55,7 @@ class GraphQL
     /**
      * Executes graphql query.
      *
-     * More sophisticated GraphQL servers, such as those which persist queries,
-     * may wish to separate the validation and execution phases to a static time
-     * tooling step, and a server runtime step.
+     * More sophisticated GraphQL servers, such as those which persist queries, may wish to separate the validation and execution phases to a static time tooling step, and a server runtime step.
      *
      * Available options:
      *
@@ -45,37 +64,35 @@ class GraphQL
      * source:
      *    A GraphQL language formatted string representing the requested operation.
      * rootValue:
-     *    The value provided as the first argument to resolver functions on the top
-     *    level type (e.g. the query object type).
+     *    The value provided as the first argument to resolver functions on the top level type (e.g. the query object type).
      * contextValue:
-     *    The context value is provided as an argument to resolver functions after
-     *    field arguments. It is used to pass shared information useful at any point
-     *    during executing this query, for example the currently logged in user and
-     *    connections to databases or other services.
-     *    If the passed object implements the `ScopedContext` interface,
-     *    its `clone()` method will be called before passing the context down to a field.
+     *    The context value is provided as an argument to resolver functions after field arguments.
+     *    It is used to pass shared information useful at any point during executing this query, for example the currently logged in user and connections to databases or other services.
+     *    If the passed object implements the `ScopedContext` interface, its `clone()` method will be called before passing the context down to a field.
      *    This allows passing information to child fields in the query tree without affecting sibling or parent fields.
      * variableValues:
-     *    A mapping of variable name to runtime value to use for all variables
-     *    defined in the requestString.
+     *    A mapping of variable name to runtime value to use for all variables defined in the requestString.
      * operationName:
-     *    The name of the operation to use if requestString contains multiple
-     *    possible operations. Can be omitted if requestString contains only
-     *    one operation.
+     *    The name of the operation to use if requestString contains multiple possible operations.
+     *    Can be omitted if requestString contains only one operation.
      * fieldResolver:
      *    A resolver function to use when one is not provided by the schema.
-     *    If not provided, the default field resolver is used (which looks for a
-     *    value on the source value with the field's name).
+     *    If not provided, the default field resolver is used (which looks for a value on the source value with the field's name).
      * validationRules:
-     *    A set of rules for query validation step. Default value is all available rules.
-     *    Empty array would allow to skip query validation (may be convenient for persisted
-     *    queries which are validated before persisting and assumed valid during execution)
+     *    A set of rules for query validation step.
+     *    Default value is all available rules.
+     *    Empty array would allow to skip query validation.
+     *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
+     * executionOptions:
+     *    Options for parsing, validation and execution, see RequestOptions.
      *
      * @param string|DocumentNode $source
      * @param mixed $rootValue
      * @param mixed $contextValue
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules
+     *
+     * @phpstan-param RequestOptions $executionOptions
      *
      * @api
      *
@@ -90,7 +107,8 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        array $executionOptions = []
     ): ExecutionResult {
         $promiseAdapter = new SyncPromiseAdapter();
 
@@ -103,7 +121,8 @@ class GraphQL
             $variableValues,
             $operationName,
             $fieldResolver,
-            $validationRules
+            $validationRules,
+            $executionOptions
         );
 
         return $promiseAdapter->wait($promise);
@@ -119,6 +138,8 @@ class GraphQL
      * @param array<string, mixed>|null $variableValues
      * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
      *
+     * @phpstan-param RequestOptions $executionOptions
+     *
      * @api
      *
      * @throws \Exception
@@ -132,32 +153,59 @@ class GraphQL
         ?array $variableValues = null,
         ?string $operationName = null,
         ?callable $fieldResolver = null,
-        ?array $validationRules = null
+        ?array $validationRules = null,
+        array $executionOptions = []
     ): Promise {
         try {
             $documentNode = $source instanceof DocumentNode
                 ? $source
-                : Parser::parse(new Source($source, 'GraphQL'));
+                : Parser::parse(new Source($source, 'GraphQL'), $executionOptions);
 
-            if ($validationRules === null) {
-                $queryComplexity = DocumentValidator::getRule(QueryComplexity::class);
-                assert($queryComplexity instanceof QueryComplexity, 'should not register a different rule for QueryComplexity');
+            $rules = $validationRules ?? DocumentValidator::allRules();
+            $complexityRules = [];
+            $hasComplexitySubclass = false;
+            foreach ($rules as $key => $rule) {
+                if (! $rule instanceof QueryComplexity) {
+                    continue;
+                }
 
-                $queryComplexity->setRawVariableValues($variableValues);
-            } else {
-                foreach ($validationRules as $rule) {
-                    if ($rule instanceof QueryComplexity) {
-                        $rule->setRawVariableValues($variableValues);
-                    }
+                // Subclasses keep their overrides by staying in validation
+                if (get_class($rule) === QueryComplexity::class && $rule->getMaxQueryComplexity() !== QueryComplexity::DISABLED) {
+                    $complexityRules[] = $rule;
+                    unset($rules[$key]);
+                } else {
+                    $hasComplexitySubclass = $hasComplexitySubclass || $rule->getMaxQueryComplexity() !== QueryComplexity::DISABLED;
+                    $rule->setRawVariableValues($variableValues);
+                    $rule->setMaxCoercionErrors($executionOptions['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS);
                 }
             }
 
-            $validationErrors = DocumentValidator::validate($schema, $documentNode, $validationRules);
+            $maxQueryComplexity = self::maxQueryComplexity($complexityRules, $hasComplexitySubclass, $executionOptions);
+            self::recordComplexity($complexityRules, 0);
+
+            $validationErrors = DocumentValidator::validate($schema, $documentNode, $rules, null, $executionOptions);
 
             if ($validationErrors !== []) {
                 return $promiseAdapter->createFulfilled(
                     new ExecutionResult(null, $validationErrors)
                 );
+            }
+
+            if ($maxQueryComplexity !== 0) {
+                [$complexityErrors, $complexity] = Complexity::calculate(
+                    $schema,
+                    $documentNode,
+                    $variableValues,
+                    $operationName,
+                    ['maxQueryComplexity' => $maxQueryComplexity] + $executionOptions
+                );
+                self::recordComplexity($complexityRules, $complexity);
+
+                if ($complexityErrors !== []) {
+                    return $promiseAdapter->createFulfilled(
+                        new ExecutionResult(null, $complexityErrors)
+                    );
+                }
             }
 
             return Executor::promiseToExecute(
@@ -168,12 +216,58 @@ class GraphQL
                 $context,
                 $variableValues,
                 $operationName,
-                $fieldResolver
+                $fieldResolver,
+                null,
+                $executionOptions
             );
         } catch (Error $e) {
             return $promiseAdapter->createFulfilled(
                 new ExecutionResult(null, [$e])
             );
+        }
+    }
+
+    /**
+     * @param list<QueryComplexity> $complexityRules
+     *
+     * @phpstan-param RequestOptions $executionOptions
+     *
+     * @throws InvariantViolation
+     */
+    protected static function maxQueryComplexity(array $complexityRules, bool $hasComplexitySubclass, array $executionOptions): int
+    {
+        $optionLimit = $executionOptions['maxQueryComplexity'] ?? 0;
+        if (
+            $optionLimit !== 0
+            && ($complexityRules !== [] || $hasComplexitySubclass)
+        ) {
+            throw new InvariantViolation('Limit query complexity either with the maxQueryComplexity execution option or with the QueryComplexity validation rule, not both.');
+        }
+
+        if ($complexityRules === []) {
+            return $optionLimit;
+        }
+
+        return min(array_map(static fn (QueryComplexity $rule): int => $rule->getMaxQueryComplexity(), $complexityRules));
+    }
+
+    /**
+     * TODO remove with the QueryComplexity rule in v16.
+     *
+     * @param list<QueryComplexity> $complexityRules
+     */
+    protected static function recordComplexity(array $complexityRules, int $complexity): void
+    {
+        if ($complexityRules === []) {
+            return;
+        }
+
+        $record = \Closure::bind(static function (QueryComplexity $rule) use ($complexity): void {
+            $rule->queryComplexity = $complexity;
+        }, null, QueryComplexity::class);
+
+        foreach ($complexityRules as $rule) {
+            $record($rule);
         }
     }
 

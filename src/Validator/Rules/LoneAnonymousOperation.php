@@ -10,8 +10,7 @@ use GraphQL\Validator\QueryValidationContext;
 /**
  * Lone anonymous operation.
  *
- * A GraphQL document is only valid if when it contains an anonymous operation
- * (the query shorthand) that it contains only that one operation definition.
+ * A GraphQL document is only valid if when it contains an anonymous operation (the query shorthand) that it contains only that one operation definition.
  */
 class LoneAnonymousOperation extends ValidationRule
 {

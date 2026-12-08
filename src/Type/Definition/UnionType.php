@@ -40,14 +40,14 @@ class UnionType extends Type implements AbstractType, OutputType, CompositeType,
      *
      * @var array<int, ObjectType>
      */
-    private array $types;
+    protected array $types;
 
     /**
      * Lazily initialized.
      *
      * @var array<string, bool>
      */
-    private array $possibleTypeNames;
+    protected array $possibleTypeNames;
 
     /**
      * @phpstan-param UnionConfig $config

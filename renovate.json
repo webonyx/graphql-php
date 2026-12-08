@@ -7,6 +7,11 @@
   "rangeStrategy": "replace",
   "packageRules": [
     {
+      "matchFileNames": ["benchmarks/Dockerfile"],
+      "matchPackageNames": ["php"],
+      "schedule": ["before 4am on the first day of the month"]
+    },
+    {
       "matchPackageNames": ["/phpstan/"],
       "groupName": "phpstan packages",
       "groupSlug": "phpstan",
@@ -18,6 +23,12 @@
     {
       "matchPackageNames": ["phpstan/extension-installer"],
       "rangeStrategy": "replace"
+    },
+    {
+      "description": "PHPUnit 12+ requires PHP 8.3, upgrade with the next major release",
+      "matchPackageNames": ["phpunit/phpunit"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "matchPackageNames": ["friendsofphp/php-cs-fixer", "mll-lab/php-cs-fixer-config"],

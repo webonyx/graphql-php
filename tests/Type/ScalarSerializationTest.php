@@ -51,8 +51,7 @@ final class ScalarSerializationTest extends TestCase
      */
     public function testSerializesOutputAsIntErrors($value, string $expectedError): void
     {
-        // The GraphQL specification does not allow serializing non-integer values
-        // as Int to avoid accidental data loss.
+        // The GraphQL specification does not allow serializing non-integer values as Int to avoid accidental data loss.
         $intType = Type::int();
 
         $this->expectException(SerializationError::class);

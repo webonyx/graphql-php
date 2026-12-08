@@ -19,8 +19,7 @@ use GraphQL\Validator\ValidationContext;
 /**
  * Provided required arguments on directives.
  *
- * A directive is only valid if all required (non-null without a
- * default value) field arguments have been provided.
+ * A directive is only valid if all required (non-null without a default value) field arguments have been provided.
  *
  * @phpstan-import-type VisitorArray from Visitor
  */

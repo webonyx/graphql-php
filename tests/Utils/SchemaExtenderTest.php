@@ -96,8 +96,7 @@ final class SchemaExtenderTest extends TestCaseBase
     }
 
     /**
-     * graphql-js uses printASTNode() everywhere, but our Schema doesn't have astNode property,
-     * hence this helper method that calls getAstNode() instead.
+     * graphql-js uses printASTNode() everywhere, but our Schema doesn't have astNode property, hence this helper method that calls getAstNode() instead.
      *
      * @throws \JsonException
      */
@@ -484,10 +483,7 @@ GRAPHQL,
         );
     }
 
-    /**
-     * Verifies that overriding @specifiedBy with a custom directive (no url arg)
-     * and using it in an extension does not throw.
-     */
+    /** Verifies that overriding @specifiedBy with a custom directive (no url arg) and using it in an extension does not throw. */
     public function testExtendsScalarsWithCustomSpecifiedByOverrideShouldNotThrow(): void
     {
         $schema = BuildSchema::build('
@@ -1834,6 +1830,34 @@ GRAPHQL,
         self::assertInstanceOf(Directive::class, $extendedDirective);
 
         self::assertTrue($extendedDirective->isRepeatable);
+    }
+
+    public function testCustomConfigIsTransferred(): void
+    {
+        $fieldConfigDecorator = static function (array $fieldConfig): array {
+            $fieldConfig['customAttr'] = true;
+
+            /** @var UnnamedFieldDefinitionConfig $fieldConfig */
+            return $fieldConfig;
+        };
+        $schema = BuildSchema::build(/** @lang GraphQL */ '
+            type Test {
+                field1: String!
+            }
+        ', null, [], $fieldConfigDecorator);
+
+        $type = $schema->getType('Test');
+        self::assertInstanceOf(ObjectType::class, $type);
+        $field1 = $type->getField('field1');
+        self::assertArrayHasKey('customAttr', $field1->config);
+
+        $extendedSchema = SchemaExtender::extend($schema, Parser::parse(/** @lang GraphQL */ 'extend type Test { field2: String! }'), [], null, $fieldConfigDecorator);
+        $type = $extendedSchema->getType('Test');
+        self::assertInstanceOf(ObjectType::class, $type);
+        $field1 = $type->getField('field1');
+        self::assertArrayHasKey('customAttr', $field1->config);
+        $field2 = $type->getField('field2');
+        self::assertArrayHasKey('customAttr', $field2->config);
     }
 
     public function testSupportsTypeConfigDecorator(): void

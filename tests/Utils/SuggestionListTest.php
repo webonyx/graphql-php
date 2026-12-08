@@ -99,14 +99,35 @@ final class SuggestionListTest extends TestCase
             ['abc', 'ab', 'a'],
             Utils::suggestionList('abc', ['a', 'ab', 'abc']),
         );
+        self::assertSame(
+            ['GraphQL', 'graphics'],
+            Utils::suggestionList('GraphQl', ['graphics', 'SQL', 'GraphQL', 'quarks', 'mark']),
+        );
     }
 
-    /** @see it('Returns options with the same lexical distance sorted lexicographically') */
-    public function testReturnsOptionsWithTheSameLexicalDistanceSortedLexicographically(): void
+    /** @see it('Returns options with the same lexical distance sorted naturally') */
+    public function testReturnsOptionsWithTheSameLexicalDistanceSortedNaturally(): void
     {
         self::assertSame(
             ['ax', 'ay', 'az'],
             Utils::suggestionList('a', ['az', 'ax', 'ay']),
+        );
+        self::assertSame(
+            ['foo', 'moo', 'zoo'],
+            Utils::suggestionList('boo', ['moo', 'foo', 'zoo']),
+        );
+        self::assertSame(
+            ['a1', 'a2', 'a12'],
+            Utils::suggestionList('abc', ['a1', 'a12', 'a2']),
+        );
+    }
+
+    /** @see it('Returns options sorted first by lexical distance then naturally') */
+    public function testReturnsOptionsSortedFirstByLexicalDistanceThenNaturally(): void
+    {
+        self::assertSame(
+            ['customer', 'stomer', 'some', 'store'],
+            Utils::suggestionList('csutomer', ['store', 'customer', 'stomer', 'some', 'more']),
         );
     }
 
@@ -116,5 +137,49 @@ final class SuggestionListTest extends TestCase
             ['12', '13', '14'],
             Utils::suggestionList('1', ['12', '13', '14']),
         );
+    }
+
+    public function testMeasuresThresholdInCharactersUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                ['abcxyz'],
+                Utils::suggestionList('abcdef', ['abcxyz']),
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testMeasuresDistanceInCharactersUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                [],
+                Utils::suggestionList('abcd', ['cdab']),
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testUsesBoundedMemoryForOversizedInput(): void
+    {
+        if (! function_exists('memory_reset_peak_usage')) {
+            self::markTestSkipped('Needs memory_reset_peak_usage() from PHP 8.2.');
+        }
+
+        $input = str_repeat("\u{00e9}", 1_000_000);
+        $memoryBefore = memory_get_usage();
+        memory_reset_peak_usage();
+
+        self::assertSame([], Utils::suggestionList($input, ['RED', 'GREEN']));
+        self::assertLessThan(10_000_000, memory_get_peak_usage() - $memoryBefore);
     }
 }

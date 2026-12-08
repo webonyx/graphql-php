@@ -8,24 +8,18 @@ use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Visitor;
 use GraphQL\Type\Introspection;
+use Tally\Attribute\Before;
+use Tally\Attribute\Expected;
+use Tally\Attribute\Warmup;
 
-/**
- * @BeforeMethods({"setUp"})
- *
- * @OutputTimeUnit("milliseconds", precision=3)
- *
- * @Warmup(2)
- *
- * @Revs(100)
- *
- * @Iterations(5)
- */
+#[Warmup(1)]
 class VisitorBench
 {
     private DocumentNode $introspectionAST;
 
     private DocumentNode $nestedAST;
 
+    #[Before]
     public function setUp(): void
     {
         $this->introspectionAST = Parser::parse(Introspection::getIntrospectionQuery());
@@ -58,6 +52,7 @@ class VisitorBench
         ');
     }
 
+    #[Expected(instructions: '2.417M', cycles: '2.507M', memory: '12.99KiB')]
     public function benchVisitIntrospectionWithEnterLeave(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -66,6 +61,7 @@ class VisitorBench
         ]);
     }
 
+    #[Expected(instructions: '2.354M', cycles: '2.455M', memory: '14.09KiB')]
     public function benchVisitIntrospectionWithKindMap(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -84,6 +80,7 @@ class VisitorBench
         ]);
     }
 
+    #[Expected(instructions: '2.209M', cycles: '2.296M', memory: '12.99KiB')]
     public function benchVisitIntrospectionWithKindCallable(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -93,6 +90,7 @@ class VisitorBench
         ]);
     }
 
+    #[Expected(instructions: '2.378M', cycles: '2.482M', memory: '13.73KiB')]
     public function benchVisitIntrospectionWithEnterLeaveMap(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -107,6 +105,7 @@ class VisitorBench
         ]);
     }
 
+    #[Expected(instructions: '550.9K', cycles: '576.3K', memory: '9.688KiB')]
     public function benchVisitNestedWithEnterLeave(): void
     {
         Visitor::visit($this->nestedAST, [

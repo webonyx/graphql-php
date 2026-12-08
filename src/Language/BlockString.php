@@ -10,8 +10,7 @@ use GraphQL\Utils\Utils;
 class BlockString
 {
     /**
-     * Produces the value of a block string from its parsed raw value, similar to
-     * CoffeeScript's block string, Python's docstring trim or Ruby's strip_heredoc.
+     * Produces the value of a block string from its parsed raw value, similar to CoffeeScript's block string, Python's docstring trim or Ruby's strip_heredoc.
      *
      * This implements the GraphQL spec's BlockStringValue() static algorithm.
      */
@@ -25,7 +24,7 @@ class BlockString
 
         if ($commonIndent > 0) {
             for ($i = 1; $i < $linesLength; ++$i) {
-                $lines[$i] = mb_substr($lines[$i], $commonIndent);
+                $lines[$i] = mb_substr($lines[$i], $commonIndent, null, 'UTF-8');
             }
         }
 
@@ -44,63 +43,36 @@ class BlockString
         return implode("\n", array_slice($lines, $startLine, $endLine - $startLine));
     }
 
-    private static function isBlank(string $str): bool
+    protected static function isBlank(string $str): bool
     {
-        $strLength = mb_strlen($str);
-        for ($i = 0; $i < $strLength; ++$i) {
-            if ($str[$i] !== ' ' && $str[$i] !== "\t") {
-                return false;
-            }
-        }
-
-        return true;
+        return strspn($str, " \t") === strlen($str);
     }
 
+    /** Indentation is ASCII, so counting bytes equals counting characters. */
     public static function getIndentation(string $value): int
     {
-        $isFirstLine = true;
-        $isEmptyLine = true;
-        $indent = 0;
         $commonIndent = null;
-        $valueLength = mb_strlen($value);
+        $valueLength = strlen($value);
+        $offset = strcspn($value, "\r\n");
 
-        for ($i = 0; $i < $valueLength; ++$i) {
-            switch (Utils::charCodeAt($value, $i)) {
-                case 13: //  \r
-                    if (Utils::charCodeAt($value, $i + 1) === 10) {
-                        ++$i; // skip \r\n as one symbol
-                    }
-                    // falls through
-                    // no break
-                case 10: //  \n
-                    $isFirstLine = false;
-                    $isEmptyLine = true;
-                    $indent = 0;
-                    break;
-                case 9: //   \t
-                case 32: //  <space>
-                    ++$indent;
-                    break;
-                default:
-                    if (
-                        $isEmptyLine
-                        && ! $isFirstLine
-                        && ($commonIndent === null || $indent < $commonIndent)
-                    ) {
-                        $commonIndent = $indent;
-                    }
+        while ($offset < $valueLength) {
+            ++$offset;
 
-                    $isEmptyLine = false;
+            $indent = strspn($value, " \t", $offset);
+            $lineLength = strcspn($value, "\r\n", $offset);
+            if ($indent < $lineLength && ($commonIndent === null || $indent < $commonIndent)) {
+                $commonIndent = $indent;
             }
+
+            $offset += $lineLength;
         }
 
         return $commonIndent ?? 0;
     }
 
     /**
-     * Print a block string in the indented block form by adding a leading and
-     * trailing blank line. However, if a block string starts with whitespace and is
-     * a single-line, adding a leading blank line would strip that whitespace.
+     * Print a block string in the indented block form by adding a leading and trailing blank line.
+     * However, if a block string starts with whitespace and is a single-line, adding a leading blank line would strip that whitespace.
      */
     public static function print(string $value, bool $minimize = false): string
     {
@@ -134,9 +106,8 @@ class BlockString
         $printAsMultipleLines = ! $minimize
             && (
                 ! $isSingleLine
-                || mb_strlen($value) > 70
+                || mb_strlen($value, 'UTF-8') > 70
                 || $forceTrailingNewline
-                || $forceLeadingNewLine
                 || $hasTrailingTripleQuotes
             );
 

@@ -1,18 +1,9 @@
 .idea
 vendor
-benchmarks/results
-.php-cs-fixer.cache
-.phpbench
+benchmarks/tally-results
+php-cs-fixer/.cache
 .phpunit.result.cache
 composer.lock
+!benchmarks/composer.lock
 composer.phar
 phpstan.neon
-
-# lnai
-.ai/.lnai-manifest.json
-
-# lnai-generated
-.claude/CLAUDE.md
-.claude/settings.json
-AGENTS.md
-# end lnai-generated

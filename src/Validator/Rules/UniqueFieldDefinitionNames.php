@@ -88,7 +88,7 @@ class UniqueFieldDefinitionNames extends ValidationRule
     }
 
     /** @throws InvariantViolation */
-    private static function hasField(?NamedType $type, string $fieldName): bool
+    protected static function hasField(?NamedType $type, string $fieldName): bool
     {
         if ($type instanceof ObjectType || $type instanceof InterfaceType || $type instanceof InputObjectType) {
             return $type->hasField($fieldName);
