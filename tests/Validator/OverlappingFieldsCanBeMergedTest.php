@@ -2,8 +2,10 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\Node;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Printer;
@@ -1475,6 +1477,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
             public function cachedCount(): int
             {
                 return count($this->cachedFieldsAndFragmentNames)
+                    + count($this->cachedFragmentFieldsAndFragmentNames)
                     + count($this->selectionSetFingerprints)
                     + count($this->printedValues)
                     + count($this->sameFieldArguments);
@@ -1865,6 +1868,34 @@ second line""" })
         // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
         self::assertCount(1, $errors);
         self::assertSame($printedDocument, Printer::doPrint($document));
+    }
+
+    /** @see it('keeps field definitions separate when a selection set is shared between types') */
+    public function testKeepsFieldDefinitionsSeparateWhenASelectionSetIsSharedBetweenTypes(): void
+    {
+        $schema = BuildSchema::build('
+          type Query { node: Union }
+          union Union = First | Second
+          type First { value: Int }
+          type Second { value: String }
+        ');
+        $document = Parser::parse('
+          { node { ...First ...Second } }
+          fragment First on First { value }
+          fragment Second on Second { value }
+        ');
+        $first = $document->definitions[1];
+        $second = $document->definitions[2];
+        self::assertInstanceOf(FragmentDefinitionNode::class, $first);
+        self::assertInstanceOf(FragmentDefinitionNode::class, $second);
+        $second->selectionSet = $first->selectionSet;
+
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame(
+            [OverlappingFieldsCanBeMerged::fieldsConflictMessage('value', 'they return conflicting types Int and String')],
+            array_map(static fn (Error $error): string => $error->getMessage(), $errors)
+        );
     }
 
     /**

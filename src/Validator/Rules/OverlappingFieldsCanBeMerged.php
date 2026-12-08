@@ -45,12 +45,16 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     protected PairSet $comparedFragmentPairs;
 
     /**
-     * A cache for the "field map" and list of fragment names found in any given selection set.
+     * A cache for the "field map" and list of fragment names found in any given selection set, by parent type id.
      * Selection sets may be asked for this information multiple times, so this improves the performance of this validator.
+     * A programmatically built document can share a selection set between types.
      *
-     * @phpstan-var \SplObjectStorage<SelectionSetNode, array{FieldMap, array<int, string>}>
+     * @phpstan-var array<int, \SplObjectStorage<SelectionSetNode, array{FieldMap, array<int, string>}>>
      */
-    protected \SplObjectStorage $cachedFieldsAndFragmentNames;
+    protected array $cachedFieldsAndFragmentNames;
+
+    /** @phpstan-var \SplObjectStorage<FragmentDefinitionNode, array{FieldMap, array<int, string>}> */
+    protected \SplObjectStorage $cachedFragmentFieldsAndFragmentNames;
 
     /** @phpstan-var \SplObjectStorage<SelectionSetNode, string> */
     protected \SplObjectStorage $selectionSetFingerprints;
@@ -100,7 +104,8 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     protected function resetValidationState(): void
     {
         $this->comparedFragmentPairs = new PairSet();
-        $this->cachedFieldsAndFragmentNames = new \SplObjectStorage();
+        $this->cachedFieldsAndFragmentNames = [];
+        $this->cachedFragmentFieldsAndFragmentNames = new \SplObjectStorage();
         $this->selectionSetFingerprints = new \SplObjectStorage();
         $this->printedValues = new \SplObjectStorage();
         $this->sameFieldArguments = [];
@@ -177,7 +182,17 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         ?Type $parentType,
         SelectionSetNode $selectionSet
     ): array {
-        return $this->cachedFieldsAndFragmentNames[$selectionSet] ??= $this->collectFieldsAndFragmentNames($context, $parentType, $selectionSet);
+        $parentTypeId = $parentType === null
+            ? 0
+            : spl_object_id($parentType);
+        $cache = $this->cachedFieldsAndFragmentNames[$parentTypeId] ?? null;
+        if ($cache === null) {
+            /** @var \SplObjectStorage<SelectionSetNode, array{FieldMap, array<int, string>}> $cache */
+            $cache = new \SplObjectStorage();
+            $this->cachedFieldsAndFragmentNames[$parentTypeId] = $cache;
+        }
+
+        return $cache[$selectionSet] ??= $this->collectFieldsAndFragmentNames($context, $parentType, $selectionSet);
     }
 
     /**
@@ -856,16 +871,9 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
         QueryValidationContext $context,
         FragmentDefinitionNode $fragment
     ): array {
-        // Short-circuit building a type from the AST if possible.
-        if (isset($this->cachedFieldsAndFragmentNames[$fragment->selectionSet])) {
-            return $this->cachedFieldsAndFragmentNames[$fragment->selectionSet];
-        }
-
-        $fragmentType = AST::typeFromAST([$context->getSchema(), 'getType'], $fragment->typeCondition);
-
-        return $this->getFieldsAndFragmentNames(
+        return $this->cachedFragmentFieldsAndFragmentNames[$fragment] ??= $this->getFieldsAndFragmentNames(
             $context,
-            $fragmentType,
+            AST::typeFromAST([$context->getSchema(), 'getType'], $fragment->typeCondition),
             $fragment->selectionSet
         );
     }
