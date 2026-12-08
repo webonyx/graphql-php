@@ -240,7 +240,7 @@ Validation results depend on the schema, the query document, the validation rule
 Build the cache key from all of them:
 
 - the query string, or a persisted query ID that changes with its document, such as an automatic persisted query hash your server verifies
-- a version of your schema that also changes with its PHP code, such as a deployment ID, since custom scalars validate literals in PHP
+- which schema you validate against, in a version that also changes with its PHP code, such as its name and a deployment ID, since custom scalars validate literals in PHP
 - a version of the configuration of your validation rules and validation options such as `maxFragmentWork`
 - the installed version of graphql-php, since rules change between releases
 
