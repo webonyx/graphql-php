@@ -1588,7 +1588,10 @@ final class BuildSchemaTest extends TestCaseBase
 
     public function testBuildSchemaAllowsSameTypeInstanceTwice(): void
     {
-        $date = new CustomScalarType(['name' => 'Date', 'serialize' => static fn ($value) => $value]);
+        $date = new CustomScalarType([
+            'name' => 'Date',
+            'serialize' => static fn ($value) => $value,
+        ]);
 
         $schema = BuildSchema::build('type Query { date: Date } scalar Date', null, [], null, [$date, $date]);
 
@@ -1600,7 +1603,10 @@ final class BuildSchemaTest extends TestCaseBase
         $this->expectException(\AssertionError::class);
         // @phpstan-ignore-next-line intentionally wrong
         BuildSchema::build('type Query { date: Date } scalar Date', null, [], null, [
-            Type::nonNull(new CustomScalarType(['name' => 'Date', 'serialize' => static fn ($value) => $value])),
+            Type::nonNull(new CustomScalarType([
+                'name' => 'Date',
+                'serialize' => static fn ($value) => $value,
+            ])),
         ]);
     }
 
@@ -1608,8 +1614,14 @@ final class BuildSchemaTest extends TestCaseBase
     {
         $this->expectException(\AssertionError::class);
         BuildSchema::build('type Query { id: ID }', null, [], null, [
-            new CustomScalarType(['name' => 'Date', 'serialize' => static fn ($value) => $value]),
-            new CustomScalarType(['name' => 'Date', 'serialize' => static fn ($value) => $value]),
+            new CustomScalarType([
+                'name' => 'Date',
+                'serialize' => static fn ($value) => $value,
+            ]),
+            new CustomScalarType([
+                'name' => 'Date',
+                'serialize' => static fn ($value) => $value,
+            ]),
         ]);
     }
 

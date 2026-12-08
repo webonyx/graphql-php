@@ -1264,7 +1264,10 @@ final class ValuesOfCorrectTypeTest extends ValidatorTestCase
     /** @see it('allows custom scalar to accept complex literals') */
     public function testAllowsCustomScalarToAcceptComplexLiterals(): void
     {
-        $customScalar = new CustomScalarType(['name' => 'Any', 'serialize' => static fn ($value) => $value]);
+        $customScalar = new CustomScalarType([
+            'name' => 'Any',
+            'serialize' => static fn ($value) => $value,
+        ]);
         $schema = new Schema([
             'query' => new ObjectType([
                 'name' => 'Query',
