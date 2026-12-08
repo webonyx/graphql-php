@@ -1680,6 +1680,33 @@ final class SchemaPrinterTest extends TestCase
         self::assertStringContainsString('old: String @deprecated(reason: "Use new")' . "\n", $printed);
     }
 
+    public function testPrintWithDirectivesExtendsSchemaWithoutRootTypes(): void
+    {
+        $schema = new Schema([
+            'schemaDirectives' => [Parser::directive('@onSchema')],
+            'types' => [
+                new ObjectType([
+                    'name' => 'Foo',
+                    'fields' => [
+                        'foo' => Type::string(),
+                    ],
+                ]),
+            ],
+        ]);
+
+        self::assertSame(
+            <<<'GRAPHQL'
+            extend schema @onSchema
+
+            type Foo {
+              foo: String
+            }
+
+            GRAPHQL,
+            SchemaPrinter::doPrint($schema, ['includeAppliedDirectives' => true])
+        );
+    }
+
     public function testPrintWithDirectivesPrintsSpecifiedByOnce(): void
     {
         $schema = BuildSchema::build(<<<'GRAPHQL'

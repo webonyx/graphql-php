@@ -179,12 +179,14 @@ class SchemaPrinter
         $mutationType = $schema->getMutationType();
         $subscriptionType = $schema->getSubscriptionType();
 
+        $schemaDirectives = self::printAppliedDirectivesIfEnabled($options, $schema);
+
         // Special case: When a schema has no root operation types, no valid schema definition can be printed.
         if ($queryType === null && $mutationType === null && $subscriptionType === null) {
-            return null;
+            return $schemaDirectives === ''
+                ? null
+                : "extend schema{$schemaDirectives}";
         }
-
-        $schemaDirectives = self::printAppliedDirectivesIfEnabled($options, $schema);
 
         // Only print a schema definition if there is a description, directives, or if it should not be omitted because of having default type names.
         if ($schema->description !== null || $schemaDirectives !== '' || ! static::hasDefaultRootOperationTypes($schema)) {
