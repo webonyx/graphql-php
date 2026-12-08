@@ -1660,6 +1660,26 @@ final class SchemaPrinterTest extends TestCase
         self::assertStringContainsString('type Query @fromCode {', $printed);
     }
 
+    public function testPrintWithDirectivesPrefersDeprecationReasonOverAppliedDeprecated(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'old' => [
+                        'type' => Type::string(),
+                        'deprecationReason' => 'Use new',
+                        'directives' => [Parser::directive('@deprecated(reason: "Ignored")')],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $printed = SchemaPrinter::doPrint($schema, ['includeAppliedDirectives' => true]);
+
+        self::assertStringContainsString('old: String @deprecated(reason: "Use new")' . "\n", $printed);
+    }
+
     public function testPrintWithDirectivesPrintsSpecifiedByOnce(): void
     {
         $schema = BuildSchema::build(<<<'GRAPHQL'
