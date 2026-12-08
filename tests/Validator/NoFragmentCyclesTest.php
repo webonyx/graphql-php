@@ -319,4 +319,15 @@ final class NoFragmentCyclesTest extends ValidatorTestCase
             ]
         );
     }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-5g6h-mm4j-65qm */
+    public function testAllowsDeepChainsOfFragmentSpreads(): void
+    {
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on Dog { ...P" . ($i + 1) . ' }', range(0, 29999)));
+
+        $this->expectPassesRule(
+            new NoFragmentCycles(),
+            "{$fragments} fragment P30000 on Dog { name } { dog { ...P0 } }"
+        );
+    }
 }
