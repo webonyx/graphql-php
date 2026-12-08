@@ -230,3 +230,71 @@ $server = new StandardServer([
     'validationRules' => $myValidationRules
 ]);
 ```
+
+## Validation Caching
+
+Validation results depend only on the schema, the query document and the validation rules.
+Once a query passed validation, you can skip validating it again by passing an empty array as validation rules.
+The library does not cache validation results itself: your application knows cheaper cache keys and when they become stale.
+
+Build the cache key from everything validation depends on:
+
+- the query string or persisted query ID
+- a version of your schema, such as a hash of its SDL or a deployment ID
+- the configuration of your validation rules
+- the installed version of graphql-php, since rules change between releases
+
+Cache only successful validations.
+An empty array also skips the `QueryComplexity` rule, which depends on variables.
+Limit complexity with the `maxQueryComplexity` execution option instead, see [query complexity analysis](security.md#query-complexity-analysis).
+
+```php
+use Composer\InstalledVersions;
+use GraphQL\Executor\ExecutionResult;
+use GraphQL\GraphQL;
+use GraphQL\Language\Parser;
+use GraphQL\Validator\DocumentValidator;
+
+$cacheKey = 'graphql-validation-' . hash('sha256', $schemaVersion . InstalledVersions::getVersion('webonyx/graphql-php') . $queryString);
+$document = Parser::parse($queryString);
+
+if (! $cache->has($cacheKey)) {
+    $errors = DocumentValidator::validate($schema, $document);
+    if ($errors !== []) {
+        return new ExecutionResult(null, $errors);
+    }
+
+    $cache->set($cacheKey, true);
+}
+
+$result = GraphQL::executeQuery($schema, $document, null, null, $variableValues, null, null, [], ['maxQueryComplexity' => 100]);
+```
+
+With a standard server, validate in the `validationRules` callable:
+
+```php
+use Composer\InstalledVersions;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Server\OperationParams;
+use GraphQL\Server\ServerConfig;
+use GraphQL\Validator\DocumentValidator;
+
+$config = ServerConfig::create()
+    ->setSchema($schema)
+    ->setExecutionOptions(['maxQueryComplexity' => 100])
+    ->setValidationRules(static function (OperationParams $params, DocumentNode $document) use ($schema, $schemaVersion, $cache): ?array {
+        $cacheKey = 'graphql-validation-' . hash('sha256', $schemaVersion . InstalledVersions::getVersion('webonyx/graphql-php') . ($params->query ?? $params->queryId));
+        if ($cache->has($cacheKey)) {
+            return [];
+        }
+
+        if (DocumentValidator::validate($schema, $document) === []) {
+            $cache->set($cacheKey, true);
+
+            return [];
+        }
+
+        // Validates again to report the errors
+        return null;
+    });
+```

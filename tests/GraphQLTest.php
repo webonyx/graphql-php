@@ -243,6 +243,28 @@ final class GraphQLTest extends TestCase
         self::assertSame($expected, $result->toArray());
     }
 
+    /**
+     * @dataProvider maxQueryComplexityProvider
+     *
+     * @param array<string, mixed> $expected
+     */
+    public function testExecuteQueryLimitsComplexityWithExecutionOptionWhenSkippingValidation(string $operationName, array $expected): void
+    {
+        $result = GraphQL::executeQuery(
+            self::complexitySchema(),
+            'query Cheap { cheap } query Expensive { expensive }',
+            null,
+            null,
+            null,
+            $operationName,
+            null,
+            [],
+            ['maxQueryComplexity' => 10],
+        );
+
+        self::assertSame($expected, $result->toArray());
+    }
+
     /** @return iterable<string, array{string, array<string, mixed>}> */
     public static function maxQueryComplexityProvider(): iterable
     {
