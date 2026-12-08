@@ -28,8 +28,8 @@ final class TypeTest extends TestCase
 
     public function testIsBuiltInScalarReturnsTrueForCustomScalarWithBuiltInName(): void
     {
-        self::assertTrue(Type::isBuiltInScalar(new CustomScalarType(['name' => Type::STRING]))); // @phpstan-ignore staticMethod.alreadyNarrowedType
-        self::assertTrue(Type::isBuiltInScalar(new CustomScalarType(['name' => Type::ID]))); // @phpstan-ignore staticMethod.alreadyNarrowedType
+        self::assertTrue(Type::isBuiltInScalar(new CustomScalarType(['name' => Type::STRING, 'serialize' => static fn ($value) => $value]))); // @phpstan-ignore staticMethod.alreadyNarrowedType
+        self::assertTrue(Type::isBuiltInScalar(new CustomScalarType(['name' => Type::ID, 'serialize' => static fn ($value) => $value]))); // @phpstan-ignore staticMethod.alreadyNarrowedType
     }
 
     public function testIsBuiltInScalarReturnsFalseForNonScalarTypes(): void
@@ -46,7 +46,7 @@ final class TypeTest extends TestCase
 
     public function testIsBuiltInScalarReturnsFalseForCustomScalarWithNonBuiltInName(): void
     {
-        self::assertFalse(Type::isBuiltInScalar(new CustomScalarType(['name' => 'MyScalar']))); // @phpstan-ignore staticMethod.alreadyNarrowedType
+        self::assertFalse(Type::isBuiltInScalar(new CustomScalarType(['name' => 'MyScalar', 'serialize' => static fn ($value) => $value]))); // @phpstan-ignore staticMethod.alreadyNarrowedType
     }
 
     public function testIsBuiltInScalarNameReturnsTrueForBuiltInNames(): void
