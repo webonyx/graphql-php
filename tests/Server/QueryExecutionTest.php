@@ -107,6 +107,16 @@ final class QueryExecutionTest extends ServerTestCase
         self::assertSame('Too many validation errors, error limit reached. Validation aborted.', $result->errors[1]->getMessage());
     }
 
+    public function testPassesHideSuggestions(): void
+    {
+        $this->config->setExecutionOptions(['hideSuggestions' => true]);
+
+        $result = $this->executeQuery('{ f2 }');
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Cannot query field "f2" on type "Query".', $result->errors[0]->getMessage());
+    }
+
     public function testReturnsSyntaxErrors(): void
     {
         $query = '{f1';

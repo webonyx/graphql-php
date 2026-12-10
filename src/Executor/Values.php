@@ -58,6 +58,7 @@ class Values
      * Prepares an object map of variables of the correct type based on the provided variable definitions and arbitrary input.
      * If the input cannot be coerced to match the variable definitions, the errors are returned in place of the values.
      * Coercion aborts after $maxErrors errors and appends an error saying so.
+     * With $hideSuggestions, errors omit their "Did you mean ...?" suggestions.
      *
      * @param NodeList<VariableDefinitionNode> $varDefNodes
      * @param array<string, mixed> $rawVariableValues
@@ -66,7 +67,7 @@ class Values
      *
      * @return array{array<int, Error>, null}|array{null, array<string, mixed>}
      */
-    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS): array
+    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS, bool $hideSuggestions = false): array
     {
         $errorLimit = max($maxErrors, 0);
         $errors = [];
@@ -114,7 +115,7 @@ class Values
                     } else {
                         // Otherwise, a non-null value was provided, coerce it to the expected type or report an error if coercion fails.
                         $errorsUntilAbort = min($errorLimit - count($errors), PHP_INT_MAX - 1) + 1;
-                        $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort);
+                        $coerced = Value::coerceInputValue($value, $varType, null, $schema, $errorsUntilAbort, $hideSuggestions);
 
                         $coercionErrors = $coerced['errors'];
                         if ($coercionErrors !== null) {

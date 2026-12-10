@@ -22,6 +22,7 @@ use GraphQL\Utils\Utils;
  *   maxCoercionErrors?: int,
  *   maxLookAheadFields?: int,
  *   maxQueryComplexity?: int,
+ *   hideSuggestions?: bool,
  * }
  * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
  *
@@ -34,6 +35,9 @@ use GraphQL\Utils\Utils;
  * - **maxQueryComplexity**:
  *   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
  *   Defaults to 0, which disables the check.
+ * - **hideSuggestions**:
+ *   Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+ *   Defaults to false.
  *
  * @see \GraphQL\Tests\Executor\ExecutorTest
  */

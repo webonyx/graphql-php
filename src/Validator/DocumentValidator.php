@@ -71,6 +71,7 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  *   maxFragmentWork?: int,
  *   maxFieldComparisonWork?: int,
  *   maxFieldConflicts?: int,
+ *   hideSuggestions?: bool,
  * }
  *
  * - **maxErrors**:
@@ -85,6 +86,9 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  * - **maxFieldConflicts**:
  *   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
  *   Defaults to 100.
+ * - **hideSuggestions**:
+ *   Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+ *   Defaults to false.
  */
 class DocumentValidator
 {

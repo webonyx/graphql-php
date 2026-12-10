@@ -34,9 +34,11 @@ class FieldsOnCorrectType extends ValidationRule
                 $schema = $context->getSchema();
                 $fieldName = $node->name->value;
                 // First determine if there are any suggested types to condition on.
-                $suggestedTypeNames = $this->getSuggestedTypeNames($schema, $type, $fieldName);
+                $suggestedTypeNames = $context->hideSuggestions()
+                    ? []
+                    : $this->getSuggestedTypeNames($schema, $type, $fieldName);
                 // If there are no suggested types, then perhaps this was a typo?
-                $suggestedFieldNames = $suggestedTypeNames === []
+                $suggestedFieldNames = $suggestedTypeNames === [] && ! $context->hideSuggestions()
                     ? $this->getSuggestedFieldNames($type, $fieldName)
                     : [];
 

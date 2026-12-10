@@ -28,12 +28,12 @@ final class OtherEnumType extends EnumType
         return self::SERIALIZE_RESULT;
     }
 
-    public function parseValue($value)
+    public function parseValue($value, bool $hideSuggestions = false)
     {
         return self::PARSE_VALUE_RESULT;
     }
 
-    public function parseLiteral(Node $valueNode, ?array $variables = null)
+    public function parseLiteral(Node $valueNode, ?array $variables = null, bool $hideSuggestions = false)
     {
         return self::PARSE_LITERAL_RESULT;
     }

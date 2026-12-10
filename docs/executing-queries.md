@@ -58,6 +58,7 @@ Each step reads its own keys:
 | Execution  | `ExecutionOptions` in [`Executor`](class-reference.md#graphqlexecutorexecutor)                     |
 
 Parsing only applies when you pass the query as a `string`.
+`hideSuggestions` is the one key that both validation and execution read.
 See [protection against malicious queries](security.md) for the limits these options set.
 
 ```php

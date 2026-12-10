@@ -66,7 +66,10 @@ class Complexity
         $rule->setRawVariableValues($variableValues);
         $rule->setMaxCoercionErrors($maxCoercionErrors);
 
-        $errors = DocumentValidator::validate($schema, $document, [$rule], null, ['maxErrors' => PHP_INT_MAX]);
+        $errors = DocumentValidator::validate($schema, $document, [$rule], null, [
+            'maxErrors' => PHP_INT_MAX,
+            'hideSuggestions' => $options['hideSuggestions'] ?? false,
+        ]);
 
         return [$errors, $rule->getQueryComplexity()];
     }
