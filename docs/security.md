@@ -248,3 +248,23 @@ GraphQL::executeQuery(/*...*/);
 
 This will set the rule globally.
 Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
+
+## Hiding Suggestions
+
+Errors about unknown fields, arguments, types, input fields and enum values end with suggestions such as `Did you mean "name"?`.
+With introspection disabled, these suggestions still reveal names in the schema to anybody who guesses close enough.
+To omit them, pass the `hideSuggestions` option:
+
+```php
+use GraphQL\GraphQL;
+use GraphQL\Server\ServerConfig;
+use GraphQL\Validator\DocumentValidator;
+
+GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null, ['hideSuggestions' => true]);
+
+ServerConfig::create()->setExecutionOptions(['hideSuggestions' => true]);
+
+DocumentValidator::validate($schema, $documentNode, null, null, ['hideSuggestions' => true]);
+```
+
+Validation and variable coercion both read it, so the request options pass it to both steps.

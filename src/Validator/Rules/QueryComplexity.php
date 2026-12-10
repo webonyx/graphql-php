@@ -332,7 +332,8 @@ class QueryComplexity extends QuerySecurityRule
             $this->context->getSchema(),
             $this->variableDefs,
             $this->getRawVariableValues(),
-            $this->maxCoercionErrors
+            $this->maxCoercionErrors,
+            $this->context->hideSuggestions()
         );
         if ($errors !== null && $errors !== []) {
             $this->variableCoercionFailed = true;

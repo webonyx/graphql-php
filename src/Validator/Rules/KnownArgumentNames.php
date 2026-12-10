@@ -45,13 +45,15 @@ class KnownArgumentNames extends ValidationRule
                         $node->name->value,
                         $fieldDef->name,
                         $parentType->name,
-                        Utils::suggestionList(
-                            $node->name->value,
-                            array_map(
-                                static fn (Argument $arg): string => $arg->name,
-                                $fieldDef->args
+                        $context->hideSuggestions()
+                            ? []
+                            : Utils::suggestionList(
+                                $node->name->value,
+                                array_map(
+                                    static fn (Argument $arg): string => $arg->name,
+                                    $fieldDef->args
+                                )
                             )
-                        )
                     ),
                     [$node]
                 ));

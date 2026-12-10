@@ -49,8 +49,10 @@ class KnownTypeNames extends ValidationRule
             ? $definedTypes
             : [];
 
+        $hideSuggestions = $context instanceof QueryValidationContext && $context->hideSuggestions();
+
         return [
-            NodeKind::NAMED_TYPE => static function (NamedTypeNode $node, $_1, $parent, $_2, $ancestors) use ($context, $definedTypes, $suggestableDefinedTypes): void {
+            NodeKind::NAMED_TYPE => static function (NamedTypeNode $node, $_1, $parent, $_2, $ancestors) use ($context, $definedTypes, $suggestableDefinedTypes, $hideSuggestions): void {
                 $typeName = $node->name->value;
                 $schema = $context->getSchema();
 
@@ -65,6 +67,12 @@ class KnownTypeNames extends ValidationRule
                 $definitionNode = $ancestors[2] ?? $parent;
                 $isSDL = $definitionNode instanceof TypeSystemDefinitionNode || $definitionNode instanceof TypeSystemExtensionNode;
                 if ($isSDL && in_array($typeName, Type::BUILT_IN_TYPE_NAMES, true)) {
+                    return;
+                }
+
+                if ($hideSuggestions) {
+                    $context->reportError(new Error(static::unknownTypeMessage($typeName, []), [$node]));
+
                     return;
                 }
 

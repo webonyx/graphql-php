@@ -43,10 +43,11 @@ use GraphQL\Validator\Rules\ValidationRule;
  *   maxCoercionErrors?: int,
  *   maxLookAheadFields?: int,
  *   maxQueryComplexity?: int,
+ *   hideSuggestions?: bool,
  * }
  *
  * Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
- * Each step reads its own keys, so the steps must not share a key name.
+ * Each step reads its own keys, so steps may share a key name only when it means the same in each of them, as hideSuggestions does in validation and execution.
  *
  * @see \GraphQL\Tests\GraphQLTest
  */

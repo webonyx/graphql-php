@@ -25,6 +25,9 @@ use GraphQL\Type\Definition\UnionType;
 use GraphQL\Type\Schema;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * @phpstan-import-type ExecutionOptions from Executor
+ */
 final class ResolveInfoTest extends TestCase
 {
     private const FRAGMENT_CHAIN_LEVELS = 20;
@@ -2390,7 +2393,7 @@ final class ResolveInfoTest extends TestCase
     }
 
     /**
-     * @param array<string, int> $executionOptions
+     * @param ExecutionOptions $executionOptions
      *
      * @throws \JsonException
      * @throws InvariantViolation
