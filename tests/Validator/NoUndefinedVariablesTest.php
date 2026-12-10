@@ -158,7 +158,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('d', 3, 39, 'Foo', 2, 7),
+                $this->undefVar('Variable "$d" is not defined by operation "Foo".', 3, 39, 2, 7),
             ]
         );
     }
@@ -169,7 +169,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
      *     locations?: array<int, array{line: int, column: int}>
      * }
      */
-    private function undefVar(string $varName, int $line, int $column, ?string $opName = null, ?int $l2 = null, ?int $c2 = null): array
+    private function undefVar(string $message, int $line, int $column, ?int $l2 = null, ?int $c2 = null): array
     {
         $locs = [new SourceLocation($line, $column)];
 
@@ -178,7 +178,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
         }
 
         return ErrorHelper::create(
-            NoUndefinedVariables::undefinedVarMessage($varName, $opName),
+            $message,
             $locs
         );
     }
@@ -194,7 +194,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 3, 18, null, 2, 7),
+                $this->undefVar('Variable "$a" is not defined.', 3, 18, 2, 7),
             ]
         );
     }
@@ -210,8 +210,8 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 3, 18, 'Foo', 2, 7),
-                $this->undefVar('c', 3, 32, 'Foo', 2, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 3, 18, 2, 7),
+                $this->undefVar('Variable "$c" is not defined by operation "Foo".', 3, 32, 2, 7),
             ]
         );
     }
@@ -230,7 +230,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 6, 18, null, 2, 7),
+                $this->undefVar('Variable "$a" is not defined.', 6, 18, 2, 7),
             ]
         );
     }
@@ -259,7 +259,7 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('c', 16, 18, 'Foo', 2, 7),
+                $this->undefVar('Variable "$c" is not defined by operation "Foo".', 16, 18, 2, 7),
             ]
         );
     }
@@ -288,8 +288,8 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 6, 18, 'Foo', 2, 7),
-                $this->undefVar('c', 16, 18, 'Foo', 2, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 6, 18, 2, 7),
+                $this->undefVar('Variable "$c" is not defined by operation "Foo".', 16, 18, 2, 7),
             ]
         );
     }
@@ -311,8 +311,8 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('b', 9, 25, 'Foo', 2, 7),
-                $this->undefVar('b', 9, 25, 'Bar', 5, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Foo".', 9, 25, 2, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Bar".', 9, 25, 5, 7),
             ]
         );
     }
@@ -334,8 +334,8 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 9, 18, 'Foo', 2, 7),
-                $this->undefVar('b', 9, 25, 'Bar', 5, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 9, 18, 2, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Bar".', 9, 25, 5, 7),
             ]
         );
     }
@@ -360,8 +360,8 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
         ',
             [
-                $this->undefVar('a', 9, 18, 'Foo', 2, 7),
-                $this->undefVar('b', 12, 18, 'Bar', 5, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 9, 18, 2, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Bar".', 12, 18, 5, 7),
             ]
         );
     }
@@ -388,12 +388,12 @@ final class NoUndefinedVariablesTest extends ValidatorTestCase
       }
     ',
             [
-                $this->undefVar('a', 9, 19, 'Foo', 2, 7),
-                $this->undefVar('a', 11, 19, 'Foo', 2, 7),
-                $this->undefVar('c', 14, 19, 'Foo', 2, 7),
-                $this->undefVar('b', 9, 26, 'Bar', 5, 7),
-                $this->undefVar('b', 11, 26, 'Bar', 5, 7),
-                $this->undefVar('c', 14, 19, 'Bar', 5, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 9, 19, 2, 7),
+                $this->undefVar('Variable "$a" is not defined by operation "Foo".', 11, 19, 2, 7),
+                $this->undefVar('Variable "$c" is not defined by operation "Foo".', 14, 19, 2, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Bar".', 9, 26, 5, 7),
+                $this->undefVar('Variable "$b" is not defined by operation "Bar".', 11, 26, 5, 7),
+                $this->undefVar('Variable "$c" is not defined by operation "Bar".', 14, 19, 5, 7),
             ]
         );
     }
