@@ -161,6 +161,17 @@ final class CoerceInputValueTest extends TestCase
         )]);
     }
 
+    /** @see it('returns an error for misspelled enum value (no suggestions)', () => { */
+    public function testReturnsAnErrorForMisspelledEnumValueNoSuggestions(): void
+    {
+        $result = Value::coerceInputValue('foo', $this->testEnum, null, null, PHP_INT_MAX, true);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Value "foo" does not exist in "TestEnum" enum.',
+            null,
+            'foo',
+        )]);
+    }
+
     /** @see it('returns an error for incorrect value type', () => { */
     public function testReturnsErrorForIncorrectValueType(): void
     {
@@ -449,6 +460,17 @@ final class CoerceInputValueTest extends TestCase
         $result = Value::coerceInputValue(['foo' => 123, 'bart' => 123], $this->testInputObject, null, null, PHP_INT_MAX);
         $this->expectGraphQLError($result, [CoercionError::make(
             'Field "bart" is not defined by type "TestInputObject". Did you mean "bar"?',
+            null,
+            ['foo' => 123, 'bart' => 123],
+        )]);
+    }
+
+    /** @see it('returns error for a misspelled field without suggestions', () => { */
+    public function testReturnsErrorForAMisspelledFieldWithoutSuggestions(): void
+    {
+        $result = Value::coerceInputValue(['foo' => 123, 'bart' => 123], $this->testInputObject, null, null, PHP_INT_MAX, true);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Field "bart" is not defined by type "TestInputObject".',
             null,
             ['foo' => 123, 'bart' => 123],
         )]);

@@ -160,6 +160,24 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
         );
     }
 
+    /** @see it('misspelled directive args are reported (no suggestions)') */
+    public function testMisspelledDirectiveArgsAreReportedNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new KnownArgumentNames(),
+            '
+      {
+        dog @skip(iff: true)
+      }
+        ',
+            [
+                $this->unknownDirectiveArg('iff', 'skip', [], 3, 19),
+            ],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
     /** @see it('invalid arg name') */
     public function testInvalidArgName(): void
     {
@@ -202,6 +220,24 @@ final class KnownArgumentNamesTest extends ValidatorTestCase
             [
                 $this->unknownArg('dogcommand', 'doesKnowCommand', 'Dog', ['dogCommand'], 3, 25),
             ]
+        );
+    }
+
+    /** @see it('misspelled arg name is reported (no suggestions)') */
+    public function testMisspelledArgNameIsReportedNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new KnownArgumentNames(),
+            '
+      fragment invalidArgName on Dog {
+        doesKnowCommand(dogcommand: true)
+      }
+        ',
+            [
+                $this->unknownArg('dogcommand', 'doesKnowCommand', 'Dog', [], 3, 25),
+            ],
+            [],
+            ['hideSuggestions' => true]
         );
     }
 

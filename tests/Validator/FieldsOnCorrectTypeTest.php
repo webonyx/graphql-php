@@ -141,6 +141,21 @@ final class FieldsOnCorrectTypeTest extends ValidatorTestCase
         );
     }
 
+    /** @see it('Field not defined on fragment (no suggestions)') */
+    public function testFieldNotDefinedOnFragmentNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new FieldsOnCorrectType(),
+            '
+      fragment fieldNotDefined on Dog {
+        meowVolume
+      }',
+            [$this->undefinedField('meowVolume', 'Dog', [], [], 3, 9)],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
     /** @see it('Ignores deeply unknown field') */
     public function testIgnoresDeeplyUnknownField(): void
     {

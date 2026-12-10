@@ -23,11 +23,12 @@ See [related documentation](executing-queries.md).
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
+  hideSuggestions?: bool,
 }
 ```
 
 Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
-Each step reads its own keys, so the steps must not share a key name.
+Each step reads its own keys, so steps may share a key name only when it means the same in each of them, as hideSuggestions does in validation and execution.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -1734,6 +1735,7 @@ Implements the "Evaluating requests" section of the GraphQL specification.
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
+  hideSuggestions?: bool,
 }
 ```
 
@@ -1746,6 +1748,9 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 - **maxQueryComplexity**:
   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
   Defaults to 0, which disables the check.
+- **hideSuggestions**:
+  Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -2165,6 +2170,7 @@ Do not reuse a TypeInfo after validation aborted.
   maxFragmentWork?: int,
   maxFieldComparisonWork?: int,
   maxFieldConflicts?: int,
+  hideSuggestions?: bool,
 }
 ```
 
@@ -2180,6 +2186,9 @@ Do not reuse a TypeInfo after validation aborted.
 - **maxFieldConflicts**:
   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
   Defaults to 100.
+- **hideSuggestions**:
+  Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 
 ### GraphQL\Validator\DocumentValidator Methods
 

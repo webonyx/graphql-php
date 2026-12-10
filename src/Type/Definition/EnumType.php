@@ -168,14 +168,19 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
     }
 
     /**
+     * @param bool $hideSuggestions Omit the "Did you mean ...?" suggestion from errors
+     *
      * @throws Error
      * @throws InvariantViolation
      */
-    public function parseValue($value)
+    public function parseValue($value, bool $hideSuggestions = false)
     {
         if (! is_string($value)) {
             $safeValue = Utils::printSafeJson($value);
-            throw new Error("Enum \"{$this->name}\" cannot represent non-string value: {$safeValue}.{$this->didYouMean($safeValue)}");
+            $didYouMean = $hideSuggestions
+                ? null
+                : $this->didYouMean($safeValue);
+            throw new Error("Enum \"{$this->name}\" cannot represent non-string value: {$safeValue}.{$didYouMean}");
         }
 
         if (! isset($this->nameLookup)) {
@@ -183,22 +188,30 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
         }
 
         if (! isset($this->nameLookup[$value])) {
-            throw new Error("Value \"{$value}\" does not exist in \"{$this->name}\" enum.{$this->didYouMean($value)}");
+            $didYouMean = $hideSuggestions
+                ? null
+                : $this->didYouMean($value);
+            throw new Error("Value \"{$value}\" does not exist in \"{$this->name}\" enum.{$didYouMean}");
         }
 
         return $this->nameLookup[$value]->value;
     }
 
     /**
+     * @param bool $hideSuggestions Omit the "Did you mean ...?" suggestion from errors
+     *
      * @throws \JsonException
      * @throws Error
      * @throws InvariantViolation
      */
-    public function parseLiteral(Node $valueNode, ?array $variables = null)
+    public function parseLiteral(Node $valueNode, ?array $variables = null, bool $hideSuggestions = false)
     {
         if (! $valueNode instanceof EnumValueNode) {
             $valueStr = Printer::doPrint($valueNode);
-            throw new Error("Enum \"{$this->name}\" cannot represent non-enum value: {$valueStr}.{$this->didYouMean($valueStr)}", $valueNode);
+            $didYouMean = $hideSuggestions
+                ? null
+                : $this->didYouMean($valueStr);
+            throw new Error("Enum \"{$this->name}\" cannot represent non-enum value: {$valueStr}.{$didYouMean}", $valueNode);
         }
 
         $name = $valueNode->value;
@@ -212,7 +225,10 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
         }
 
         $valueStr = Printer::doPrint($valueNode);
-        throw new Error("Value \"{$valueStr}\" does not exist in \"{$this->name}\" enum.{$this->didYouMean($valueStr)}", $valueNode);
+        $didYouMean = $hideSuggestions
+            ? null
+            : $this->didYouMean($valueStr);
+        throw new Error("Value \"{$valueStr}\" does not exist in \"{$this->name}\" enum.{$didYouMean}", $valueNode);
     }
 
     /**

@@ -65,6 +65,41 @@ final class KnownTypeNamesTest extends ValidatorTestCase
         );
     }
 
+    /** @see it('unknown type names are invalid (no suggestions)') */
+    public function testUnknownTypeNamesAreInvalidNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new KnownTypeNames(),
+            '
+      query Foo($var: JumbledUpLetters) {
+        user(id: 4) {
+          name
+          pets { ... on Badger { name }, ...PetFields }
+        }
+      }
+      fragment PetFields on Peat {
+        name
+      }
+        ',
+            [
+                [
+                    'message' => 'Unknown type "JumbledUpLetters".',
+                    'locations' => [['line' => 2, 'column' => 23]],
+                ],
+                [
+                    'message' => 'Unknown type "Badger".',
+                    'locations' => [['line' => 5, 'column' => 25]],
+                ],
+                [
+                    'message' => 'Unknown type "Peat".',
+                    'locations' => [['line' => 8, 'column' => 29]],
+                ],
+            ],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
     public function testSuggestsNoTypesDefinedInExecutableDocument(): void
     {
         $this->expectFailsRule(

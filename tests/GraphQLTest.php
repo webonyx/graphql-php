@@ -9,6 +9,7 @@ use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\GraphQL;
 use GraphQL\Language\Parser;
+use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
@@ -181,6 +182,79 @@ final class GraphQLTest extends TestCase
 
         self::assertCount(2, $result->errors);
         self::assertSame('Too many errors processing variables, error limit reached. Execution aborted.', $result->errors[1]->getMessage());
+    }
+
+    public function testExecuteQueryPassesHideSuggestionsToValidation(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => ['name' => Type::string()],
+            ]),
+        ]);
+
+        $result = GraphQL::executeQuery($schema, '{ nam }', null, null, null, null, null, null, ['hideSuggestions' => true]);
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Cannot query field "nam" on type "Query".', $result->errors[0]->getMessage());
+    }
+
+    public function testExecuteQueryPassesHideSuggestionsToVariableCoercion(): void
+    {
+        $result = GraphQL::executeQuery(
+            self::colorSchema(),
+            'query($color: Color) { test(color: $color) }',
+            null,
+            null,
+            ['color' => 'REDD'],
+            null,
+            null,
+            null,
+            ['hideSuggestions' => true],
+        );
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Variable "$color" got invalid value "REDD"; Value "REDD" does not exist in "Color" enum.', $result->errors[0]->getMessage());
+    }
+
+    public function testExecuteQueryPassesHideSuggestionsToQueryComplexity(): void
+    {
+        $result = GraphQL::executeQuery(
+            self::colorSchema(),
+            'query($color: Color) { test(color: $color) }',
+            null,
+            null,
+            ['color' => 'REDD'],
+            null,
+            null,
+            [new QueryComplexity(100)],
+            ['hideSuggestions' => true],
+        );
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Variable "$color" got invalid value "REDD"; Value "REDD" does not exist in "Color" enum.', $result->errors[0]->getMessage());
+    }
+
+    /** @throws InvariantViolation */
+    private static function colorSchema(): Schema
+    {
+        return new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'test' => [
+                        'type' => Type::string(),
+                        'args' => [
+                            'color' => new EnumType([
+                                'name' => 'Color',
+                                'values' => ['RED'],
+                            ]),
+                        ],
+                        'complexity' => static fn (int $childrenComplexity, array $args): int => 1,
+                    ],
+                ],
+            ]),
+        ]);
     }
 
     public function testExecuteQueryLimitsComplexityOfTheExecutedOperationWithRule(): void

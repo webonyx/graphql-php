@@ -29,6 +29,7 @@ class Value
      * Returns either a value which is valid for the provided type, or a list of encountered coercion errors.
      * Coercion stops once it has encountered $maxErrors errors.
      * $maxErrors must be positive.
+     * With $hideSuggestions, errors omit their "Did you mean ...?" suggestions.
      *
      * @param mixed $value
      * @param InputType&Type $type
@@ -39,7 +40,7 @@ class Value
      *
      * @phpstan-return CoercedValue|CoercedErrors
      */
-    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors): array
+    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors, bool $hideSuggestions = false): array
     {
         if ($type instanceof NonNull) {
             if ($value === null) {
@@ -49,7 +50,7 @@ class Value
             }
 
             // @phpstan-ignore-next-line wrapped type is known to be input type after schema validation
-            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors);
+            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors, $hideSuggestions);
         }
 
         if ($value === null) {
@@ -67,7 +68,11 @@ class Value
 
         if ($type instanceof ScalarType || $type instanceof EnumType) {
             try {
-                return self::ofValue($type->parseValue($value));
+                $parsedValue = $type instanceof EnumType
+                    ? $type->parseValue($value, $hideSuggestions)
+                    : $type->parseValue($value);
+
+                return self::ofValue($parsedValue);
             } catch (\Throwable $error) {
                 return static::ofParseValueError($error, $type->name, $path, $value);
             }
@@ -87,6 +92,7 @@ class Value
                         [...$path ?? [], $index],
                         $schema,
                         $maxErrors - count($errors),
+                        $hideSuggestions,
                     );
 
                     if (isset($coercedItem['errors'])) {
@@ -105,7 +111,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
+            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors, $hideSuggestions);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
@@ -140,6 +146,7 @@ class Value
                     [...$path ?? [], $fieldName],
                     $schema,
                     $maxErrors - count($errors),
+                    $hideSuggestions,
                 );
 
                 if (isset($coercedField['errors'])) {
@@ -167,10 +174,12 @@ class Value
                 continue;
             }
 
-            $suggestions = Utils::suggestionList(
-                (string) $fieldName,
-                array_keys($fields)
-            );
+            $suggestions = $hideSuggestions
+                ? []
+                : Utils::suggestionList(
+                    (string) $fieldName,
+                    array_keys($fields)
+                );
             $message = "Field \"{$fieldName}\" is not defined by type \"{$type->name}\"."
                 . ($suggestions === []
                     ? ''

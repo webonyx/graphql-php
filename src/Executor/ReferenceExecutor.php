@@ -209,7 +209,8 @@ class ReferenceExecutor implements ExecutorImplementation
                 $schema,
                 $operation->variableDefinitions,
                 $rawVariableValues,
-                $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS
+                $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
+                $options['hideSuggestions'] ?? false
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;

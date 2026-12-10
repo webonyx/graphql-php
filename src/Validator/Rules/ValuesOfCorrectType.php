@@ -18,6 +18,7 @@ use GraphQL\Language\AST\VariableNode;
 use GraphQL\Language\Printer;
 use GraphQL\Language\Visitor;
 use GraphQL\Language\VisitorOperation;
+use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\LeafType;
 use GraphQL\Type\Definition\ListOfType;
@@ -104,10 +105,12 @@ class ValuesOfCorrectType extends ValidationRule
                     return;
                 }
 
-                $suggestions = Utils::suggestionList(
-                    $node->name->value,
-                    array_keys($parentType->getFields())
-                );
+                $suggestions = $context->hideSuggestions()
+                    ? []
+                    : Utils::suggestionList(
+                        $node->name->value,
+                        array_keys($parentType->getFields())
+                    );
                 $didYouMean = $suggestions === []
                     ? null
                     : ' Did you mean ' . Utils::quotedOrList($suggestions) . '?';
@@ -168,7 +171,11 @@ class ValuesOfCorrectType extends ValidationRule
 
         // Scalars determine if a literal value is valid via parseLiteral() which may throw to indicate failure.
         try {
-            $type->parseLiteral($node);
+            if ($type instanceof EnumType) {
+                $type->parseLiteral($node, null, $context->hideSuggestions());
+            } else {
+                $type->parseLiteral($node);
+            }
         } catch (\Throwable $error) {
             if ($error instanceof Error) {
                 $context->reportError($error);
