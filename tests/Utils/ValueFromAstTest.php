@@ -180,6 +180,45 @@ final class ValueFromAstTest extends TestCase
         ]);
     }
 
+    /** @throws InvariantViolation */
+    private function oneOfInputObj(): InputObjectType
+    {
+        return new InputObjectType([
+            'name' => 'TestOneOfInput',
+            'isOneOf' => true,
+            'fields' => [
+                'string' => Type::string(),
+                'int' => Type::int(),
+            ],
+        ]);
+    }
+
+    public function testCoercesOneOfInputObjectsAccordingToInputCoercionRules(): void
+    {
+        $oneOfInputObj = $this->oneOfInputObj();
+        $undefined = Utils::undefined();
+
+        $this->runTestCase($oneOfInputObj, 'null', null);
+        $this->runTestCase($oneOfInputObj, '{ string: "abc" }', ['string' => 'abc']);
+        $this->runTestCase($oneOfInputObj, '{ int: 123 }', ['int' => 123]);
+        $this->runTestCase($oneOfInputObj, '{}', $undefined);
+        $this->runTestCase($oneOfInputObj, '{ string: "abc", int: 123 }', $undefined);
+        $this->runTestCase($oneOfInputObj, '{ string: null }', $undefined);
+    }
+
+    public function testRejectsOneOfInputObjectFieldsBackedByNullOrMissingVariables(): void
+    {
+        $oneOfInputObj = $this->oneOfInputObj();
+        $undefined = Utils::undefined();
+
+        $this->runTestCaseWithVars(['var' => 'abc'], $oneOfInputObj, '{ string: $var }', ['string' => 'abc']);
+        $this->runTestCaseWithVars(['var' => null], $oneOfInputObj, '{ string: $var }', $undefined);
+        $this->runTestCaseWithVars([], $oneOfInputObj, '{ string: $var }', $undefined);
+        $this->runTestCaseWithVars(['var' => null], $oneOfInputObj, '{ string: $var, int: 123 }', $undefined);
+        $this->runTestCaseWithVars([], $oneOfInputObj, '{ string: $var, int: 123 }', ['int' => 123]);
+        $this->runTestCaseWithVars(['var' => null], Type::listOf($oneOfInputObj), '[{ string: $var }]', $undefined);
+    }
+
     /** @see it('accepts variable values assuming already coerced') */
     public function testAcceptsVariableValuesAssumingAlreadyCoerced(): void
     {
