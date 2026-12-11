@@ -118,7 +118,7 @@ class Value
             // Cast objects to associative array before checking the fields.
             // Note that the coerced value will be an array.
             $value = (array) $value;
-        } elseif (! is_array($value)) {
+        } elseif (! is_array($value) || static::isNonEmptyList($value)) {
             return self::ofErrors([
                 CoercionError::make("Expected type \"{$type->name}\" to be an object.", $path, $value),
             ]);
@@ -270,5 +270,29 @@ class Value
             : [$errorOrErrors];
 
         return array_merge($errors, $moreErrors);
+    }
+
+    /**
+     * Check if the given array is a non-empty list.
+     *
+     * Empty arrays are accepted as empty objects because json_decode() with associative arrays decodes {} as [].
+     *
+     * @param array<mixed> $value
+     */
+    protected static function isNonEmptyList(array $value): bool
+    {
+        if (array_key_first($value) !== 0) {
+            return false;
+        }
+
+        $expectedKey = 0;
+        foreach ($value as $key => $_) {
+            if ($key !== $expectedKey) {
+                return false;
+            }
+            ++$expectedKey;
+        }
+
+        return true;
     }
 }

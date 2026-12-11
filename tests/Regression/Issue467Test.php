@@ -36,7 +36,7 @@ query echo ($msg: MsgInput) {
         $schema = BuildSchema::build($schemaStr);
         $result = GraphQL::executeQuery($schema, $query, null, null, $variables);
 
-        $expectedError = 'Variable "$msg" got invalid value ["my message"]; Field "0" is not defined by type "MsgInput".';
+        $expectedError = 'Variable "$msg" got invalid value ["my message"]; Expected type "MsgInput" to be an object.';
         self::assertCount(1, $result->errors);
         self::assertSame($expectedError, $result->errors[0]->getMessage());
     }
