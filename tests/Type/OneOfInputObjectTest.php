@@ -251,6 +251,99 @@ final class OneOfInputObjectTest extends TestCaseBase
         self::assertEquals('OneOf input object "OneOfInput" field "stringField" must be non-null.', $nullFieldResult['errors'][0]->getMessage());
     }
 
+    /**
+     * A @oneOf literal must have exactly one non-null field once variables are resolved.
+     *
+     * @dataProvider oneOfFieldFromVariableCases
+     *
+     * @param array<string, mixed> $variableValues
+     * @param array<string, mixed> $expected
+     */
+    public function testOneOfFieldFromVariable(string $query, array $variableValues, array $expected): void
+    {
+        $result = GraphQL::executeQuery($this->buildOneOfArgumentSchema(), $query, null, null, $variableValues);
+
+        self::assertSame($expected, $result->toArray());
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}> */
+    public static function oneOfFieldFromVariableCases(): iterable
+    {
+        $invalid = [
+            'errors' => [
+                [
+                    'message' => 'Argument "input" has invalid value { a: $a }.',
+                    'locations' => [['line' => 1, 'column' => 34]],
+                    'path' => ['test'],
+                ],
+            ],
+            'data' => ['test' => null],
+        ];
+
+        yield 'variable resolves to null' => [
+            'query ($a: String) { test(input: { a: $a }) }',
+            ['a' => null],
+            $invalid,
+        ];
+
+        yield 'variable is missing' => [
+            'query ($a: String) { test(input: { a: $a }) }',
+            [],
+            $invalid,
+        ];
+
+        yield 'variable resolves to a value' => [
+            'query ($a: String) { test(input: { a: $a }) }',
+            ['a' => 'hello'],
+            ['data' => ['test' => 'test']],
+        ];
+
+        yield 'whole argument is null' => [
+            'query ($input: OneOfInput) { test(input: $input) }',
+            ['input' => null],
+            ['data' => ['test' => 'test']],
+        ];
+    }
+
+    /**
+     * Builds a schema with a field that takes a @oneOf input object as its argument.
+     *
+     *   input OneOfInput @oneOf {
+     *     a: String
+     *     b: Int
+     *   }
+     *
+     *   type Query {
+     *     test(input: OneOfInput): String
+     *   }
+     *
+     * @throws \GraphQL\Error\InvariantViolation
+     */
+    private function buildOneOfArgumentSchema(): Schema
+    {
+        $oneOfInput = new InputObjectType([
+            'name' => 'OneOfInput',
+            'isOneOf' => true,
+            'fields' => [
+                'a' => Type::string(),
+                'b' => Type::int(),
+            ],
+        ]);
+
+        return new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'test' => [
+                        'type' => Type::string(),
+                        'args' => ['input' => $oneOfInput],
+                        'resolve' => static fn () => 'test',
+                    ],
+                ],
+            ]),
+        ]);
+    }
+
     /** When a nullable @oneOf field is passed as null via variables, no @oneOf validation should trigger. */
     public function testNullableOneOfFieldPassedAsNullVariable(): void
     {
