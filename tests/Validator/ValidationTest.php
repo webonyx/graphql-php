@@ -318,6 +318,32 @@ final class ValidationTest extends ValidatorTestCase
         return implode(' ', $fragments) . " fragment F{$last} on Query { {$selection} }";
     }
 
+    /** @see it('validates operation with description and variable descriptions') */
+    public function testValidatesOperationWithDescriptionAndVariableDescriptions(): void
+    {
+        $errors = DocumentValidator::validate(
+            BuildSchema::build('type Query { field(a: Int, b: String): String }'),
+            Parser::parse('
+              "Operation description"
+              query myQuery(
+                "Variable a description"
+                $a: Int,
+                """Variable b
+              multiline description"""
+                $b: String
+              ) {
+                field(a: $a, b: $b)
+                ...F
+              }
+
+              "Fragment description"
+              fragment F on Query { other: field }
+            ')
+        );
+
+        self::assertSame([], $errors);
+    }
+
     public function testLimitsErrorsToOneHundredByDefault(): void
     {
         $fields = implode(' ', array_map(static fn (int $i): string => "unknownField{$i}", range(1, 150)));

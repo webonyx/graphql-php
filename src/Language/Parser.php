@@ -588,8 +588,18 @@ class Parser
      */
     protected function parseDefinition(): DefinitionNode
     {
-        if ($this->peek(Token::NAME)) {
-            switch ($this->lexer->token->value) {
+        // Many definitions begin with a description and require a lookahead.
+        $hasDescription = $this->peekDescription();
+        $keywordToken = $hasDescription
+            ? $this->lexer->lookahead()
+            : $this->lexer->token;
+
+        if ($keywordToken->kind === Token::BRACE_L) {
+            return $this->parseExecutableDefinition();
+        }
+
+        if ($keywordToken->kind === Token::NAME) {
+            switch ($keywordToken->value) {
                 case 'query':
                 case 'mutation':
                 case 'subscription':
@@ -607,18 +617,18 @@ class Parser
                 case 'directive':
                     // Note: The schema definition language is an experimental addition.
                     return $this->parseTypeSystemDefinition();
-
-                case 'extend':
-                    return $this->parseTypeSystemExtension();
             }
-        } elseif ($this->peek(Token::BRACE_L)) {
-            return $this->parseExecutableDefinition();
-        } elseif ($this->peekDescription()) {
-            // Note: The schema definition language is an experimental addition.
-            return $this->parseTypeSystemDefinition();
+
+            if ($hasDescription) {
+                throw new SyntaxError($this->lexer->source, $this->lexer->token->start, 'Unexpected description, only GraphQL definitions support descriptions.');
+            }
+
+            if ($keywordToken->value === 'extend') {
+                return $this->parseTypeSystemExtension();
+            }
         }
 
-        throw $this->unexpected();
+        throw $this->unexpected($keywordToken);
     }
 
     /**
@@ -629,8 +639,21 @@ class Parser
      */
     protected function parseExecutableDefinition(): ExecutableDefinitionNode
     {
-        if ($this->peek(Token::NAME)) {
-            switch ($this->lexer->token->value) {
+        if ($this->peek(Token::BRACE_L)) {
+            return $this->parseOperationDefinition();
+        }
+
+        $hasDescription = $this->peekDescription();
+        $keywordToken = $hasDescription
+            ? $this->lexer->lookahead()
+            : $this->lexer->token;
+
+        if ($hasDescription && $keywordToken->kind === Token::BRACE_L) {
+            throw new SyntaxError($this->lexer->source, $this->lexer->token->start, 'Unexpected description, descriptions are not supported on shorthand queries.');
+        }
+
+        if ($keywordToken->kind === Token::NAME) {
+            switch ($keywordToken->value) {
                 case 'query':
                 case 'mutation':
                 case 'subscription':
@@ -639,11 +662,9 @@ class Parser
                 case 'fragment':
                     return $this->parseFragmentDefinition();
             }
-        } elseif ($this->peek(Token::BRACE_L)) {
-            return $this->parseOperationDefinition();
         }
 
-        throw $this->unexpected();
+        throw $this->unexpected($keywordToken);
     }
 
     // Implements the parsing rules in the Operations section.
@@ -666,6 +687,7 @@ class Parser
             ]);
         }
 
+        $description = $this->parseDescription();
         $operation = $this->parseOperationType();
 
         $name = null;
@@ -680,6 +702,7 @@ class Parser
             'directives' => $this->parseDirectives(false),
             'selectionSet' => $this->parseSelectionSet(),
             'loc' => $this->loc($start),
+            'description' => $description,
         ]);
     }
 
@@ -728,6 +751,7 @@ class Parser
     protected function parseVariableDefinition(): VariableDefinitionNode
     {
         $start = $this->lexer->token;
+        $description = $this->parseDescription();
         $var = $this->parseVariable();
 
         $this->expect(Token::COLON);
@@ -741,6 +765,7 @@ class Parser
                 : null,
             'directives' => $this->parseDirectives(true),
             'loc' => $this->loc($start),
+            'description' => $description,
         ]);
     }
 
@@ -917,6 +942,7 @@ class Parser
     protected function parseFragmentDefinition(): FragmentDefinitionNode
     {
         $start = $this->lexer->token;
+        $description = $this->parseDescription();
         $this->expectKeyword('fragment');
 
         $name = $this->parseFragmentName();
@@ -937,6 +963,7 @@ class Parser
             'directives' => $this->parseDirectives(false),
             'selectionSet' => $this->parseSelectionSet(),
             'loc' => $this->loc($start),
+            'description' => $description,
         ]);
     }
 

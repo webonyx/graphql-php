@@ -219,6 +219,51 @@ GRAPHQL,
         );
     }
 
+    /** @see it('prints fragment') */
+    public function testPrintsFragment(): void
+    {
+        self::assertSame(
+            <<<'GRAPHQL'
+                "Fragment description"
+                fragment Foo on Bar {
+                  baz
+                }
+
+                GRAPHQL,
+            Printer::doPrint(Parser::parse('"Fragment description" fragment Foo on Bar { baz }'))
+        );
+    }
+
+    public function testPrintsOperationsWithDescriptions(): void
+    {
+        $expected = <<<'GRAPHQL'
+            """Query description"""
+            query queryName(
+            "Very complex variable"
+            $foo: ComplexType
+            $site: Site = MOBILE
+            ) @onQuery {
+              node(id: $foo)
+            }
+
+            "Anonymous query"
+            query {
+              id
+            }
+
+            GRAPHQL;
+
+        $printed = Printer::doPrint(Parser::parse('
+            """Query description"""
+            query queryName("Very complex variable" $foo: ComplexType, $site: Site = MOBILE) @onQuery { node(id: $foo) }
+            "Anonymous query"
+            query { id }
+        '));
+
+        self::assertSame($expected, $printed);
+        self::assertSame($expected, Printer::doPrint(Parser::parse($printed)));
+    }
+
     /** @see it('prints kitchen sink without altering ast', () => { */
     public function testPrintsKitchenSinkWithoutAlteringAST(): void
     {

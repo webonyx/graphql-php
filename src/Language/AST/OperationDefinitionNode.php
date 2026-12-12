@@ -22,6 +22,8 @@ class OperationDefinitionNode extends Node implements ExecutableDefinitionNode, 
 
     public SelectionSetNode $selectionSet;
 
+    public ?StringValueNode $description = null;
+
     public function __construct(array $vars)
     {
         parent::__construct($vars);

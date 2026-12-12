@@ -24,6 +24,8 @@ class FragmentDefinitionNode extends Node implements ExecutableDefinitionNode, H
 
     public SelectionSetNode $selectionSet;
 
+    public ?StringValueNode $description = null;
+
     public function __construct(array $vars)
     {
         parent::__construct($vars);
