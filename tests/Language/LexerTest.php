@@ -304,6 +304,34 @@ final class LexerTest extends TestCase
         );
     }
 
+    /** @dataProvider unicodeEscapeSequences */
+    public function testLexesUnicodeEscapeSequences(string $body, string $expectedValue): void
+    {
+        self::assertArraySubset(
+            [
+                'kind' => Token::STRING,
+                'start' => 0,
+                'end' => strlen($body),
+                'value' => $expectedValue,
+            ],
+            (array) $this->lexOne($body)
+        );
+    }
+
+    /** @return iterable<array{string, string}> */
+    public static function unicodeEscapeSequences(): iterable
+    {
+        yield ['"unicode \\u{1234}\\u{5678}\\u{90AB}\\u{CDEF}"', "unicode \u{1234}\u{5678}\u{90AB}\u{CDEF}"];
+        yield ['"string with unicode escape outside BMP \\u{1F600}"', "string with unicode escape outside BMP \u{1F600}"];
+        yield ['"string with minimal unicode escape \\u{0}"', "string with minimal unicode escape \u{0}"];
+        yield ['"string with maximal unicode escape \\u{10FFFF}"', "string with maximal unicode escape \u{10FFFF}"];
+        yield ['"string with maximal minimal unicode escape \\u{00000000}"', "string with maximal minimal unicode escape \u{0}"];
+        yield ['"string with unicode surrogate pair escape \\uD83D\\uDE00"', "string with unicode surrogate pair escape \u{1F600}"];
+        yield ['"string with minimal surrogate pair escape \\uD800\\uDC00"', "string with minimal surrogate pair escape \u{10000}"];
+        yield ['"string with maximal surrogate pair escape \\uDBFF\\uDFFF"', "string with maximal surrogate pair escape \u{10FFFF}"];
+        yield ['"control characters \\u0000\\u0007\\u001B[0m"', "control characters \x00\x07\x1B[0m"];
+    }
+
     public function testLexesStringSingleCharEscapeSequences(): void
     {
         self::assertArraySubset(
@@ -511,8 +539,8 @@ final class LexerTest extends TestCase
         yield ['"', 'Unterminated string.', self::loc(1, 2)];
         yield ['"no end quote', 'Unterminated string.', self::loc(1, 14)];
         yield ["'single quotes'", "Unexpected single quote character ('), did you mean to use a double quote (\")?", self::loc(1, 1)];
-        yield ['"contains unescaped \u0007 control char"', 'Invalid character within String: "\\u0007"', self::loc(1, 21)];
-        yield ['"null-byte is not \u0000 end of file"', 'Invalid character within String: "\\u0000"', self::loc(1, 19)];
+        yield ["\"contains unescaped \x07 control char\"", 'Invalid character within String: "\\u0007"', self::loc(1, 21)];
+        yield ["\"null-byte is not \x00 end of file\"", 'Invalid character within String: "\\u0000"', self::loc(1, 19)];
         yield ['"multi' . "\n" . 'line"', 'Unterminated string.', self::loc(1, 7)];
         yield ['"multi
 line"', 'Unterminated string.', self::loc(1, 7)];
@@ -532,6 +560,20 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         yield ['"bad \\uD835\\uXXXX esc"', 'Invalid UTF-16 trailing surrogate: \\uXXXX', self::loc(1, 13)];
         yield ['"bad \\uD835\\uFXXX esc"', 'Invalid UTF-16 trailing surrogate: \\uFXXX', self::loc(1, 13)];
         yield ['"bad \\uD835\\uXXXF esc"', 'Invalid UTF-16 trailing surrogate: \\uXXXF', self::loc(1, 13)];
+        yield ['"bad \\uD83D\\u0041 esc"', 'Invalid UTF-16 trailing surrogate: \\u0041', self::loc(1, 13)];
+        yield ['"bad low surrogate pair \\uD800\\uD800 esc"', 'Invalid UTF-16 trailing surrogate: \\uD800', self::loc(1, 32)];
+        yield ['"bad high surrogate pair \\uDEAD\\uDEAD esc"', 'Invalid character escape sequence: \\uDEAD', self::loc(1, 27)];
+        yield ['"bad surrogate \\uDEAD esc"', 'Invalid character escape sequence: \\uDEAD', self::loc(1, 17)];
+        yield ['"bad surrogate \\u{DEAD} esc"', 'Invalid character escape sequence: \\u{DEAD}', self::loc(1, 17)];
+        yield ['"cannot use braces for surrogate pair \\u{D83D}\\u{DE00} esc"', 'Invalid character escape sequence: \\u{D83D}', self::loc(1, 40)];
+        yield ['"bad \\u{} esc"', 'Invalid character escape sequence: \\u{}', self::loc(1, 7)];
+        yield ['"bad \\u{FXXX} esc"', 'Invalid character escape sequence: \\u{FX', self::loc(1, 7)];
+        yield ['"bad \\u{FFFF esc"', 'Invalid character escape sequence: \\u{FFFF ', self::loc(1, 7)];
+        yield ['"bad \\u{FFFF"', 'Invalid character escape sequence: \\u{FFFF"', self::loc(1, 7)];
+        yield ['"bad \\u{FFFF', 'Invalid character escape sequence: \\u{FFFF', self::loc(1, 7)];
+        yield ['"too high \\u{110000} esc"', 'Invalid character escape sequence: \\u{110000}', self::loc(1, 12)];
+        yield ['"way too high \\u{12345678} esc"', 'Invalid character escape sequence: \\u{12345678}', self::loc(1, 16)];
+        yield ['"too long \\u{000000000} esc"', 'Invalid character escape sequence: \\u{000000000', self::loc(1, 12)];
         yield ['"bad \\' . "\0" . ' esc"', 'Invalid character escape sequence: \\' . "\0", self::loc(1, 7)];
     }
 
