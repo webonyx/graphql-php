@@ -352,6 +352,52 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
+    public function testReportsConflictWithinNestedInlineFragmentsOnce(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            '
+      {
+        ... on Type {
+          ... {
+            x: a
+            x: b
+          }
+        }
+      }
+    ',
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    [new SourceLocation(5, 13), new SourceLocation(6, 13)]
+                ),
+            ]
+        );
+    }
+
+    public function testReportsConflictWithinFieldOfInlineFragmentOnce(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            '
+      {
+        ... on Type {
+          f {
+            x: a
+            x: b
+          }
+        }
+      }
+    ',
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    [new SourceLocation(5, 13), new SourceLocation(6, 13)]
+                ),
+            ]
+        );
+    }
+
     /** @see it('deep conflict') */
     public function testDeepConflict(): void
     {
