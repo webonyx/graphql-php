@@ -6,6 +6,7 @@ use DMS\PHPUnitExtensions\ArraySubset\ArraySubsetAsserts;
 use GraphQL\Deferred;
 use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
+use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\UserError;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
@@ -13,13 +14,16 @@ use GraphQL\Executor\Promise\Adapter\ReactPromiseAdapter;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
+use GraphQL\Language\SourceLocation;
 use GraphQL\Tests\Executor\TestClasses\NotSpecial;
 use GraphQL\Tests\Executor\TestClasses\Special;
+use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
+use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
@@ -1004,6 +1008,196 @@ final class ExecutorTest extends TestCase
             ],
             FormattedError::createFromException($result->errors[0])
         );
+    }
+
+    /**
+     * @return iterable<string, array{ScalarType|EnumType, string}>
+     *
+     * @throws InvariantViolation
+     */
+    public static function leafTypesSerializingToNull(): iterable
+    {
+        yield 'custom scalar' => [
+            new CustomScalarType([
+                'name' => 'NullScalar',
+                'serialize' => static fn ($value) => null,
+            ]),
+            'NullScalar',
+        ];
+
+        yield 'enum' => [
+            new class([
+                'name' => 'NullEnum',
+                'values' => ['FOO' => ['value' => 'foo']],
+            ]) extends EnumType {
+                public function serialize($value)
+                {
+                    return null;
+                }
+            },
+            'NullEnum',
+        ];
+    }
+
+    /** @dataProvider leafTypesSerializingToNull */
+    public function testFailsWhenSerializeReturnsNullForNullableField(ScalarType|EnumType $leafType, string $name): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'leaf' => [
+                        'type' => $leafType,
+                        'resolve' => static fn (): string => 'value',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = Executor::execute($schema, Parser::parse('{ leaf }'));
+
+        self::assertSame(['leaf' => null], $result->data);
+        self::assertCount(1, $result->errors);
+        self::assertSame("Expected `{$name}.serialize(\"value\")` to return non-nullable value, returned: null", $result->errors[0]->getMessage());
+        self::assertSame(['leaf'], $result->errors[0]->path);
+        self::assertEquals([new SourceLocation(1, 3)], $result->errors[0]->getLocations());
+    }
+
+    /** @dataProvider leafTypesSerializingToNull */
+    public function testFailsWhenSerializeReturnsNullForNonNullField(ScalarType|EnumType $leafType, string $name): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'parent' => [
+                        'type' => new ObjectType([
+                            'name' => 'Parent',
+                            'fields' => [
+                                'leaf' => [
+                                    'type' => Type::nonNull($leafType),
+                                    'resolve' => static fn (): string => 'value',
+                                ],
+                            ],
+                        ]),
+                        'resolve' => static fn (): \stdClass => new \stdClass(),
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = Executor::execute($schema, Parser::parse('{ parent { leaf } }'));
+
+        self::assertSame(['parent' => null], $result->data);
+        self::assertCount(1, $result->errors);
+        self::assertSame("Expected `{$name}.serialize(\"value\")` to return non-nullable value, returned: null", $result->errors[0]->getMessage());
+        self::assertSame(['parent', 'leaf'], $result->errors[0]->path);
+        self::assertEquals([new SourceLocation(1, 12)], $result->errors[0]->getLocations());
+    }
+
+    /** @dataProvider leafTypesSerializingToNull */
+    public function testFailsWhenSerializeReturnsNullForListItems(ScalarType|EnumType $leafType, string $name): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'nullableItems' => [
+                        'type' => Type::listOf($leafType),
+                        'resolve' => static fn (): array => ['a', null, 'b'],
+                    ],
+                    'nonNullItems' => [
+                        'type' => Type::listOf(Type::nonNull($leafType)),
+                        'resolve' => static fn (): array => ['a', null, 'b'],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = Executor::execute($schema, Parser::parse('{ nullableItems nonNullItems }'));
+
+        self::assertSame([
+            'nullableItems' => [null, null, null],
+            'nonNullItems' => null,
+        ], $result->data);
+        self::assertCount(3, $result->errors);
+        self::assertSame(
+            [
+                "Expected `{$name}.serialize(\"a\")` to return non-nullable value, returned: null",
+                "Expected `{$name}.serialize(\"b\")` to return non-nullable value, returned: null",
+                "Expected `{$name}.serialize(\"a\")` to return non-nullable value, returned: null",
+            ],
+            array_map(static fn (Error $error): string => $error->getMessage(), $result->errors)
+        );
+        self::assertSame(
+            [
+                ['nullableItems', 0],
+                ['nullableItems', 2],
+                ['nonNullItems', 0],
+            ],
+            array_map(static fn (Error $error): ?array => $error->path, $result->errors)
+        );
+    }
+
+    public function testDoesNotSerializeNullValues(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'leaf' => [
+                        'type' => new CustomScalarType([
+                            'name' => 'ThrowingScalar',
+                            'serialize' => static function ($value): void {
+                                throw new \LogicException('serialize() should not be called for null');
+                            },
+                        ]),
+                        'resolve' => static fn () => null,
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = Executor::execute($schema, Parser::parse('{ leaf }'));
+
+        self::assertSame(['leaf' => null], $result->data);
+        self::assertSame([], $result->errors);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function falsySerializedValues(): iterable
+    {
+        yield 'false' => [false];
+        yield 'zero' => [0];
+        yield 'empty string' => [''];
+    }
+
+    /**
+     * @param mixed $serialized
+     *
+     * @dataProvider falsySerializedValues
+     */
+    public function testAcceptsFalsySerializedValues($serialized): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'leaf' => [
+                        'type' => new CustomScalarType([
+                            'name' => 'FalsyScalar',
+                            'serialize' => static fn ($value) => $serialized,
+                        ]),
+                        'resolve' => static fn (): string => 'value',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = Executor::execute($schema, Parser::parse('{ leaf }'));
+
+        self::assertSame(['leaf' => $serialized], $result->data);
+        self::assertSame([], $result->errors);
     }
 
     /** @see it('executes ignoring invalid non-executable definitions') */
