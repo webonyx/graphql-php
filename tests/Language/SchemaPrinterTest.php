@@ -175,6 +175,23 @@ GRAPHQL
         );
     }
 
+    public function testPrintsDirectiveDefinitionWithArgumentDescriptions(): void
+    {
+        $sdl = <<<'GRAPHQL'
+            directive @auth(
+              """The role required to access the field."""
+              role: String!
+              scope: String
+            ) repeatable on OBJECT | FIELD_DEFINITION
+
+            GRAPHQL;
+
+        $printed = Printer::doPrint(Parser::parse($sdl));
+
+        self::assertSame($sdl, $printed);
+        self::assertSame($sdl, Printer::doPrint(Parser::parse($printed)));
+    }
+
     /** it('prints viral schema correctly', () => {. */
     public function testPrintsViralSchemaCorrectly(): void
     {
