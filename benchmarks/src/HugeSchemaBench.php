@@ -5,9 +5,11 @@ namespace GraphQL\Benchmarks;
 use GraphQL\Benchmarks\Utils\QueryGenerator;
 use GraphQL\Benchmarks\Utils\SchemaGenerator;
 use GraphQL\GraphQL;
+use GraphQL\Language\Parser;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaConfig;
+use GraphQL\Validator\DocumentValidator;
 use Tally\Attribute\Before;
 use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
@@ -50,6 +52,11 @@ class HugeSchemaBench
     public function benchSchemaLazy(): void
     {
         $this->createLazySchema();
+    }
+
+    public function benchParseAndValidateSmallQuery(): void
+    {
+        DocumentValidator::validate($this->schema, Parser::parse($this->smallQuery));
     }
 
     #[Expected(instructions: '71.36M', cycles: '92.33M', memory: '527.8KiB')]

@@ -29,34 +29,10 @@ class OverlappingFieldsCanBeMergedBench
         ]);
     }
 
-    #[Expected(instructions: '14.70M', cycles: '18.46M', memory: '149.8KiB')]
-    public function benchRepeatedFields100(): void
-    {
-        $this->validateRepeatedFields(100);
-    }
-
-    #[Expected(instructions: '70.93M', cycles: '89.29M', memory: '553.0KiB')]
-    public function benchRepeatedFields500(): void
-    {
-        $this->validateRepeatedFields(500);
-    }
-
     #[Expected(instructions: '144.4M', cycles: '182.2M', memory: '1.024MiB')]
     public function benchRepeatedFields1000(): void
     {
         $this->validateRepeatedFields(1000);
-    }
-
-    #[Expected(instructions: '289.0M', cycles: '363.2M', memory: '1.982MiB')]
-    public function benchRepeatedFields2000(): void
-    {
-        $this->validateRepeatedFields(2000);
-    }
-
-    #[Expected(instructions: '429.6M', cycles: '539.7M', memory: '3.024MiB')]
-    public function benchRepeatedFields3000(): void
-    {
-        $this->validateRepeatedFields(3000);
     }
 
     #[Expected(instructions: '45.18M', cycles: '57.67M', memory: '624.3KiB')]
