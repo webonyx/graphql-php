@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.9
+
+### Fixed
+
+- Order `Executor` type aliases so Psalm resolves `ExecutionOptions` in `ImplementationFactory` https://github.com/webonyx/graphql-php/pull/2062
+
 ## v15.52.8
 
 ### Fixed
