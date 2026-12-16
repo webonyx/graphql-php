@@ -2427,7 +2427,7 @@ final class ResolveInfoTest extends TestCase
             ]),
         ]);
 
-        Executor::execute($schema, Parser::parse($document), null, null, null, null, null, $executionOptions);
+        Executor::execute($schema, Parser::parse($document, ['recursionLimit' => 0]), null, null, null, null, null, $executionOptions);
         self::assertInstanceOf(ResolveInfo::class, $seen);
 
         return $seen;

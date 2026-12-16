@@ -1389,7 +1389,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     public function testStopsComparingTooDeeplyNestedFragments(string $query): void
     {
         $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
-        $errors = DocumentValidator::validate($schema, Parser::parse($query), [new OverlappingFieldsCanBeMerged()]);
+        $errors = DocumentValidator::validate($schema, Parser::parse($query, ['recursionLimit' => 0]), [new OverlappingFieldsCanBeMerged()]);
 
         self::assertCount(1, $errors);
         self::assertSame(
@@ -1413,7 +1413,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     public function testComparesFragmentChainsUpToTheDepthLimit(int $depth, string $expectedMessageStart): void
     {
         $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
-        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth)), [new OverlappingFieldsCanBeMerged()]);
+        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth), ['recursionLimit' => 0]), [new OverlappingFieldsCanBeMerged()]);
 
         self::assertCount(1, $errors);
         self::assertStringStartsWith($expectedMessageStart, $errors[0]->getMessage());

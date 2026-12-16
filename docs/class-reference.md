@@ -1264,6 +1264,7 @@ Parses string containing GraphQL query language or [schema definition language](
 - **recursionLimit**:
   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
+  A fragment spread counts like a field whose selection set is the selection set of the fragment.
   Defaults to 256.
   Set to 0 to disable the limit.
 

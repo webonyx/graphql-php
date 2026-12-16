@@ -221,7 +221,7 @@ final class ValidationTest extends ValidatorTestCase
 
         $errors = DocumentValidator::validate(
             BuildSchema::build('type Query { s(a: Int): String }'),
-            Parser::parse($operations . self::fragmentChain('s')),
+            Parser::parse($operations . self::fragmentChain('s'), ['recursionLimit' => 0]),
             [$lookupPerOperationRule]
         );
 
@@ -300,7 +300,7 @@ final class ValidationTest extends ValidatorTestCase
 
         $errors = DocumentValidator::validate(
             BuildSchema::build('type Query { s(a: Int): String }'),
-            Parser::parse($operations . self::fragmentChain($selection)),
+            Parser::parse($operations . self::fragmentChain($selection), ['recursionLimit' => 0]),
             [new NoUnusedFragments(), new NoUnusedVariables(), new NoUndefinedVariables(), new VariablesInAllowedPosition()]
         );
 
