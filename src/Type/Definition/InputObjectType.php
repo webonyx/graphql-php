@@ -63,7 +63,7 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         // $this->fields is initialized lazily
         $this->parseValue = $config['parseValue'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
+        $this->extensionASTNodes = array_values($config['extensionASTNodes'] ?? []);
 
         $this->config = $config;
     }
