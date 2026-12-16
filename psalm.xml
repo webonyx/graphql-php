@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="8"
+    phpVersion="8.1"
+    errorBaseline="psalm-baseline.xml"
+    findUnusedBaselineEntry="true"
+    findUnusedCode="false"
+>
+    <projectFiles>
+        <directory name="src"/>
+        <ignoreFiles>
+            <!-- Requires amphp/amp v2, which is not installed -->
+            <file name="src/Executor/Promise/Adapter/AmpPromiseAdapter.php"/>
+        </ignoreFiles>
+    </projectFiles>
+
+    <!-- PHPStan checks code correctness, Psalm only checks that Psalm users can read our PHPDoc -->
+    <issueHandlers>
+        <DuplicateArrayKey errorLevel="suppress"/>
+        <EmptyArrayAccess errorLevel="suppress"/>
+        <InaccessibleProperty errorLevel="suppress"/>
+        <NoValue errorLevel="suppress"/>
+    </issueHandlers>
+</psalm>

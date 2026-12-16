@@ -144,6 +144,9 @@ Regenerate the [PHPStan baseline](https://phpstan.org/user-guide/baseline):
 composer baseline
 ```
 
+CI also runs [Psalm](https://psalm.dev) 5 with [psalm.xml](psalm.xml) on [src](src), so Psalm users can read our PHPDoc.
+It does not check code correctness, which is the job of PHPStan.
+
 ### Type Assertions
 
 When control flow or native types are insufficient to convince the IDE or PHPStan that a value is of a certain type, but you know it must be due to some invariant, you may assert its type.

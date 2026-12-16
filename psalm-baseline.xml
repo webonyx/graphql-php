@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="5.26.1@d747f6500b38ac4f7dfc5edbcae6e4b637d7add0">
+  <file src="src/Executor/Promise/Adapter/AmpFutureAdapter.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[Promise<covariant Future<mixed>>]]></code>
+    </UndefinedDocblockClass>
+  </file>
+  <file src="src/Executor/Promise/Adapter/ReactPromiseAdapter.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[Promise<covariant ReactPromiseInterface<mixed>>]]></code>
+    </UndefinedDocblockClass>
+  </file>
+  <file src="src/Executor/Promise/Adapter/SyncPromiseAdapter.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[Promise<covariant SyncPromise>]]></code>
+    </UndefinedDocblockClass>
+  </file>
+  <file src="src/Executor/Promise/Adapter/SyncPromiseQueue.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[$queue]]></code>
+    </UndefinedDocblockClass>
+  </file>
+  <file src="src/Executor/Promise/PromiseAdapter.php">
+    <UndefinedDocblockClass>
+      <code><![CDATA[Promise<covariant TAdopted>]]></code>
+    </UndefinedDocblockClass>
+  </file>
+</files>
