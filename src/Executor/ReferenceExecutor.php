@@ -1377,7 +1377,8 @@ class ReferenceExecutor implements ExecutorImplementation
                 throw $error;
             };
 
-            return $this->promiseForAssocArray($results)->then($rethrow, $rethrow);
+            return $this->promiseForAssocArray($results)
+                ->then($rethrow, $rethrow);
         }
 
         // If there are no promises, we can just return the object
