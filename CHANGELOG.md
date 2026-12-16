@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.15
+
+### Fixed
+
+- Fix PHPDoc of `PromiseAdapter::then()` that Psalm 5 rejects https://github.com/webonyx/graphql-php/pull/2074
+- Declare the element type of `NodeList::getIterator()` https://github.com/webonyx/graphql-php/pull/2074
+
 ## v15.52.14
 
 ### Fixed
