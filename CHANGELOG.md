@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.7
+
+### Fixed
+
+- Name the operation in `NoUndefinedVariables` errors when it has a name, and omit it when it has none https://github.com/webonyx/graphql-php/pull/2056
+
 ## v15.52.6
 
 ### Fixed
