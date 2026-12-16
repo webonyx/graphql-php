@@ -7,7 +7,6 @@ use GraphQL\Language\AST\NameNode;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\AST\ObjectFieldNode;
 use GraphQL\Language\Visitor;
-use GraphQL\Language\VisitorOperation;
 use GraphQL\Validator\QueryValidationContext;
 use GraphQL\Validator\SDLValidationContext;
 use GraphQL\Validator\ValidationContext;
@@ -52,7 +51,7 @@ class UniqueInputFieldNames extends ValidationRule
                     $this->knownNames = $knownNames;
                 },
             ],
-            NodeKind::OBJECT_FIELD => function (ObjectFieldNode $node) use ($context): VisitorOperation {
+            NodeKind::OBJECT_FIELD => function (ObjectFieldNode $node) use ($context): void {
                 $fieldName = $node->name->value;
 
                 if (isset($this->knownNames[$fieldName])) {
@@ -63,8 +62,6 @@ class UniqueInputFieldNames extends ValidationRule
                 } else {
                     $this->knownNames[$fieldName] = $node->name;
                 }
-
-                return Visitor::skipNode();
             },
         ];
     }
