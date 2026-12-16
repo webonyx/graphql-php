@@ -1084,7 +1084,7 @@ final class IntrospectionTest extends TestCase
 
         $actual = GraphQL::executeQuery($schema, $source)->toArray();
 
-        self::assertSame($expected, $actual);
+        self::assertSame($expected, $actual); // @phpstan-ignore argument.type (TODO remove after https://github.com/phpstan/phpstan/issues/15986 is fixed)
     }
 
     /** @see it('introspects on input object') */

@@ -1346,25 +1346,39 @@ class ReferenceExecutor implements ExecutorImplementation
     {
         $containsPromise = false;
         $results = [];
-        foreach ($fields as $responseName => $fieldNodes) {
-            $result = $this->resolveField(
-                $parentType,
-                $rootValue,
-                $fieldNodes,
-                $responseName,
-                $path,
-                $unaliasedPath,
-                $this->maybeScopeContext($contextValue)
-            );
-            if ($result === static::$UNDEFINED) {
-                continue;
+        try {
+            foreach ($fields as $responseName => $fieldNodes) {
+                $result = $this->resolveField(
+                    $parentType,
+                    $rootValue,
+                    $fieldNodes,
+                    $responseName,
+                    $path,
+                    $unaliasedPath,
+                    $this->maybeScopeContext($contextValue)
+                );
+                if ($result === static::$UNDEFINED) {
+                    continue;
+                }
+
+                if (! $containsPromise && $this->isPromise($result)) {
+                    $containsPromise = true;
+                }
+
+                $results[$responseName] = $result;
+            }
+        } catch (Error $error) {
+            if (! $containsPromise) {
+                throw $error;
             }
 
-            if (! $containsPromise && $this->isPromise($result)) {
-                $containsPromise = true;
-            }
+            // Ensure that any promises returned by other fields are handled, as they may also reject.
+            $rethrow = static function () use ($error): void {
+                throw $error;
+            };
 
-            $results[$responseName] = $result;
+            return $this->promiseForAssocArray($results)
+                ->then($rethrow, $rethrow);
         }
 
         // If there are no promises, we can just return the object

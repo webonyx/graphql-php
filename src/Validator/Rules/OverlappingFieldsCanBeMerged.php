@@ -75,7 +75,13 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
                     $this->resetValidationState();
                 },
             ],
-            NodeKind::SELECTION_SET => function (SelectionSetNode $selectionSet) use ($context): void {
+            NodeKind::SELECTION_SET => function (SelectionSetNode $selectionSet, $key, $parent) use ($context): void {
+                // Inline fragments are flattened into the selection set that contains them, which already reports their conflicts.
+                // The selection sets of their fields are still visited on their own.
+                if ($parent instanceof InlineFragmentNode) {
+                    return;
+                }
+
                 try {
                     $conflicts = $this->findConflictsWithinSelectionSet(
                         $context,

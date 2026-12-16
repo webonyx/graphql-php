@@ -834,6 +834,7 @@ final class DefinitionTest extends TestCaseBase
         yield [new CustomScalarType([
             'name' => 'ScalarType',
             'description' => $description,
+            'serialize' => static fn ($value) => $value,
         ])];
 
         yield [new UnionType([

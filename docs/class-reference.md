@@ -1283,6 +1283,7 @@ Parses string containing GraphQL query language or [schema definition language](
 - **recursionLimit**:
   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
+  A fragment spread counts like a field whose selection set is the selection set of the fragment.
   Defaults to 256.
   Set to 0 to disable the limit.
 
@@ -1748,12 +1749,12 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 ```php
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
-@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 @phpstan-type ExecutionOptions array{
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
 }
+@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 ```
 
 - **maxCoercionErrors**:
@@ -2026,6 +2027,8 @@ function convertThenable($thenable): GraphQL\Executor\Promise\Promise
  * Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
  *
  * @phpstan-param Promise<covariant TAdopted> $promise
+ *
+ * @psalm-param Promise<TAdopted> $promise
  *
  * @phpstan-return Promise<TAdopted>
  *

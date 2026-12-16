@@ -49,6 +49,10 @@ class SchemaGenerator
 
     public function loadType(string $name): ObjectType
     {
+        if (isset($this->objectTypes[$name])) {
+            return $this->objectTypes[$name];
+        }
+
         $tokens = explode('_', $name);
         $nestingLevel = (int) $tokens[1];
 

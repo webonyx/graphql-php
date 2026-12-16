@@ -403,6 +403,11 @@ class QueryComplexity extends QuerySecurityRule
         return $this->queryComplexity;
     }
 
+    public function setQueryComplexity(int $queryComplexity): void
+    {
+        $this->queryComplexity = $queryComplexity;
+    }
+
     /**
      * Set max query complexity.
      * If equal to 0 no check is done.

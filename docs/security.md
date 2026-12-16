@@ -32,6 +32,8 @@ $ast = Parser::parse($source, ['recursionLimit' => 0]);
 ```
 
 The limit is shared across all recursive entry points (`parseSelectionSet`, `parseValueLiteral`, `parseTypeReference`).
+A fragment spread counts like a field whose selection set is the selection set of the fragment.
+This also protects validation and execution, which recurse once per fragment spread.
 When exceeded, the parser throws a `SyntaxError` before the PHP stack overflows.
 `GraphQL::executeQuery()` and `StandardServer` accept `recursionLimit` as a [request option](executing-queries.md#request-options) too.
 
@@ -69,6 +71,7 @@ $errors = DocumentValidator::validate($schema, $documentNode, null, null, ['maxE
 ## Validation Fragment Work Limit
 
 Documents that reuse fragments across many operations make validation walk the same fragments again and again.
+Checking for fragment cycles walks every fragment spread, and each cycle error carries the location of every spread of its cycle.
 Validation counts this work and aborts once the work exceeds 50000, adding the error `Fragment work limit reached. Validation aborted.`.
 To raise the limit, for example to validate a whole persisted query store at once, pass the `maxFragmentWork` option:
 
