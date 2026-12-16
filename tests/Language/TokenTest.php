@@ -111,9 +111,9 @@ final class TokenTest extends TestCase
         self::assertSame(Token::EOF, $current->kind);
         self::assertSame($loc->endToken, $current);
 
-        $queryType = $unserialized->definitions[0];
+        $queryType = $unserialized->definitions->get(0);
         self::assertInstanceOf(ObjectTypeDefinitionNode::class, $queryType);
-        $lastField = $queryType->fields[1499];
+        $lastField = $queryType->fields->get(1499);
         self::assertNotNull($lastField->loc);
         self::assertNotNull($lastField->loc->startToken);
 

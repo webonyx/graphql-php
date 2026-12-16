@@ -67,7 +67,7 @@ class NodeList implements \IteratorAggregate, \Countable
         array_splice($this->nodes, $offset, 1);
     }
 
-    /** @return \Traversable<array-key, T> */
+    /** @return \Traversable<int, T> */
     public function getIterator(): \Traversable
     {
         foreach ($this->nodes as $key => $_) {

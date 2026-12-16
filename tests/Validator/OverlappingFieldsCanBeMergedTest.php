@@ -1930,8 +1930,8 @@ second line""" })
           fragment First on First { value }
           fragment Second on Second { value }
         ');
-        $first = $document->definitions[1];
-        $second = $document->definitions[2];
+        $first = $document->definitions->get(1);
+        $second = $document->definitions->get(2);
         self::assertInstanceOf(FragmentDefinitionNode::class, $first);
         self::assertInstanceOf(FragmentDefinitionNode::class, $second);
         $second->selectionSet = $first->selectionSet;
