@@ -48,9 +48,6 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
     /** @var array<InputObjectTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var InputObjectConfig */
     public array $config;
 
@@ -68,7 +65,6 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         $this->parseValue = $config['parseValue'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

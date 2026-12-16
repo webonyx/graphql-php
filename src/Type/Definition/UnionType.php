@@ -34,9 +34,6 @@ class UnionType extends Type implements AbstractType, OutputType, CompositeType,
     /** @var array<UnionTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var UnionConfig */
     public array $config;
 
@@ -65,7 +62,6 @@ class UnionType extends Type implements AbstractType, OutputType, CompositeType,
         $this->description = $config['description'] ?? $this->description ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

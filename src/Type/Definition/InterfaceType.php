@@ -38,9 +38,6 @@ class InterfaceType extends Type implements AbstractType, OutputType, CompositeT
     /** @var array<InterfaceTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var InterfaceConfig */
     public array $config;
 
@@ -55,7 +52,6 @@ class InterfaceType extends Type implements AbstractType, OutputType, CompositeT
         $this->description = $config['description'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

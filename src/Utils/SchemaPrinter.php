@@ -179,7 +179,9 @@ class SchemaPrinter
         $mutationType = $schema->getMutationType();
         $subscriptionType = $schema->getSubscriptionType();
 
-        $schemaDirectives = static::printAppliedDirectivesIfEnabled($options, $schema);
+        $schemaDirectives = ($options['includeAppliedDirectives'] ?? false)
+            ? static::printAppliedDirectives($schema)
+            : '';
 
         // Special case: When a schema has no root operation types, no valid schema definition can be printed.
         if ($queryType === null && $mutationType === null && $subscriptionType === null) {
@@ -305,15 +307,12 @@ class SchemaPrinter
         }
 
         if ($allArgsWithoutDescription) {
-            return '('
-                . implode(
-                    ', ',
-                    array_map(
-                        static fn ($arg): string => static::printInputValue($arg, $options),
-                        $args
-                    )
-                )
-                . ')';
+            $printedArgs = [];
+            foreach ($args as $arg) {
+                $printedArgs[] = static::printInputValue($arg, $options);
+            }
+
+            return '(' . implode(', ', $printedArgs) . ')';
         }
 
         $argsStrings = [];
@@ -367,8 +366,9 @@ class SchemaPrinter
         }
 
         return $argDecl
-            . static::printAppliedDirectivesIfEnabled($options, $arg, $arg->deprecationReason === null ? [] : ['deprecated'])
-            . static::printDeprecated($arg);
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($arg, $arg->deprecationReason === null ? [] : ['deprecated']) . static::printDeprecated($arg)
+                : static::printDeprecated($arg));
     }
 
     /**
@@ -385,7 +385,9 @@ class SchemaPrinter
         return static::printDescription($options, $type)
             . "scalar {$type->name}"
             . static::printSpecifiedBy($type)
-            . static::printAppliedDirectivesIfEnabled($options, $type, $type->specifiedByURL === null ? [] : ['specifiedBy']);
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type, $type->specifiedByURL === null ? [] : ['specifiedBy'])
+                : '');
     }
 
     /**
@@ -402,7 +404,9 @@ class SchemaPrinter
         return static::printDescription($options, $type)
             . "type {$type->name}"
             . static::printImplementedInterfaces($type)
-            . static::printAppliedDirectivesIfEnabled($options, $type)
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type)
+                : '')
             . static::printFields($options, $type);
     }
 
@@ -439,8 +443,9 @@ class SchemaPrinter
                 . static::printArgs($options, $f->args, '  ')
                 . ': '
                 . $f->getType()->toString()
-                . static::printAppliedDirectivesIfEnabled($options, $f, $f->deprecationReason === null ? [] : ['deprecated'])
-                . static::printDeprecated($f);
+                . (($options['includeAppliedDirectives'] ?? false)
+                    ? static::printAppliedDirectives($f, $f->deprecationReason === null ? [] : ['deprecated']) . static::printDeprecated($f)
+                    : static::printDeprecated($f));
             $firstInBlock = false;
             $previousHasDescription = $hasDescription;
         }
@@ -523,7 +528,9 @@ class SchemaPrinter
         return static::printDescription($options, $type)
             . "interface {$type->name}"
             . static::printImplementedInterfaces($type)
-            . static::printAppliedDirectivesIfEnabled($options, $type)
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type)
+                : '')
             . static::printFields($options, $type);
     }
 
@@ -545,7 +552,9 @@ class SchemaPrinter
         return static::printDescription($options, $type)
             . 'union '
             . $type->name
-            . static::printAppliedDirectivesIfEnabled($options, $type)
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type)
+                : '')
             . $types;
     }
 
@@ -572,14 +581,17 @@ class SchemaPrinter
             $values[] = static::printDescription($options, $value, '  ', $firstInBlock)
                 . '  '
                 . $value->name
-                . static::printAppliedDirectivesIfEnabled($options, $value, $value->deprecationReason === null ? [] : ['deprecated'])
-                . static::printDeprecated($value);
+                . (($options['includeAppliedDirectives'] ?? false)
+                    ? static::printAppliedDirectives($value, $value->deprecationReason === null ? [] : ['deprecated']) . static::printDeprecated($value)
+                    : static::printDeprecated($value));
             $firstInBlock = false;
         }
 
         return static::printDescription($options, $type)
             . "enum {$type->name}"
-            . static::printAppliedDirectivesIfEnabled($options, $type)
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type)
+                : '')
             . static::printBlock($values);
     }
 
@@ -611,32 +623,11 @@ class SchemaPrinter
 
         return static::printDescription($options, $type)
             . "input {$type->name}"
-            . static::printAppliedDirectivesIfEnabled($options, $type, $type->isOneOf() ? ['oneOf'] : [])
+            . (($options['includeAppliedDirectives'] ?? false)
+                ? static::printAppliedDirectives($type, $type->isOneOf() ? ['oneOf'] : [])
+                : '')
             . ($type->isOneOf() ? ' @oneOf' : '')
             . static::printBlock($fields);
-    }
-
-    /**
-     * @param array<string, bool> $options
-     * @param array<string> $excludedDirectiveNames
-     *
-     * @phpstan-param Options $options
-     * @phpstan-param AppliedDirectiveDefinition $definition
-     *
-     * @throws \JsonException
-     */
-    protected static function printAppliedDirectivesIfEnabled(
-        array $options,
-        object $definition,
-        array $excludedDirectiveNames = []
-    ): string {
-        if (! ($options['includeAppliedDirectives'] ?? false)) {
-            return '';
-        }
-
-        return static::printAppliedDirectives(
-            static::collectAppliedDirectives($definition, $excludedDirectiveNames)
-        );
     }
 
     /**
@@ -652,7 +643,7 @@ class SchemaPrinter
     {
         $directives = $definition instanceof Schema
             ? $definition->getConfig()->schemaDirectives
-            : $definition->directives;
+            : $definition->config['directives'] ?? [];
 
         if ($directives === []) {
             $astNodes = [$definition->astNode];
@@ -678,12 +669,15 @@ class SchemaPrinter
     }
 
     /**
-     * @param array<DirectiveNode> $directives
+     * @param array<string> $excludedDirectiveNames
+     *
+     * @phpstan-param AppliedDirectiveDefinition $definition
      *
      * @throws \JsonException
      */
-    protected static function printAppliedDirectives(array $directives): string
+    protected static function printAppliedDirectives(object $definition, array $excludedDirectiveNames = []): string
     {
+        $directives = static::collectAppliedDirectives($definition, $excludedDirectiveNames);
         if ($directives === []) {
             return '';
         }

@@ -45,9 +45,6 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
     /** @var array<EnumTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var EnumTypeConfig */
     public array $config;
 
@@ -79,7 +76,6 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
         $this->description = $config['description'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

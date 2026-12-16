@@ -72,9 +72,6 @@ class ObjectType extends Type implements OutputType, CompositeType, NullableType
     /** @var array<ObjectTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /**
      * @var callable|null
      *
@@ -105,7 +102,6 @@ class ObjectType extends Type implements OutputType, CompositeType, NullableType
         $this->argsMapper = $config['argsMapper'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

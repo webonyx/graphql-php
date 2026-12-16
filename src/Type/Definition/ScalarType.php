@@ -45,9 +45,6 @@ abstract class ScalarType extends Type implements OutputType, InputType, LeafTyp
     /** @var array<ScalarTypeExtensionNode> */
     public array $extensionASTNodes;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var ScalarConfig */
     public array $config;
 
@@ -63,7 +60,6 @@ abstract class ScalarType extends Type implements OutputType, InputType, LeafTyp
         $this->specifiedByURL = $config['specifiedByURL'] ?? $this->specifiedByURL ?? null;
         $this->astNode = $config['astNode'] ?? null;
         $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

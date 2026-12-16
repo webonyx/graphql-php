@@ -95,9 +95,6 @@ class FieldDefinition
 
     public ?FieldDefinitionNode $astNode;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /**
      * @var callable|null
      *
@@ -128,7 +125,6 @@ class FieldDefinition
         $this->visible = $config['visible'] ?? true;
         $this->deprecationReason = $config['deprecationReason'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->directives = $config['directives'] ?? [];
         $this->complexityFn = $config['complexity'] ?? null;
 
         $this->config = $config;

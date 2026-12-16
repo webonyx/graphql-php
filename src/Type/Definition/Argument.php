@@ -46,9 +46,6 @@ class Argument
 
     public ?InputValueDefinitionNode $astNode;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var ArgumentConfig */
     public array $config;
 
@@ -61,7 +58,6 @@ class Argument
         $this->deprecationReason = $config['deprecationReason'] ?? null;
         // Do nothing for type, it is lazy loaded in getType()
         $this->astNode = $config['astNode'] ?? null;
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

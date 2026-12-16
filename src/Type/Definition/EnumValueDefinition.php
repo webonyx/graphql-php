@@ -28,9 +28,6 @@ class EnumValueDefinition
 
     public ?EnumValueDefinitionNode $astNode;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var EnumValueConfig */
     public array $config;
 
@@ -42,7 +39,6 @@ class EnumValueDefinition
         $this->deprecationReason = $config['deprecationReason'] ?? null;
         $this->description = $config['description'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }

@@ -45,9 +45,6 @@ class InputObjectField
 
     public ?InputValueDefinitionNode $astNode;
 
-    /** @var array<DirectiveNode> */
-    public array $directives;
-
     /** @phpstan-var InputObjectFieldConfig */
     public array $config;
 
@@ -60,7 +57,6 @@ class InputObjectField
         $this->deprecationReason = $config['deprecationReason'] ?? null;
         // Do nothing for type, it is lazy loaded in getType()
         $this->astNode = $config['astNode'] ?? null;
-        $this->directives = $config['directives'] ?? [];
 
         $this->config = $config;
     }
