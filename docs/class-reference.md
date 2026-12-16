@@ -6,8 +6,28 @@ See [related documentation](executing-queries.md).
 ```php
 @phpstan-import-type ArgsMapper from Executor
 @phpstan-import-type FieldResolver from Executor
-@phpstan-import-type ExecutionOptions from Executor
 ```
+
+```php
+@phpstan-type RequestOptions array{
+  noLocation?: bool,
+  allowLegacySDLEmptyFields?: bool,
+  allowLegacySDLImplementsInterfaces?: bool,
+  experimentalFragmentVariables?: bool,
+  recursionLimit?: int<0, max>,
+  maxTokens?: int<1, max>|null,
+  maxErrors?: int,
+  maxFragmentWork?: int,
+  maxFieldComparisonWork?: int,
+  maxFieldConflicts?: int,
+  maxCoercionErrors?: int,
+  maxLookAheadFields?: int,
+  maxQueryComplexity?: int,
+}
+```
+
+Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
+Each step reads its own keys, so the steps must not share a key name.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -17,9 +37,7 @@ See [related documentation](executing-queries.md).
 /**
  * Executes graphql query.
  *
- * More sophisticated GraphQL servers, such as those which persist queries,
- * may wish to separate the validation and execution phases to a static time
- * tooling step, and a server runtime step.
+ * More sophisticated GraphQL servers, such as those which persist queries, may wish to separate the validation and execution phases to a static time tooling step, and a server runtime step.
  *
  * Available options:
  *
@@ -28,33 +46,27 @@ See [related documentation](executing-queries.md).
  * source:
  *    A GraphQL language formatted string representing the requested operation.
  * rootValue:
- *    The value provided as the first argument to resolver functions on the top
- *    level type (e.g. the query object type).
+ *    The value provided as the first argument to resolver functions on the top level type (e.g. the query object type).
  * contextValue:
- *    The context value is provided as an argument to resolver functions after
- *    field arguments. It is used to pass shared information useful at any point
- *    during executing this query, for example the currently logged in user and
- *    connections to databases or other services.
- *    If the passed object implements the `ScopedContext` interface,
- *    its `clone()` method will be called before passing the context down to a field.
+ *    The context value is provided as an argument to resolver functions after field arguments.
+ *    It is used to pass shared information useful at any point during executing this query, for example the currently logged in user and connections to databases or other services.
+ *    If the passed object implements the `ScopedContext` interface, its `clone()` method will be called before passing the context down to a field.
  *    This allows passing information to child fields in the query tree without affecting sibling or parent fields.
  * variableValues:
- *    A mapping of variable name to runtime value to use for all variables
- *    defined in the requestString.
+ *    A mapping of variable name to runtime value to use for all variables defined in the requestString.
  * operationName:
- *    The name of the operation to use if requestString contains multiple
- *    possible operations. Can be omitted if requestString contains only
- *    one operation.
+ *    The name of the operation to use if requestString contains multiple possible operations.
+ *    Can be omitted if requestString contains only one operation.
  * fieldResolver:
  *    A resolver function to use when one is not provided by the schema.
- *    If not provided, the default field resolver is used (which looks for a
- *    value on the source value with the field's name).
+ *    If not provided, the default field resolver is used (which looks for a value on the source value with the field's name).
  * validationRules:
- *    A set of rules for query validation step. Default value is all available rules.
- *    Empty array would allow to skip query validation (may be convenient for persisted
- *    queries which are validated before persisting and assumed valid during execution)
+ *    A set of rules for query validation step.
+ *    Default value is all available rules.
+ *    Empty array would allow to skip query validation.
+ *    This may be convenient for persisted queries which are validated before persisting and assumed valid during execution.
  * executionOptions:
- *    Options for the execution step, see ExecutionOptions in Executor.
+ *    Options for parsing, validation and execution, see RequestOptions.
  *
  * @param string|DocumentNode $source
  * @param mixed $rootValue
@@ -62,7 +74,7 @@ See [related documentation](executing-queries.md).
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -93,7 +105,7 @@ static function executeQuery(
  * @param array<string, mixed>|null $variableValues
  * @param array<ValidationRule>|null $validationRules Defaults to using all available rules
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  *
@@ -430,7 +442,8 @@ static function getNullableType(GraphQL\Type\Definition\Type $type): GraphQL\Typ
 
 Structure containing information useful for field resolution process.
 
-Passed as 4th argument to every field resolver. See [docs on field resolving (data fetching)](data-fetching.md).
+Passed as 4th argument to every field resolver.
+See [docs on field resolving (data fetching)](data-fetching.md).
 
 ```php
 @phpstan-import-type QueryPlanOptions from QueryPlan
@@ -438,6 +451,9 @@ Passed as 4th argument to every field resolver. See [docs on field resolving (da
 
 ```php
 @phpstan-type Path list<string|int>
+@phpstan-type ResolveInfoOptions array{
+  maxLookAheadFields?: int,
+}
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Props
@@ -481,7 +497,8 @@ public $fieldNodes;
 public $parentType;
 
 /**
- * Path to this field from the very root value. When fields are aliased, the path includes aliases.
+ * Path to this field from the very root value.
+ * When fields are aliased, the path includes aliases.
  *
  * @api
  *
@@ -492,7 +509,8 @@ public $parentType;
 public $path;
 
 /**
- * Path to this field from the very root value. This will never include aliases.
+ * Path to this field from the very root value.
+ * This will never include aliases.
  *
  * @api
  *
@@ -554,6 +572,13 @@ public $variableValues;
  * @var array<string, mixed>|null
  */
 public $rawVariableValues;
+
+/**
+ * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+ *
+ * @api
+ */
+public $maxLookAheadFields;
 ```
 
 ### GraphQL\Type\Definition\ResolveInfo Methods
@@ -575,8 +600,7 @@ public $rawVariableValues;
  *   }
  * }
  *
- * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1,
- * this method will return:
+ * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1, this method will return:
  * [
  *     'id' => true,
  *     'nested' => [
@@ -590,7 +614,7 @@ public $rawVariableValues;
  *
  * @param int $depth How many levels to include in the output beyond the first
  *
- * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
  *
  * @return array<string, mixed>
  *
@@ -607,8 +631,10 @@ function getFieldSelection(int $depth = 0): array
  * For each of those selections, you can find the following keys:
  * - "args" contains the passed arguments for this field/alias (not on an union inline fragment)
  * - "type" contains the related Type instance found (will be the same for all aliases of a field)
- * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType). The structure is recursive from here.
- * - "unions" contains potential object types contained in an UnionType (only on UnionType). The structure is recursive from here and will go through the selectionSet of the object types.
+ * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType).
+ *   The structure is recursive from here.
+ * - "unions" contains potential object types contained in an UnionType (only on UnionType).
+ *   The structure is recursive from here and will go through the selectionSet of the object types.
  *
  * Example:
  * {
@@ -632,10 +658,7 @@ function getFieldSelection(int $depth = 0): array
  *   }
  * }
  *
- * Given this ResolveInfo instance is a part of root field resolution,
- * $depth === 1,
- * and fields "nested" represents an ObjectType named "Nested",
- * this method will return:
+ * Given this ResolveInfo instance is a part of root field resolution, $depth === 1, and fields "nested" represents an ObjectType named "Nested", this method will return:
  * [
  *     'id' => [
  *         'id' => [
@@ -719,7 +742,7 @@ function getFieldSelection(int $depth = 0): array
  * @param int $depth How many levels to include in the output beyond the first
  *
  * @throws \Exception
- * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+ * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
  * @throws InvariantViolation
  *
  * @return array<string, mixed>
@@ -805,8 +828,7 @@ const LOCATIONS = [
 
 Configuration options for schema construction.
 
-The options accepted by the **create** method are described
-in the [schema definition docs](schema-definition.md#configuration-options).
+The options accepted by the **create** method are described in the [schema definition docs](schema-definition.md#configuration-options).
 
 Usage example:
 
@@ -841,8 +863,7 @@ Usage example:
 
 ```php
 /**
- * Converts an array of options to instance of SchemaConfig
- * (or just returns empty config when array is not passed).
+ * Converts an array of options to instance of SchemaConfig (or just returns empty config when array is not passed).
  *
  * @phpstan-param SchemaConfigOptions $options
  *
@@ -946,8 +967,8 @@ function getScalarOverrides(): ?array
 
 ```php
 /**
- * Deeper validation (that each override is a ScalarType named after a built-in scalar)
- * runs during schema validation, see SchemaValidationContext::validateScalarOverrides().
+ * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation.
+ * See SchemaValidationContext::validateScalarOverrides().
  *
  * @param array<ScalarType>|null $scalarOverrides
  *
@@ -998,9 +1019,9 @@ function setTypeLoader(?callable $typeLoader): self
 
 Schema Definition (see [schema definition docs](schema-definition.md)).
 
-A Schema is created by supplying the root types of each type of operation:
-query, mutation (optional) and subscription (optional). A schema definition is
-then supplied to the validator and executor. Usage Example:
+A Schema is created by supplying the root types of each type of operation: query, mutation (optional) and subscription (optional).
+A schema definition is then supplied to the validator and executor.
+Usage Example:
 
     $schema = new GraphQL\Type\Schema([
       'query' => $MyAppQueryRootType,
@@ -1041,7 +1062,8 @@ function __construct($config)
 /**
  * Returns all types in this schema.
  *
- * This operation requires a full schema scan. Do not use in production environment.
+ * This operation requires a full schema scan.
+ * Do not use in production environment.
  *
  * @throws InvariantViolation
  *
@@ -1107,10 +1129,10 @@ function getType(string $name): ?GraphQL\Type\Definition\Type
 
 ```php
 /**
- * Returns all possible concrete types for given abstract type
- * (implementations for interfaces and members of union type for unions).
+ * Returns all possible concrete types for given abstract type (implementations for interfaces and members of union type for unions).
  *
- * This operation requires full schema scan. Do not use in production environment.
+ * This operation requires full schema scan.
+ * Do not use in production environment.
  *
  * @param AbstractType&Type $abstractType
  *
@@ -1127,7 +1149,8 @@ function getPossibleTypes(GraphQL\Type\Definition\AbstractType $abstractType): a
 /**
  * Returns all types that implement a given interface type.
  *
- * This operation requires full schema scan. Do not use in production environment.
+ * This operation requires full schema scan.
+ * Do not use in production environment.
  *
  * @api
  *
@@ -1168,7 +1191,8 @@ function getDirective(string $name): ?GraphQL\Type\Definition\Directive
 /**
  * Throws if the schema is not valid.
  *
- * This operation requires a full schema scan. Do not use in production environment.
+ * This operation requires a full schema scan.
+ * Do not use in production environment.
  *
  * @throws Error
  * @throws InvariantViolation
@@ -1182,7 +1206,8 @@ function assertValid(): void
 /**
  * Validate the schema and return any errors.
  *
- * This operation requires a full schema scan. Do not use in production environment.
+ * This operation requires a full schema scan.
+ * Do not use in production environment.
  *
  * @throws InvariantViolation
  *
@@ -1225,7 +1250,8 @@ Parses string containing GraphQL query language or [schema definition language](
 - **experimentalFragmentVariables**:
   If enabled, the parser will understand and parse variable definitions contained in a fragment definition.
   They'll be represented in the `variableDefinitions` field of the FragmentDefinitionNode.
-  The syntax is identical to normal, query-defined variables. For example:
+  The syntax is identical to normal, query-defined variables.
+  For example:
 
   ```graphql
   fragment A($var: Boolean = false) on T {
@@ -1238,10 +1264,13 @@ Parses string containing GraphQL query language or [schema definition language](
 - **recursionLimit**:
   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
-  Defaults to 256. Set to 0 to disable the limit.
+  A fragment spread counts like a field whose selection set is the selection set of the fragment.
+  Defaults to 256.
+  Set to 0 to disable the limit.
 
 - **maxTokens**:
-  Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
+  Parser CPU and memory usage scales linearly with the number of tokens in a document.
+  Parsing happens before validation, so even an invalid document can use a lot of resources.
   Set this option to limit the number of tokens a document may contain.
   Parsing then fails with a syntax error.
   There is no limit by default.
@@ -1342,8 +1371,7 @@ static function parse($source, array $options = []): GraphQL\Language\AST\Docume
  *
  * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
  *
- * This is useful within tools that operate upon GraphQL Values directly and
- * in isolation of complete GraphQL documents.
+ * This is useful within tools that operate upon GraphQL Values directly and in isolation of complete GraphQL documents.
  *
  * Consider providing the results to the utility function: `GraphQL\Utils\AST::valueFromAST()`.
  *
@@ -1367,8 +1395,7 @@ static function parseValue($source, array $options = [])
  *
  * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
  *
- * This is useful within tools that operate upon GraphQL Types directly and
- * in isolation of complete GraphQL documents.
+ * This is useful within tools that operate upon GraphQL Types directly and in isolation of complete GraphQL documents.
  *
  * Consider providing the results to the utility function: `GraphQL\Utils\AST::typeFromAST()`.
  *
@@ -1388,7 +1415,8 @@ static function parseType($source, array $options = [])
 
 ## GraphQL\Language\Printer
 
-Prints AST to string. Capable of printing GraphQL queries and Type definition language.
+Prints AST to string.
+Capable of printing GraphQL queries and Type definition language.
 Useful for pretty-printing queries or printing back AST for logging, documentation, etc.
 
 Usage example:
@@ -1462,9 +1490,9 @@ static function stripIgnoredCharacters($source): string
 
 Utility for efficient AST traversal and modification.
 
-`visit()` will walk through an AST using a depth first traversal, calling
-the visitor's enter function at each node in the traversal, and calling the
-leave function after visiting that node and all of its child nodes.
+`visit()` will walk through an AST using a depth first traversal.
+It calls the visitor's enter function at each node in the traversal.
+It calls the leave function after visiting that node and all of its child nodes.
 
 By returning different values from the `enter` and `leave` functions, the behavior of the visitor can be altered.
 
@@ -1474,9 +1502,8 @@ By returning different values from the `enter` and `leave` functions, the behavi
 - `Visitor::removeNode()`: remove the current node
 - return any other value: replace this node with the returned value
 
-When using `visit()` to edit an AST, the original AST will not be modified, and
-a new version of the AST with the changes applied will be returned from the
-visit function.
+When using `visit()` to edit an AST, the original AST will not be modified.
+The visit function returns a new version of the AST with the changes applied.
 
 ```php
 $editedAST = Visitor::visit($ast, [
@@ -1489,10 +1516,8 @@ $editedAST = Visitor::visit($ast, [
 ]);
 ```
 
-Alternatively to providing `enter` and `leave` functions, a visitor can
-instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind),
-or enter/leave visitors at a named key, leading to four permutations of
-visitor API:
+Alternatively to providing `enter` and `leave` functions, a visitor can instead provide functions named the same as the [kinds of AST nodes](class-reference.md#graphqllanguageastnodekind), or enter/leave visitors at a named key.
+This leads to four permutations of visitor API:
 
 1. Named visitors triggered when entering a node a specific kind.
 
@@ -1504,8 +1529,7 @@ visitor API:
    ]);
    ```
 
-2. Named visitors that trigger upon entering and leaving a node of
-   a specific kind.
+2. Named visitors that trigger upon entering and leaving a node of a specific kind.
 
    ```php
    Visitor::visit($ast, [
@@ -1706,15 +1730,23 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 ```php
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
-@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 @phpstan-type ExecutionOptions array{
   maxCoercionErrors?: int,
+  maxLookAheadFields?: int,
+  maxQueryComplexity?: int,
 }
+@phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 ```
 
 - **maxCoercionErrors**:
   Variable coercion aborts with an additional error once it finds more errors than this.
   Defaults to 50.
+- **maxLookAheadFields**:
+  `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
+  Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
+- **maxQueryComplexity**:
+  `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
+  Defaults to 0, which disables the check.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -1752,8 +1784,7 @@ static function execute(
 
 ```php
 /**
- * Same as execute(), but requires promise adapter and returns a promise which is always
- * fulfilled with an instance of ExecutionResult and never rejected.
+ * Same as execute(), but requires promise adapter and returns a promise which is always fulfilled with an instance of ExecutionResult and never rejected.
  *
  * Useful for async PHP platforms.
  *
@@ -1783,18 +1814,15 @@ static function promiseToExecute(
 
 ## GraphQL\Executor\ScopedContext
 
-When the object passed as `$contextValue` to GraphQL execution implements this,
-its `clone()` method will be called before passing the context down to a field.
+When the object passed as `$contextValue` to GraphQL execution implements this, its `clone()` method will be called before passing the context down to a field.
 This allows passing information to child fields in the query tree without affecting sibling or parent fields.
 
 ## GraphQL\Executor\ExecutionResult
 
 Returned after [query execution](executing-queries.md).
-Represents both - result of successful execution and of a failed one
-(with errors collected in `errors` prop).
+Represents both - result of successful execution and of a failed one (with errors collected in `errors` prop).
 
-Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format)
-serializable array using `toArray()`.
+Could be converted to [spec-compliant](https://facebook.github.io/graphql/#sec-Response-Format) serializable array using `toArray()`.
 
 ```php
 @phpstan-type SerializableError array{
@@ -1830,8 +1858,7 @@ public $data;
 /**
  * Errors registered during query execution.
  *
- * If an error was caused by exception thrown in resolver, $error->getPrevious() would
- * contain original exception.
+ * If an error was caused by exception thrown in resolver, $error->getPrevious() would contain original exception.
  *
  * @api
  *
@@ -1891,11 +1918,9 @@ function setErrorsHandler(?callable $errorsHandler): self
 
 ```php
 /**
- * Converts GraphQL query result to spec-compliant serializable array using provided
- * errors handler and formatter.
+ * Converts GraphQL query result to spec-compliant serializable array using provided errors handler and formatter.
  *
- * If debug argument is passed, output of error formatter is enriched which debugging information
- * ("debugMessage", "trace" keys depending on flags).
+ * If debug argument is passed, output of error formatter is enriched which debugging information ("debugMessage", "trace" keys depending on flags).
  *
  * $debug argument must sum of flags from @see \GraphQL\Error\DebugFlag
  *
@@ -1904,6 +1929,45 @@ function setErrorsHandler(?callable $errorsHandler): self
  * @api
  */
 function toArray(int $debug = 'GraphQL\\Error\\DebugFlag::NONE'): array
+```
+
+## GraphQL\Executor\Complexity
+
+Calculates the complexity of the operation that execution selects.
+
+```php
+@phpstan-import-type ExecutionOptions from Executor
+```
+
+@see \GraphQL\Tests\Executor\ComplexityTest
+
+### GraphQL\Executor\Complexity Methods
+
+```php
+/**
+ * Returns the errors of coercing the variables the complexity depends on, and the complexity of the operation to execute.
+ *
+ * Expects a document that passed validation.
+ * Returns the complexity 0 when execution would select no operation, since execution then reports that error.
+ * With a maxQueryComplexity other than 0, the errors include the complexity error once the complexity exceeds it, and complexity functions are skipped once their children exceed it.
+ *
+ * @param array<string, mixed>|null $variableValues
+ *
+ * @phpstan-param ExecutionOptions $options
+ *
+ * @throws \Exception
+ *
+ * @return array{list<Error>, int}
+ *
+ * @api
+ */
+static function calculate(
+    GraphQL\Type\Schema $schema,
+    GraphQL\Language\AST\DocumentNode $document,
+    ?array $variableValues = null,
+    ?string $operationName = null,
+    array $options = []
+): array
 ```
 
 ## GraphQL\Executor\Promise\PromiseAdapter
@@ -1940,10 +2004,12 @@ function convertThenable($thenable): GraphQL\Executor\Promise\Promise
 
 ```php
 /**
- * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described
- * in Promises/A+ specs. Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
+ * Accepts our Promise wrapper, extracts adopted promise out of it and executes actual `then` logic described in Promises/A+ specs.
+ * Then returns new wrapped instance of GraphQL\Executor\Promise\Promise.
  *
  * @phpstan-param Promise<covariant TAdopted> $promise
+ *
+ * @psalm-param Promise<TAdopted> $promise
  *
  * @phpstan-return Promise<TAdopted>
  *
@@ -1995,8 +2061,7 @@ function createRejected(Throwable $reason): GraphQL\Executor\Promise\Promise
 
 ```php
 /**
- * Given an iterable of promises (or values), returns a promise that is fulfilled when all the
- * items in the iterable are fulfilled.
+ * Given an iterable of promises (or values), returns a promise that is fulfilled when all the items in the iterable are fulfilled.
  *
  * @param iterable<Promise|mixed> $promisesOrValues
  *
@@ -2084,20 +2149,17 @@ static function count(): int
 
 Implements the "Validation" section of the spec.
 
-Validation runs synchronously, returning an array of encountered errors, or
-an empty array if no errors were encountered and the document is valid.
+Validation runs synchronously, returning an array of encountered errors, or an empty array if no errors were encountered and the document is valid.
 
-A list of specific validation rules may be provided. If not provided, the
-default list of rules defined by the GraphQL specification will be used.
+A list of specific validation rules may be provided.
+If not provided, the default list of rules defined by the GraphQL specification will be used.
 
-Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule
-which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
+Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
 
-Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror),
-or array of such instances when invalid.
+Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror), or array of such instances when invalid.
 
-Optionally a custom TypeInfo instance may be provided. If not provided, one
-will be created from the provided schema.
+Optionally a custom TypeInfo instance may be provided.
+If not provided, one will be created from the provided schema.
 Do not reuse a TypeInfo after validation aborted.
 
 ```php
@@ -2194,18 +2256,14 @@ static function removeRule(GraphQL\Validator\Rules\ValidationRule $rule): void
 
 ## GraphQL\Error\Error
 
-Describes an Error found during the parse, validate, or
-execute phases of performing a GraphQL operation. In addition to a message
-and stack trace, it also includes information about the locations in a
-GraphQL document and/or execution result that correspond to the Error.
+Describes an Error found during the parse, validate, or execute phases of performing a GraphQL operation.
+In addition to a message and stack trace, it also includes information about the locations in a GraphQL document and/or execution result that correspond to the Error.
 
-When the error was caused by an exception thrown in resolver, original exception
-is available via `getPrevious()`.
+When the error was caused by an exception thrown in resolver, original exception is available via `getPrevious()`.
 
 Also read related docs on [error handling](error-handling.md)
 
-Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class
-are available in addition to those listed below.
+Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class are available in addition to those listed below.
 
 @see \GraphQL\Tests\Error\ErrorTest
 
@@ -2219,9 +2277,8 @@ are available in addition to those listed below.
  * $location->line;
  * $location->column;
  *
- * Errors during validation often contain multiple locations, for example to
- * point out to field mentioned in multiple fragments. Errors during execution include a
- * single location, the field which produced the error.
+ * Errors during validation often contain multiple locations, for example to point out to field mentioned in multiple fragments.
+ * Errors during execution include a single location, the field which produced the error.
  *
  * @return array<int, SourceLocation>
  *
@@ -2233,7 +2290,8 @@ function getLocations(): array
 ```php
 /**
  * Returns an array describing the path from the root value to the field which produced this error.
- * Only included for execution errors. When fields are aliased, the path includes aliases.
+ * Only included for execution errors.
+ * When fields are aliased, the path includes aliases.
  *
  * @return list<int|string>|null
  *
@@ -2245,7 +2303,8 @@ function getPath(): ?array
 ```php
 /**
  * Returns an array describing the path from the root value to the field which produced this error.
- * Only included for execution errors. This will never include aliases.
+ * Only included for execution errors.
+ * This will never include aliases.
  *
  * @return list<int|string>|null
  *
@@ -2325,8 +2384,7 @@ static function enable($enable = true): void
 
 Implementing ClientAware allows graphql-php to decide if this error is safe to be shown to clients.
 
-Only errors that both implement this interface and return true from `isClientSafe()`
-will retain their original error message during formatting.
+Only errors that both implement this interface and return true from `isClientSafe()` will retain their original error message during formatting.
 
 All other errors will have their message replaced with "Internal server error".
 
@@ -2358,8 +2416,7 @@ const RETHROW_UNSAFE_EXCEPTIONS = 8;
 ## GraphQL\Error\FormattedError
 
 This class is used for [default error formatting](error-handling.md).
-It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors)
-and provides tools for error debugging.
+It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors) and provides tools for error debugging.
 
 @see ExecutionResult
 
@@ -2386,8 +2443,7 @@ static function setInternalErrorMessage(string $msg): void
 /**
  * Convert any exception to a GraphQL spec compliant array.
  *
- * This method only exposes the exception message when the given exception
- * implements the ClientAware interface, or when debug flags are passed.
+ * This method only exposes the exception message when the given exception implements the ClientAware interface, or when debug flags are passed.
  *
  * For a list of available debug flags @see \GraphQL\Error\DebugFlag constants.
  *
@@ -2420,8 +2476,7 @@ static function toSafeTrace(Throwable $error): array
 
 ## GraphQL\Server\StandardServer
 
-GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql)
-and [Apollo Server](https://github.com/apollographql/graphql-server).
+GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql) and [Apollo Server](https://github.com/apollographql/graphql-server).
 Usage Example:.
 
     $server = new StandardServer([
@@ -2460,11 +2515,9 @@ function __construct($config)
  * Parses HTTP request, executes and emits response (using standard PHP `header` function and `echo`).
  *
  * When $parsedBody is not set, it uses PHP globals to parse a request.
- * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
- * and then pass it to the server.
+ * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
  *
- * See `executeRequest()` if you prefer to emit the response yourself
- * (e.g. using the Response object of some framework).
+ * See `executeRequest()` if you prefer to emit the response yourself (e.g. using the Response object of some framework).
  *
  * @param OperationParams|array<OperationParams> $parsedBody
  *
@@ -2479,12 +2532,10 @@ function handleRequest($parsedBody = null): void
 
 ```php
 /**
- * Executes a GraphQL operation and returns an execution result
- * (or promise when promise adapter is different from SyncPromiseAdapter).
+ * Executes a GraphQL operation and returns an execution result (or promise when promise adapter is different from SyncPromiseAdapter).
  *
  * When $parsedBody is not set, it uses PHP globals to parse a request.
- * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
- * and then pass it to the server.
+ * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
  *
  * PSR-7 compatible method executePsrRequest() does exactly this.
  *
@@ -2505,8 +2556,7 @@ function executeRequest($parsedBody = null)
 /**
  * Executes PSR-7 request and fulfills PSR-7 response.
  *
- * See `executePsrRequest()` if you prefer to create response yourself
- * (e.g. using specific JsonResponse instance of some framework).
+ * See `executePsrRequest()` if you prefer to create response yourself (e.g. using specific JsonResponse instance of some framework).
  *
  * @throws \Exception
  * @throws \InvalidArgumentException
@@ -2528,8 +2578,7 @@ function processPsrRequest(
 
 ```php
 /**
- * Executes GraphQL operation and returns execution result
- * (or promise when promise adapter is different from SyncPromiseAdapter).
+ * Executes GraphQL operation and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
  *
  * @throws \Exception
  * @throws \JsonException
@@ -2546,8 +2595,8 @@ function executePsrRequest(Psr\Http\Message\RequestInterface $request)
 ## GraphQL\Server\ServerConfig
 
 Server configuration class.
-Could be passed directly to server constructor. List of options accepted by **create** method is
-[described in docs](executing-queries.md#server-configuration-options).
+Could be passed directly to server constructor.
+List of options accepted by **create** method is [described in docs](executing-queries.md#server-configuration-options).
 
 Usage example:
 
@@ -2567,7 +2616,7 @@ Usage example:
 
 ```php
 @phpstan-import-type ErrorsHandler from ExecutionResult
-@phpstan-import-type ExecutionOptions from Executor
+@phpstan-import-type RequestOptions from GraphQL
 @phpstan-import-type ErrorFormatter from ExecutionResult
 ```
 
@@ -2577,8 +2626,7 @@ Usage example:
 
 ```php
 /**
- * Converts an array of options to instance of ServerConfig
- * (or just returns empty config when array is not passed).
+ * Converts an array of options to instance of ServerConfig (or just returns empty config when array is not passed).
  *
  * @param array<string, mixed> $config
  *
@@ -2671,9 +2719,9 @@ function setQueryBatching(bool $enableBatching): self
 
 ```php
 /**
- * Options for the execution step, see ExecutionOptions in Executor.
+ * Options for parsing, validation and execution, see RequestOptions in GraphQL.
  *
- * @phpstan-param ExecutionOptions $executionOptions
+ * @phpstan-param RequestOptions $executionOptions
  *
  * @api
  */
@@ -2690,17 +2738,14 @@ Contains functionality that could be re-used by various server implementations.
 
 ```php
 /**
- * Parses HTTP request using PHP globals and returns GraphQL OperationParams
- * contained in this request. For batched requests it returns an array of OperationParams.
+ * Parses HTTP request using PHP globals and returns GraphQL OperationParams contained in this request.
+ * For batched requests it returns an array of OperationParams.
  *
- * This function does not check validity of these params
- * (validation is performed separately in validateOperationParams() method).
+ * This function does not check validity of these params (validation is performed separately in validateOperationParams() method).
  *
- * If $readRawBodyFn argument is not provided - will attempt to read raw request body
- * from `php://input` stream.
+ * If $readRawBodyFn argument is not provided - will attempt to read raw request body from `php://input` stream.
  *
- * Internally it normalizes input to $method, $bodyParams and $queryParams and
- * calls `parseRequestParams()` to produce actual return value.
+ * Internally it normalizes input to $method, $bodyParams and $queryParams and calls `parseRequestParams()` to produce actual return value.
  *
  * For PSR-7 request parsing use `parsePsrRequest()` instead.
  *
@@ -2715,8 +2760,7 @@ function parseHttpRequest(?callable $readRawBodyFn = null)
 
 ```php
 /**
- * Parses normalized request params and returns instance of OperationParams
- * or array of OperationParams in case of batch operation.
+ * Parses normalized request params and returns instance of OperationParams or array of OperationParams in case of batch operation.
  *
  * Returned value is a suitable input for `executeOperation` or `executeBatch` (if array)
  *
@@ -2734,8 +2778,7 @@ function parseRequestParams(string $method, array $bodyParams, array $queryParam
 
 ```php
 /**
- * Checks validity of OperationParams extracted from HTTP request and returns an array of errors
- * if params are invalid (or empty array when params are valid).
+ * Checks validity of OperationParams extracted from HTTP request and returns an array of errors if params are invalid (or empty array when params are valid).
  *
  * @return list<RequestError>
  *
@@ -2746,8 +2789,7 @@ function validateOperationParams(GraphQL\Server\OperationParams $params): array
 
 ```php
 /**
- * Executes GraphQL operation with given server configuration and returns execution result
- * (or promise when promise adapter is different from SyncPromiseAdapter).
+ * Executes GraphQL operation with given server configuration and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
  *
  * @throws \Exception
  * @throws InvariantViolation
@@ -2761,8 +2803,7 @@ function executeOperation(GraphQL\Server\ServerConfig $config, GraphQL\Server\Op
 
 ```php
 /**
- * Executes batched GraphQL operations with shared promise queue
- * (thus, effectively batching deferreds|promises of all queries at once).
+ * Executes batched GraphQL operations with shared promise queue (thus, effectively batching deferreds|promises of all queries at once).
  *
  * @param array<OperationParams> $operations
  *
@@ -2827,9 +2868,7 @@ function toPsrResponse(
 
 Structure representing parsed HTTP parameters for GraphQL operation.
 
-The properties in this class are not strictly typed, as this class
-is only meant to serve as an intermediary representation which is
-not yet validated.
+The properties in this class are not strictly typed, as this class is only meant to serve as an intermediary representation which is not yet validated.
 
 ### GraphQL\Server\OperationParams Props
 
@@ -2947,8 +2986,7 @@ See [schema definition language docs](schema-definition-language.md) for details
 
 ```php
 /**
- * A helper function to build a GraphQLSchema directly from a source
- * document.
+ * A helper function to build a GraphQLSchema directly from a source document.
  *
  * @param DocumentNode|Source|string $source
  * @param array<string, bool> $options
@@ -2981,8 +3019,8 @@ static function build(
  *
  * If no schema definition is provided, then it will look for types named Query and Mutation.
  *
- * Given that AST it constructs a @see \GraphQL\Type\Schema. The resulting schema
- * has no resolve methods, so execution will use default resolvers.
+ * Given that AST it constructs a @see \GraphQL\Type\Schema.
+ * The resulting schema has no resolve methods, so execution will use default resolvers.
  *
  * @param array<string, bool> $options
  * @param iterable<Type&NamedType> $types
@@ -3030,8 +3068,7 @@ Various utilities dealing with AST.
  * ]);
  * ```
  *
- * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList`
- * returning instances of `StringValueNode` on access.
+ * Will produce instance of `ListValueNode` where `values` prop is a lazily-evaluated `NodeList` returning instances of `StringValueNode` on access.
  *
  * This is a reverse operation for AST::toArray($node)
  *
@@ -3060,8 +3097,7 @@ static function toArray(GraphQL\Language\AST\Node $node): array
 /**
  * Produces a GraphQL Value AST given a PHP value.
  *
- * Optionally, a GraphQL type may be provided, which will be used to
- * disambiguate between value primitives.
+ * Optionally, a GraphQL type may be provided, which will be used to disambiguate between value primitives.
  *
  * | PHP Value     | GraphQL Value        |
  * | ------------- | -------------------- |
@@ -3093,11 +3129,9 @@ static function astFromValue($value, GraphQL\Type\Definition\InputType $type): ?
 /**
  * Produces a PHP value given a GraphQL Value AST.
  *
- * A GraphQL type must be provided, which will be used to interpret different
- * GraphQL Value literals.
+ * A GraphQL type must be provided, which will be used to interpret different GraphQL Value literals.
  *
- * Returns `null` when the value could not be validly coerced according to
- * the provided type.
+ * Returns `null` when the value could not be validly coerced according to the provided type.
  *
  * | GraphQL Value        | PHP Value     |
  * | -------------------- | ------------- |
@@ -3130,8 +3164,8 @@ static function valueFromAST(
 /**
  * Produces a PHP value given a GraphQL Value AST.
  *
- * Unlike `valueFromAST()`, no type is provided. The resulting PHP value
- * will reflect the provided GraphQL value AST.
+ * Unlike `valueFromAST()`, no type is provided.
+ * The resulting PHP value will reflect the provided GraphQL value AST.
  *
  * | GraphQL Value        | PHP Value     |
  * | -------------------- | ------------- |
@@ -3181,9 +3215,8 @@ static function getOperationAST(GraphQL\Language\AST\DocumentNode $document, ?st
 
 ```php
 /**
- * Provided a collection of ASTs, presumably each from different files,
- * concatenate the ASTs together into batched AST, useful for validating many
- * GraphQL source files which together represent one conceptual application.
+ * Provided a collection of ASTs, presumably each from different files, this concatenates the ASTs together into batched AST.
+ * That is useful for validating many GraphQL source files which together represent one conceptual application.
  *
  * @param array<DocumentNode> $documents
  *
@@ -3196,7 +3229,8 @@ static function concatAST(array $documents): GraphQL\Language\AST\DocumentNode
 
 Prints the contents of a Schema in schema definition language.
 
-All sorting options sort alphabetically. If not given or `false`, the original schema definition order will be used.
+All sorting options sort alphabetically.
+If not given or `false`, the original schema definition order will be used.
 
 ```php
 @phpstan-type Options array{

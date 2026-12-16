@@ -9,8 +9,7 @@ use GraphQL\Language\AST\VariableDefinitionNode;
 use GraphQL\Validator\QueryValidationContext;
 
 /**
- * A GraphQL operation is only valid if all variables encountered, both directly
- * and via fragment spreads, are defined by that operation.
+ * A GraphQL operation is only valid if all variables encountered, both directly and via fragment spreads, are defined by that operation.
  */
 class NoUndefinedVariables extends ValidationRule
 {
@@ -54,7 +53,7 @@ class NoUndefinedVariables extends ValidationRule
     public static function undefinedVarMessage(string $varName, ?string $opName): string
     {
         return $opName === null
-            ? "Variable \"\${$varName}\" is not defined by operation \"{$opName}\"."
-            : "Variable \"\${$varName}\" is not defined.";
+            ? "Variable \"\${$varName}\" is not defined."
+            : "Variable \"\${$varName}\" is not defined by operation \"{$opName}\".";
     }
 }

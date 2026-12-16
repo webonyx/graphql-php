@@ -9,8 +9,7 @@ class FragmentDefinitionNode extends Node implements ExecutableDefinitionNode, H
     public NameNode $name;
 
     /**
-     * Note: fragment variable definitions are experimental and may be changed
-     * or removed in the future.
+     * Note: fragment variable definitions are experimental and may be changed or removed in the future.
      *
      * Thus, this property is the single exception where this is not always a NodeList but may be null.
      *

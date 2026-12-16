@@ -1,5 +1,5 @@
 .PHONY: it
-it: fix stan test docs ## Run the commonly used targets
+it: fix stan test docs bench ## Run the commonly used targets
 
 .PHONY: help
 help: ## Displays this list of targets with descriptions

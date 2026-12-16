@@ -39,7 +39,7 @@ class Argument
     public ?string $deprecationReason;
 
     /** @var Type&InputType */
-    private Type $type;
+    protected Type $type;
 
     public ?InputValueDefinitionNode $astNode;
 

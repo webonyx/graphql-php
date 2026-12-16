@@ -87,7 +87,8 @@ use GraphQL\Language\AST\VariableNode;
  * - **experimentalFragmentVariables**:
  *   If enabled, the parser will understand and parse variable definitions contained in a fragment definition.
  *   They'll be represented in the `variableDefinitions` field of the FragmentDefinitionNode.
- *   The syntax is identical to normal, query-defined variables. For example:
+ *   The syntax is identical to normal, query-defined variables.
+ *   For example:
  *
  *   ```graphql
  *   fragment A($var: Boolean = false) on T {
@@ -100,10 +101,13 @@ use GraphQL\Language\AST\VariableNode;
  * - **recursionLimit**:
  *   Limits the depth of recursion during parsing to prevent stack overflows from deeply nested queries.
  *   The counter is shared across `parseSelectionSet`, `parseValueLiteral`, and `parseTypeReference`.
- *   Defaults to 256. Set to 0 to disable the limit.
+ *   A fragment spread counts like a field whose selection set is the selection set of the fragment.
+ *   Defaults to 256.
+ *   Set to 0 to disable the limit.
  *
  * - **maxTokens**:
- *   Parser CPU and memory usage scales linearly with the number of tokens in a document, and parsing happens before validation, so even an invalid document can use a lot of resources.
+ *   Parser CPU and memory usage scales linearly with the number of tokens in a document.
+ *   Parsing happens before validation, so even an invalid document can use a lot of resources.
  *   Set this option to limit the number of tokens a document may contain.
  *   Parsing then fails with a syntax error.
  *   There is no limit by default.
@@ -207,8 +211,7 @@ class Parser
      *
      * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
      *
-     * This is useful within tools that operate upon GraphQL Values directly and
-     * in isolation of complete GraphQL documents.
+     * This is useful within tools that operate upon GraphQL Values directly and in isolation of complete GraphQL documents.
      *
      * Consider providing the results to the utility function: `GraphQL\Utils\AST::valueFromAST()`.
      *
@@ -238,8 +241,7 @@ class Parser
      *
      * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
      *
-     * This is useful within tools that operate upon GraphQL Types directly and
-     * in isolation of complete GraphQL documents.
+     * This is useful within tools that operate upon GraphQL Types directly and in isolation of complete GraphQL documents.
      *
      * Consider providing the results to the utility function: `GraphQL\Utils\AST::typeFromAST()`.
      *
@@ -331,15 +333,38 @@ class Parser
         return $parsed;
     }
 
-    private Lexer $lexer;
+    protected Lexer $lexer;
 
-    private int $recursionDepth = 0;
+    protected bool $noLocation;
 
-    private int $recursionLimit;
+    protected bool $allowLegacySDLEmptyFields;
 
-    private int $tokenCount = 0;
+    protected bool $allowLegacySDLImplementsInterfaces;
 
-    private ?int $maxTokens;
+    protected bool $experimentalFragmentVariables;
+
+    protected int $recursionDepth = 0;
+
+    protected int $recursionLimit;
+
+    /** Fragment name of the definition being parsed, empty for operations. */
+    protected string $definitionName = '';
+
+    /** Deepest recursion depth reached within the selection set of the fragment definition being parsed. */
+    protected int $deepestRecursionDepth = 0;
+
+    /** @var array<string, int> deepest recursion depth within each fragment definition by fragment name */
+    protected array $fragmentDepths = [];
+
+    /** @var array<string, non-empty-array<string, int>> deepest recursion depth of a spread, keyed by definition name, then by spread fragment name */
+    protected array $spreadDepths = [];
+
+    /** @var array<string, int> position of the first fragment spread by definition name */
+    protected array $firstSpreadPositions = [];
+
+    protected int $tokenCount = 0;
+
+    protected ?int $maxTokens;
 
     /**
      * @param Source|string $source
@@ -351,18 +376,19 @@ class Parser
         $sourceObj = $source instanceof Source
             ? $source
             : new Source($source);
-        $this->lexer = new Lexer($sourceObj, $options);
+        $this->lexer = new Lexer($sourceObj);
+        $this->noLocation = $options['noLocation'] ?? false;
+        $this->allowLegacySDLEmptyFields = $options['allowLegacySDLEmptyFields'] ?? false;
+        $this->allowLegacySDLImplementsInterfaces = $options['allowLegacySDLImplementsInterfaces'] ?? false;
+        $this->experimentalFragmentVariables = $options['experimentalFragmentVariables'] ?? false;
         $this->recursionLimit = $options['recursionLimit'] ?? self::DEFAULT_RECURSION_LIMIT;
         $this->maxTokens = $options['maxTokens'] ?? null;
     }
 
-    /**
-     * Returns a location object, used to identify the place in
-     * the source that created a given parsed object.
-     */
-    private function loc(Token $startToken): ?Location
+    /** Returns a location object, used to identify the place in the source that created a given parsed object. */
+    protected function loc(Token $startToken): ?Location
     {
-        if (! ($this->lexer->options['noLocation'] ?? false)) {
+        if (! $this->noLocation) {
             return new Location($startToken, $this->lexer->lastToken, $this->lexer->source);
         }
 
@@ -370,13 +396,16 @@ class Parser
     }
 
     /** @throws SyntaxError */
-    private function increaseRecursionDepth(): void
+    protected function increaseRecursionDepth(): void
     {
         if ($this->recursionLimit > 0 && $this->recursionDepth >= $this->recursionLimit) {
             throw new SyntaxError($this->lexer->source, $this->lexer->token->start, "Recursion depth limit of {$this->recursionLimit} exceeded");
         }
 
         ++$this->recursionDepth;
+        if ($this->recursionDepth > $this->deepestRecursionDepth) {
+            $this->deepestRecursionDepth = $this->recursionDepth;
+        }
     }
 
     /**
@@ -385,7 +414,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function advanceLexer(): void
+    protected function advanceLexer(): void
     {
         $token = $this->lexer->advance();
 
@@ -400,19 +429,19 @@ class Parser
     }
 
     /** Determines if the next token is of a given kind. */
-    private function peek(string $kind): bool
+    protected function peek(string $kind): bool
     {
         return $this->lexer->token->kind === $kind;
     }
 
     /**
-     * If the next token is of the given kind, return true after advancing
-     * the parser. Otherwise, do not change the parser state and return false.
+     * If the next token is of the given kind, return true after advancing the parser.
+     * Otherwise, do not change the parser state and return false.
      *
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function skip(string $kind): bool
+    protected function skip(string $kind): bool
     {
         $match = $this->lexer->token->kind === $kind;
 
@@ -424,13 +453,13 @@ class Parser
     }
 
     /**
-     * If the next token is of the given kind, return that token after advancing
-     * the parser. Otherwise, do not change the parser state and return false.
+     * If the next token is of the given kind, return that token after advancing the parser.
+     * Otherwise, do not change the parser state and return false.
      *
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function expect(string $kind): Token
+    protected function expect(string $kind): Token
     {
         $token = $this->lexer->token;
 
@@ -450,7 +479,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function expectKeyword(string $value): void
+    protected function expectKeyword(string $value): void
     {
         $token = $this->lexer->token;
         if ($token->kind !== Token::NAME || $token->value !== $value) {
@@ -461,13 +490,13 @@ class Parser
     }
 
     /**
-     * If the next token is a given keyword, return "true" after advancing
-     * the lexer. Otherwise, do not change the parser state and return "false".
+     * If the next token is a given keyword, return "true" after advancing the lexer.
+     * Otherwise, do not change the parser state and return "false".
      *
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function expectOptionalKeyword(string $value): bool
+    protected function expectOptionalKeyword(string $value): bool
     {
         $token = $this->lexer->token;
         if ($token->kind === Token::NAME && $token->value === $value) {
@@ -479,7 +508,7 @@ class Parser
         return false;
     }
 
-    private function unexpected(?Token $atToken = null): SyntaxError
+    protected function unexpected(?Token $atToken = null): SyntaxError
     {
         $token = $atToken ?? $this->lexer->token;
 
@@ -487,17 +516,16 @@ class Parser
     }
 
     /**
-     * Returns a possibly empty list of parse nodes, determined by
-     * the parseFn. This list begins with a lex token of openKind
-     * and ends with a lex token of closeKind. Advances the parser
-     * to the next lex token after the closing token.
+     * Returns a possibly empty list of parse nodes, determined by the parseFn.
+     * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+     * Advances the parser to the next lex token after the closing token.
      *
      * @throws \JsonException
      * @throws SyntaxError
      *
      * @return NodeList<Node>
      */
-    private function any(string $openKind, callable $parseFn, string $closeKind): NodeList
+    protected function any(string $openKind, callable $parseFn, string $closeKind): NodeList
     {
         $this->expect($openKind);
 
@@ -510,10 +538,9 @@ class Parser
     }
 
     /**
-     * Returns a non-empty list of parse nodes, determined by
-     * the parseFn. This list begins with a lex token of openKind
-     * and ends with a lex token of closeKind. Advances the parser
-     * to the next lex token after the closing token.
+     * Returns a non-empty list of parse nodes, determined by the parseFn.
+     * This list begins with a lex token of openKind and ends with a lex token of closeKind.
+     * Advances the parser to the next lex token after the closing token.
      *
      * @template TNode of Node
      *
@@ -524,7 +551,7 @@ class Parser
      *
      * @return NodeList<TNode>
      */
-    private function many(string $openKind, callable $parseFn, string $closeKind): NodeList
+    protected function many(string $openKind, callable $parseFn, string $closeKind): NodeList
     {
         $this->expect($openKind);
 
@@ -542,7 +569,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseName(): NameNode
+    protected function parseName(): NameNode
     {
         $token = $this->expect(Token::NAME);
 
@@ -558,11 +585,11 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseDocument(): DocumentNode
+    protected function parseDocument(): DocumentNode
     {
         $start = $this->lexer->token;
 
-        return new DocumentNode([
+        $document = new DocumentNode([
             'definitions' => $this->many(
                 Token::SOF,
                 fn (): DefinitionNode => $this->parseDefinition(),
@@ -570,6 +597,83 @@ class Parser
             ),
             'loc' => $this->loc($start),
         ]);
+
+        if ($this->recursionLimit > 0) {
+            $this->enforceRecursionLimitThroughFragmentSpreads();
+        }
+
+        return $document;
+    }
+
+    /**
+     * Enforces the recursion limit through fragment spreads, counting each like a field whose selection set is the selection set of the fragment.
+     *
+     * @throws SyntaxError
+     */
+    protected function enforceRecursionLimitThroughFragmentSpreads(): void
+    {
+        /** @var array<string, int> $depthByFragment */
+        $depthByFragment = [];
+        $onPath = [];
+        $cyclicDefinition = null;
+        foreach ($this->spreadDepths as $root => $rootSpreadDepths) {
+            if (isset($depthByFragment[$root])) {
+                continue;
+            }
+
+            $frames = [[$root, array_keys($rootSpreadDepths), 0, $this->fragmentDepths[$root] ?? 0]];
+            $onPath[$root] = true;
+            while ($frames !== []) {
+                $top = count($frames) - 1;
+                [$name, $spreadNames, $spreadIndex, $depth] = $frames[$top];
+
+                $spreadName = $spreadNames[$spreadIndex] ?? null;
+                if ($spreadName === null) {
+                    array_pop($frames);
+                    unset($onPath[$name]);
+                    $depthByFragment[$name] = $depth;
+                    continue;
+                }
+
+                $spreadFragmentDepth = $depthByFragment[$spreadName] ?? null;
+                if (
+                    $spreadFragmentDepth === null
+                    && isset($this->spreadDepths[$spreadName])
+                    && ! isset($onPath[$spreadName])
+                ) {
+                    $onPath[$spreadName] = true;
+                    $frames[] = [$spreadName, array_keys($this->spreadDepths[$spreadName]), 0, $this->fragmentDepths[$spreadName]];
+                    continue;
+                }
+
+                if (isset($onPath[$spreadName])) {
+                    $cyclicDefinition ??= $name;
+                }
+
+                $spreadFragmentDepth ??= $this->fragmentDepths[$spreadName] ?? 0;
+                $depthThroughSpread = $this->spreadDepths[$name][$spreadName] + $spreadFragmentDepth;
+                if ($depthThroughSpread > $this->recursionLimit) {
+                    throw new SyntaxError($this->lexer->source, $this->firstSpreadPositions[$name], "Recursion depth limit of {$this->recursionLimit} exceeded");
+                }
+
+                $frames[$top] = [$name, $spreadNames, $spreadIndex + 1, max($depth, $depthThroughSpread)];
+            }
+        }
+
+        if ($cyclicDefinition === null) {
+            return;
+        }
+
+        $depthOfAnyPathWithoutRepeatedFragment = $this->fragmentDepths === []
+            ? 0
+            : max($this->fragmentDepths);
+        foreach ($this->spreadDepths as $spreadDepths) {
+            $depthOfAnyPathWithoutRepeatedFragment += max($spreadDepths);
+        }
+
+        if ($depthOfAnyPathWithoutRepeatedFragment > $this->recursionLimit) {
+            throw new SyntaxError($this->lexer->source, $this->firstSpreadPositions[$cyclicDefinition], "Recursion depth limit of {$this->recursionLimit} exceeded");
+        }
     }
 
     /**
@@ -578,7 +682,7 @@ class Parser
      *
      * @return DefinitionNode&Node
      */
-    private function parseDefinition(): DefinitionNode
+    protected function parseDefinition(): DefinitionNode
     {
         if ($this->peek(Token::NAME)) {
             switch ($this->lexer->token->value) {
@@ -619,7 +723,7 @@ class Parser
      *
      * @return ExecutableDefinitionNode&Node
      */
-    private function parseExecutableDefinition(): ExecutableDefinitionNode
+    protected function parseExecutableDefinition(): ExecutableDefinitionNode
     {
         if ($this->peek(Token::NAME)) {
             switch ($this->lexer->token->value) {
@@ -644,9 +748,10 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseOperationDefinition(): OperationDefinitionNode
+    protected function parseOperationDefinition(): OperationDefinitionNode
     {
         $start = $this->lexer->token;
+        $this->definitionName = '';
         if ($this->peek(Token::BRACE_L)) {
             return new OperationDefinitionNode([
                 'name' => null,
@@ -679,7 +784,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseOperationType(): string
+    protected function parseOperationType(): string
     {
         $operationToken = $this->expect(Token::NAME);
         switch ($operationToken->value) {
@@ -702,7 +807,7 @@ class Parser
      *
      * @return NodeList<VariableDefinitionNode>
      */
-    private function parseVariableDefinitions(): NodeList
+    protected function parseVariableDefinitions(): NodeList
     {
         return $this->peek(Token::PAREN_L)
             ? $this->many(
@@ -717,7 +822,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseVariableDefinition(): VariableDefinitionNode
+    protected function parseVariableDefinition(): VariableDefinitionNode
     {
         $start = $this->lexer->token;
         $var = $this->parseVariable();
@@ -740,7 +845,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseVariable(): VariableNode
+    protected function parseVariable(): VariableNode
     {
         $start = $this->lexer->token;
         $this->expect(Token::DOLLAR);
@@ -755,7 +860,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseSelectionSet(): SelectionSetNode
+    protected function parseSelectionSet(): SelectionSetNode
     {
         $this->increaseRecursionDepth();
 
@@ -783,7 +888,7 @@ class Parser
      *
      * @return SelectionNode&Node
      */
-    private function parseSelection(): SelectionNode
+    protected function parseSelection(): SelectionNode
     {
         return $this->peek(Token::SPREAD)
             ? $this->parseFragment()
@@ -794,7 +899,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseField(): FieldNode
+    protected function parseField(): FieldNode
     {
         $start = $this->lexer->token;
         $nameOrAlias = $this->parseName();
@@ -823,7 +928,7 @@ class Parser
      *
      * @return NodeList<ArgumentNode>
      */
-    private function parseArguments(bool $isConst): NodeList
+    protected function parseArguments(bool $isConst): NodeList
     {
         $parseFn = $isConst
             ? fn (): ArgumentNode => $this->parseConstArgument()
@@ -838,7 +943,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseArgument(): ArgumentNode
+    protected function parseArgument(): ArgumentNode
     {
         $start = $this->lexer->token;
         $name = $this->parseName();
@@ -857,7 +962,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseConstArgument(): ArgumentNode
+    protected function parseConstArgument(): ArgumentNode
     {
         $start = $this->lexer->token;
         $name = $this->parseName();
@@ -880,15 +985,23 @@ class Parser
      *
      * @return FragmentSpreadNode|InlineFragmentNode
      */
-    private function parseFragment(): SelectionNode
+    protected function parseFragment(): SelectionNode
     {
         $start = $this->lexer->token;
         $this->expect(Token::SPREAD);
 
         $hasTypeCondition = $this->expectOptionalKeyword('on');
         if (! $hasTypeCondition && $this->peek(Token::NAME)) {
+            $name = $this->parseFragmentName();
+            if ($this->recursionLimit > 0) {
+                $this->firstSpreadPositions[$this->definitionName] ??= $start->start;
+                if (($this->spreadDepths[$this->definitionName][$name->value] ?? 0) < $this->recursionDepth) {
+                    $this->spreadDepths[$this->definitionName][$name->value] = $this->recursionDepth;
+                }
+            }
+
             return new FragmentSpreadNode([
-                'name' => $this->parseFragmentName(),
+                'name' => $name,
                 'directives' => $this->parseDirectives(false),
                 'loc' => $this->loc($start),
             ]);
@@ -906,38 +1019,46 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseFragmentDefinition(): FragmentDefinitionNode
+    protected function parseFragmentDefinition(): FragmentDefinitionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('fragment');
 
         $name = $this->parseFragmentName();
+        $this->definitionName = $name->value;
 
-        // Experimental support for defining variables within fragments changes
-        // the grammar of FragmentDefinition:
+        // Experimental support for defining variables within fragments changes the grammar of FragmentDefinition:
         //   - fragment FragmentName VariableDefinitions? on TypeCondition Directives? SelectionSet
-        $variableDefinitions = isset($this->lexer->options['experimentalFragmentVariables'])
+        $variableDefinitions = $this->experimentalFragmentVariables
             ? $this->parseVariableDefinitions()
             : null;
 
         $this->expectKeyword('on');
         $typeCondition = $this->parseNamedType();
 
-        return new FragmentDefinitionNode([
+        $directives = $this->parseDirectives(false);
+
+        $this->deepestRecursionDepth = 0;
+        $fragment = new FragmentDefinitionNode([
             'name' => $name,
             'variableDefinitions' => $variableDefinitions,
             'typeCondition' => $typeCondition,
-            'directives' => $this->parseDirectives(false),
+            'directives' => $directives,
             'selectionSet' => $this->parseSelectionSet(),
             'loc' => $this->loc($start),
         ]);
+        if ($this->recursionLimit > 0) {
+            $this->fragmentDepths[$name->value] = $this->deepestRecursionDepth;
+        }
+
+        return $fragment;
     }
 
     /**
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseFragmentName(): NameNode
+    protected function parseFragmentName(): NameNode
     {
         if ($this->lexer->token->value === 'on') {
             throw $this->unexpected();
@@ -971,7 +1092,7 @@ class Parser
      *
      * @return BooleanValueNode|EnumValueNode|FloatValueNode|IntValueNode|StringValueNode|VariableNode|ListValueNode|ObjectValueNode|NullValueNode
      */
-    private function parseValueLiteral(bool $isConst): ValueNode
+    protected function parseValueLiteral(bool $isConst): ValueNode
     {
         $this->increaseRecursionDepth();
 
@@ -1046,7 +1167,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseStringLiteral(): StringValueNode
+    protected function parseStringLiteral(): StringValueNode
     {
         $token = $this->lexer->token;
         $this->advanceLexer();
@@ -1062,7 +1183,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseConstValue(): ValueNode
+    protected function parseConstValue(): ValueNode
     {
         return $this->parseValueLiteral(true);
     }
@@ -1071,7 +1192,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseVariableValue(): ValueNode
+    protected function parseVariableValue(): ValueNode
     {
         return $this->parseValueLiteral(false);
     }
@@ -1080,7 +1201,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseArray(bool $isConst): ListValueNode
+    protected function parseArray(bool $isConst): ListValueNode
     {
         $start = $this->lexer->token;
         $parseFn = $isConst
@@ -1097,7 +1218,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseObject(bool $isConst): ObjectValueNode
+    protected function parseObject(bool $isConst): ObjectValueNode
     {
         $start = $this->lexer->token;
         $this->expect(Token::BRACE_L);
@@ -1116,7 +1237,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseObjectField(bool $isConst): ObjectFieldNode
+    protected function parseObjectField(bool $isConst): ObjectFieldNode
     {
         $start = $this->lexer->token;
         $name = $this->parseName();
@@ -1138,7 +1259,7 @@ class Parser
      *
      * @return NodeList<DirectiveNode>
      */
-    private function parseDirectives(bool $isConst): NodeList
+    protected function parseDirectives(bool $isConst): NodeList
     {
         $directives = [];
         while ($this->peek(Token::AT)) {
@@ -1152,7 +1273,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseDirective(bool $isConst): DirectiveNode
+    protected function parseDirective(bool $isConst): DirectiveNode
     {
         $start = $this->lexer->token;
         $this->expect(Token::AT);
@@ -1174,7 +1295,7 @@ class Parser
      *
      * @return ListTypeNode|NamedTypeNode|NonNullTypeNode
      */
-    private function parseTypeReference(): TypeNode
+    protected function parseTypeReference(): TypeNode
     {
         $this->increaseRecursionDepth();
 
@@ -1209,7 +1330,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseNamedType(): NamedTypeNode
+    protected function parseNamedType(): NamedTypeNode
     {
         $start = $this->lexer->token;
 
@@ -1227,7 +1348,7 @@ class Parser
      *
      * @return TypeSystemDefinitionNode&Node
      */
-    private function parseTypeSystemDefinition(): TypeSystemDefinitionNode
+    protected function parseTypeSystemDefinition(): TypeSystemDefinitionNode
     {
         // Many definitions begin with a description and require a lookahead.
         $keywordToken = $this->peekDescription()
@@ -1265,7 +1386,7 @@ class Parser
         throw $this->unexpected($keywordToken);
     }
 
-    private function peekDescription(): bool
+    protected function peekDescription(): bool
     {
         return $this->peek(Token::STRING) || $this->peek(Token::BLOCK_STRING);
     }
@@ -1274,7 +1395,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseDescription(): ?StringValueNode
+    protected function parseDescription(): ?StringValueNode
     {
         if ($this->peekDescription()) {
             return $this->parseStringLiteral();
@@ -1287,7 +1408,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseSchemaDefinition(): SchemaDefinitionNode
+    protected function parseSchemaDefinition(): SchemaDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1312,7 +1433,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseOperationTypeDefinition(): OperationTypeDefinitionNode
+    protected function parseOperationTypeDefinition(): OperationTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $operation = $this->parseOperationType();
@@ -1330,7 +1451,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseScalarTypeDefinition(): ScalarTypeDefinitionNode
+    protected function parseScalarTypeDefinition(): ScalarTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1350,7 +1471,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseObjectTypeDefinition(): ObjectTypeDefinitionNode
+    protected function parseObjectTypeDefinition(): ObjectTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1376,7 +1497,7 @@ class Parser
      *
      * @return NodeList<NamedTypeNode>
      */
-    private function parseImplementsInterfaces(): NodeList
+    protected function parseImplementsInterfaces(): NodeList
     {
         $types = [];
         if ($this->expectOptionalKeyword('implements')) {
@@ -1387,7 +1508,7 @@ class Parser
             } while (
                 $this->skip(Token::AMP)
                 // Legacy support for the SDL?
-                || (($this->lexer->options['allowLegacySDLImplementsInterfaces'] ?? false) && $this->peek(Token::NAME))
+                || ($this->allowLegacySDLImplementsInterfaces && $this->peek(Token::NAME))
             );
         }
 
@@ -1400,11 +1521,11 @@ class Parser
      *
      * @return NodeList<FieldDefinitionNode>
      */
-    private function parseFieldsDefinition(): NodeList
+    protected function parseFieldsDefinition(): NodeList
     {
         // Legacy support for the SDL?
         if (
-            ($this->lexer->options['allowLegacySDLEmptyFields'] ?? false)
+            $this->allowLegacySDLEmptyFields
             && $this->peek(Token::BRACE_L)
             && $this->lexer->lookahead()->kind === Token::BRACE_R
         ) {
@@ -1427,7 +1548,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseFieldDefinition(): FieldDefinitionNode
+    protected function parseFieldDefinition(): FieldDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1453,7 +1574,7 @@ class Parser
      *
      * @return NodeList<InputValueDefinitionNode>
      */
-    private function parseArgumentsDefinition(): NodeList
+    protected function parseArgumentsDefinition(): NodeList
     {
         return $this->peek(Token::PAREN_L)
             ? $this->many(
@@ -1468,7 +1589,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseInputValueDefinition(): InputValueDefinitionNode
+    protected function parseInputValueDefinition(): InputValueDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1496,7 +1617,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseInterfaceTypeDefinition(): InterfaceTypeDefinitionNode
+    protected function parseInterfaceTypeDefinition(): InterfaceTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1523,7 +1644,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseUnionTypeDefinition(): UnionTypeDefinitionNode
+    protected function parseUnionTypeDefinition(): UnionTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1547,7 +1668,7 @@ class Parser
      *
      * @return NodeList<NamedTypeNode>
      */
-    private function parseUnionMemberTypes(): NodeList
+    protected function parseUnionMemberTypes(): NodeList
     {
         $types = [];
         if ($this->skip(Token::EQUALS)) {
@@ -1565,7 +1686,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseEnumTypeDefinition(): EnumTypeDefinitionNode
+    protected function parseEnumTypeDefinition(): EnumTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1589,7 +1710,7 @@ class Parser
      *
      * @return NodeList<EnumValueDefinitionNode>
      */
-    private function parseEnumValuesDefinition(): NodeList
+    protected function parseEnumValuesDefinition(): NodeList
     {
         return $this->peek(Token::BRACE_L)
             ? $this->many(
@@ -1604,7 +1725,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseEnumValueDefinition(): EnumValueDefinitionNode
+    protected function parseEnumValueDefinition(): EnumValueDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1623,7 +1744,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseInputObjectTypeDefinition(): InputObjectTypeDefinitionNode
+    protected function parseInputObjectTypeDefinition(): InputObjectTypeDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1647,7 +1768,7 @@ class Parser
      *
      * @return NodeList<InputValueDefinitionNode>
      */
-    private function parseInputFieldsDefinition(): NodeList
+    protected function parseInputFieldsDefinition(): NodeList
     {
         return $this->peek(Token::BRACE_L)
             ? $this->many(
@@ -1664,7 +1785,7 @@ class Parser
      *
      * @return TypeSystemExtensionNode&Node
      */
-    private function parseTypeSystemExtension(): TypeSystemExtensionNode
+    protected function parseTypeSystemExtension(): TypeSystemExtensionNode
     {
         $keywordToken = $this->lexer->lookahead();
 
@@ -1700,7 +1821,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseSchemaTypeExtension(): SchemaExtensionNode
+    protected function parseSchemaTypeExtension(): SchemaExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1729,7 +1850,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseScalarTypeExtension(): ScalarTypeExtensionNode
+    protected function parseScalarTypeExtension(): ScalarTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1751,7 +1872,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseObjectTypeExtension(): ObjectTypeExtensionNode
+    protected function parseObjectTypeExtension(): ObjectTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1782,7 +1903,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseInterfaceTypeExtension(): InterfaceTypeExtensionNode
+    protected function parseInterfaceTypeExtension(): InterfaceTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1816,7 +1937,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseUnionTypeExtension(): UnionTypeExtensionNode
+    protected function parseUnionTypeExtension(): UnionTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1840,7 +1961,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseEnumTypeExtension(): EnumTypeExtensionNode
+    protected function parseEnumTypeExtension(): EnumTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1867,7 +1988,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseInputObjectTypeExtension(): InputObjectTypeExtensionNode
+    protected function parseInputObjectTypeExtension(): InputObjectTypeExtensionNode
     {
         $start = $this->lexer->token;
         $this->expectKeyword('extend');
@@ -1897,7 +2018,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseDirectiveDefinition(): DirectiveDefinitionNode
+    protected function parseDirectiveDefinition(): DirectiveDefinitionNode
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
@@ -1925,7 +2046,7 @@ class Parser
      *
      * @return NodeList<NameNode>
      */
-    private function parseDirectiveLocations(): NodeList
+    protected function parseDirectiveLocations(): NodeList
     {
         // Optional leading pipe
         $this->skip(Token::PIPE);
@@ -1941,7 +2062,7 @@ class Parser
      * @throws \JsonException
      * @throws SyntaxError
      */
-    private function parseDirectiveLocation(): NameNode
+    protected function parseDirectiveLocation(): NameNode
     {
         $start = $this->lexer->token;
         $name = $this->parseName();

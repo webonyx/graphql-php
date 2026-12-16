@@ -26,8 +26,7 @@ class Value
     /**
      * Coerce the given value to match the given GraphQL Input Type.
      *
-     * Returns either a value which is valid for the provided type,
-     * or a list of encountered coercion errors.
+     * Returns either a value which is valid for the provided type, or a list of encountered coercion errors.
      * Coercion stops once it has encountered $maxErrors errors.
      * $maxErrors must be positive.
      *
@@ -58,9 +57,8 @@ class Value
             return self::ofValue(null);
         }
 
-        // Account for type loader returning a different scalar instance than
-        // the built-in singleton used in field definitions. Resolve the actual
-        // type from the schema to ensure the correct parseValue() is called.
+        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
+        // Resolve the actual type from the schema to ensure the correct parseValue() is called.
         if ($schema !== null && Type::isBuiltInScalar($type)) {
             $schemaType = $schema->getType($type->name);
             assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$type->name}\".");
@@ -120,7 +118,7 @@ class Value
             // Cast objects to associative array before checking the fields.
             // Note that the coerced value will be an array.
             $value = (array) $value;
-        } elseif (! is_array($value)) {
+        } elseif (! is_array($value) || static::isNonEmptyList($value)) {
             return self::ofErrors([
                 CoercionError::make("Expected type \"{$type->name}\" to be an object.", $path, $value),
             ]);
@@ -244,7 +242,7 @@ class Value
      *
      * @phpstan-return CoercedErrors
      */
-    private static function ofErrors(array $errors): array
+    protected static function ofErrors(array $errors): array
     {
         return ['errors' => $errors, 'value' => null];
     }
@@ -254,7 +252,7 @@ class Value
      *
      * @phpstan-return CoercedValue
      */
-    private static function ofValue($value): array
+    protected static function ofValue($value): array
     {
         return ['errors' => null, 'value' => $value];
     }
@@ -265,12 +263,36 @@ class Value
      *
      * @return array<int, CoercionError>
      */
-    private static function add(array $errors, $errorOrErrors): array
+    protected static function add(array $errors, $errorOrErrors): array
     {
         $moreErrors = is_array($errorOrErrors)
             ? $errorOrErrors
             : [$errorOrErrors];
 
         return array_merge($errors, $moreErrors);
+    }
+
+    /**
+     * Check if the given array is a non-empty list.
+     *
+     * Empty arrays are accepted as empty objects because json_decode() with associative arrays decodes {} as [].
+     *
+     * @param array<mixed> $value
+     */
+    protected static function isNonEmptyList(array $value): bool
+    {
+        if (array_key_first($value) !== 0) {
+            return false;
+        }
+
+        $expectedKey = 0;
+        foreach ($value as $key => $_) {
+            if ($key !== $expectedKey) {
+                return false;
+            }
+            ++$expectedKey;
+        }
+
+        return true;
     }
 }

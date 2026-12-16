@@ -6,16 +6,18 @@ use GraphQL\Error\Error;
 use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\OperationDefinitionNode;
+use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Schema;
 
 /**
  * Data that must be available at all points during query execution.
  *
- * Namely, schema of the type system that is currently executing,
- * and the fragments defined in the query document.
+ * Namely, schema of the type system that is currently executing, and the fragments defined in the query document.
  *
  * @phpstan-import-type FieldResolver from Executor
  * @phpstan-import-type ArgsMapper from Executor
+ * @phpstan-import-type ExecutionOptions from Executor
+ * @phpstan-import-type ResolveInfoOptions from ResolveInfo
  */
 class ExecutionContext
 {
@@ -57,6 +59,9 @@ class ExecutionContext
     /** @var array<string, mixed>|null */
     public ?array $rawVariableValues;
 
+    /** @phpstan-var ResolveInfoOptions */
+    public array $resolveInfoOptions;
+
     /**
      * @param array<string, FragmentDefinitionNode> $fragments
      * @param mixed $rootValue
@@ -66,6 +71,7 @@ class ExecutionContext
      * @param array<string, mixed>|null $rawVariableValues
      *
      * @phpstan-param FieldResolver $fieldResolver
+     * @phpstan-param ExecutionOptions $options
      */
     public function __construct(
         Schema $schema,
@@ -78,7 +84,8 @@ class ExecutionContext
         callable $fieldResolver,
         callable $argsMapper,
         PromiseAdapter $promiseAdapter,
-        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
+        ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
+        array $options = []
     ) {
         $this->schema = $schema;
         $this->fragments = $fragments;
@@ -91,6 +98,7 @@ class ExecutionContext
         $this->argsMapper = $argsMapper;
         $this->promiseAdapter = $promiseAdapter;
         $this->rawVariableValues = $rawVariableValues;
+        $this->resolveInfoOptions = ['maxLookAheadFields' => $options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS];
     }
 
     public function addError(Error $error): void

@@ -153,8 +153,7 @@ final class EnumTypeTest extends TestCase
                     'args' => [
                         'fromEnum' => [
                             'type' => $ComplexEnum,
-                            // Note: defaultValue is provided an *internal* representation for
-                            // Enums, rather than the string name.
+                            // Note: defaultValue is provided an *internal* representation for Enums, rather than the string name.
                             'defaultValue' => $Complex1,
                         ],
                         'provideGoodValue' => [
@@ -166,14 +165,13 @@ final class EnumTypeTest extends TestCase
                     ],
                     'resolve' => static function ($rootValue, $args) use ($Complex2) {
                         if ($args['provideGoodValue'] ?? false) {
-                            // Note: this is one of the references of the internal values which
-                            // ComplexEnum allows.
+                            // Note: this is one of the references of the internal values which ComplexEnum allows.
                             return $Complex2;
                         }
 
                         if ($args['provideBadValue'] ?? false) {
-                            // Note: similar shape, but not the same *reference*
-                            // as Complex2 above. Enum internal values require === equality.
+                            // Note: similar shape, but not the same *reference* as Complex2 above.
+                            // Enum internal values require === equality.
                             return new \ArrayObject(['someRandomValue' => 123]);
                         }
 
@@ -185,8 +183,7 @@ final class EnumTypeTest extends TestCase
                     'args' => [
                         'fromEnum' => [
                             'type' => $ArrayValuesEnum,
-                            // Note: defaultValue is provided an *internal* representation for
-                            // Enums, rather than the string name.
+                            // Note: defaultValue is provided an *internal* representation for Enums, rather than the string name.
                             'defaultValue' => $Array1,
                         ],
                         'provideOneByReference' => [

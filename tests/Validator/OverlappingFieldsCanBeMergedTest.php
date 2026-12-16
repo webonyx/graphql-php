@@ -2,8 +2,10 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\Node;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Printer;
@@ -113,9 +115,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('different skip/include directives accepted') */
     public function testDifferentSkipIncludeDirectivesAccepted(): void
     {
-        // Note: Differing skip/include directives don't create an ambiguous return
-        // value and are acceptable in conditions where differing runtime values
-        // may have the same desired effect of including or skipping a field.
+        // Note: Differing skip/include directives don't create an ambiguous return value.
+        // They are acceptable in conditions where differing runtime values may have the same desired effect of including or skipping a field.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -153,8 +154,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('Same aliases allowed on non-overlapping fields') */
     public function testSameAliasesAllowedOnNonOverlappingFields(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -265,8 +265,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('allows different args where no conflict is possible') */
     public function testAllowsDifferentArgsWhereNoConflictIsPossible(): void
     {
-        // This is valid since no object can be both a "Dog" and a "Cat", thus
-        // these fields can never overlap.
+        // This is valid since no object can be both a "Dog" and a "Cat", thus these fields can never overlap.
         $this->expectPassesRule(
             new OverlappingFieldsCanBeMerged(),
             '
@@ -348,6 +347,52 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'c and b are different fields'),
                     [new SourceLocation(14, 11), new SourceLocation(21, 9)]
+                ),
+            ]
+        );
+    }
+
+    public function testReportsConflictWithinNestedInlineFragmentsOnce(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            '
+      {
+        ... on Type {
+          ... {
+            x: a
+            x: b
+          }
+        }
+      }
+    ',
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    [new SourceLocation(5, 13), new SourceLocation(6, 13)]
+                ),
+            ]
+        );
+    }
+
+    public function testReportsConflictWithinFieldOfInlineFragmentOnce(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            '
+      {
+        ... on Type {
+          f {
+            x: a
+            x: b
+          }
+        }
+      }
+    ',
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    [new SourceLocation(5, 13), new SourceLocation(6, 13)]
                 ),
             ]
         );
@@ -624,10 +669,9 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('conflicting return types which potentially overlap') */
     public function testConflictingReturnTypesWhichPotentiallyOverlap(): void
     {
-        // This is invalid since an object could potentially be both the Object
-        // type IntBox and the interface type NonNullStringBox1. While that
-        // condition does not exist in the current schema, the schema could
-        // expand in the future to allow this. Thus it is invalid.
+        // This is invalid since an object could potentially be both the Object type IntBox and the interface type NonNullStringBox1.
+        // While that condition does not exist in the current schema, the schema could expand in the future to allow this.
+        // Thus it is invalid.
         $this->expectFailsRuleWithSchema(
             $this->getSchema(),
             new OverlappingFieldsCanBeMerged(),
@@ -774,8 +818,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('compatible return shapes on different return types') */
     public function testCompatibleReturnShapesOnDifferentReturnTypes(): void
     {
-        // In this case `deepBox` returns `SomeBox` in the first usage, and
-        // `StringBox` in the second usage. These return types are not the same!
+        // In this case `deepBox` returns `SomeBox` in the first usage, and `StringBox` in the second usage.
+        // These return types are not the same!
         // however this is valid because the return *shapes* are compatible.
         $this->expectPassesRuleWithSchema(
             $this->getSchema(),
@@ -1206,8 +1250,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     /** @see it('error message contains hint for alias conflict') */
     public function testErrorMessageContainsHintForAliasConflict(): void
     {
-        // The error template should end with a hint for the user to try using
-        // different aliases.
+        // The error template should end with a hint for the user to try using different aliases.
         $error = OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields');
         $hint = 'Use different aliases on the fields to fetch both if this was intentional.';
 
@@ -1392,7 +1435,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     public function testStopsComparingTooDeeplyNestedFragments(string $query): void
     {
         $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
-        $errors = DocumentValidator::validate($schema, Parser::parse($query), [new OverlappingFieldsCanBeMerged()]);
+        $errors = DocumentValidator::validate($schema, Parser::parse($query, ['recursionLimit' => 0]), [new OverlappingFieldsCanBeMerged()]);
 
         self::assertCount(1, $errors);
         self::assertSame(
@@ -1416,7 +1459,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     public function testComparesFragmentChainsUpToTheDepthLimit(int $depth, string $expectedMessageStart): void
     {
         $schema = BuildSchema::build('type Query { a: A } type A { a: A f(x: Int): Int }');
-        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth)), [new OverlappingFieldsCanBeMerged()]);
+        $errors = DocumentValidator::validate($schema, Parser::parse(self::fragmentsNestedInFields($depth), ['recursionLimit' => 0]), [new OverlappingFieldsCanBeMerged()]);
 
         self::assertCount(1, $errors);
         self::assertStringStartsWith($expectedMessageStart, $errors[0]->getMessage());
@@ -1480,6 +1523,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
             public function cachedCount(): int
             {
                 return count($this->cachedFieldsAndFragmentNames)
+                    + count($this->cachedFragmentFieldsAndFragmentNames)
                     + count($this->selectionSetFingerprints)
                     + count($this->printedValues)
                     + count($this->sameFieldArguments);
@@ -1870,6 +1914,34 @@ second line""" })
         // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
         self::assertCount(1, $errors);
         self::assertSame($printedDocument, Printer::doPrint($document));
+    }
+
+    /** @see it('keeps field definitions separate when a selection set is shared between types') */
+    public function testKeepsFieldDefinitionsSeparateWhenASelectionSetIsSharedBetweenTypes(): void
+    {
+        $schema = BuildSchema::build('
+          type Query { node: Union }
+          union Union = First | Second
+          type First { value: Int }
+          type Second { value: String }
+        ');
+        $document = Parser::parse('
+          { node { ...First ...Second } }
+          fragment First on First { value }
+          fragment Second on Second { value }
+        ');
+        $first = $document->definitions[1];
+        $second = $document->definitions[2];
+        self::assertInstanceOf(FragmentDefinitionNode::class, $first);
+        self::assertInstanceOf(FragmentDefinitionNode::class, $second);
+        $second->selectionSet = $first->selectionSet;
+
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertSame(
+            [OverlappingFieldsCanBeMerged::fieldsConflictMessage('value', 'they return conflicting types Int and String')],
+            array_map(static fn (Error $error): string => $error->getMessage(), $errors)
+        );
     }
 
     /**

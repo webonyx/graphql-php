@@ -38,29 +38,29 @@ use GraphQL\Type\Schema;
 
 class TypeInfo
 {
-    private Schema $schema;
+    protected Schema $schema;
 
     /** @var array<int, Type|null> */
-    private array $typeStack = [];
+    protected array $typeStack = [];
 
     /** @var array<int, (CompositeType&Type)|null> */
-    private array $parentTypeStack = [];
+    protected array $parentTypeStack = [];
 
     /** @var array<int, (InputType&Type)|null> */
-    private array $inputTypeStack = [];
+    protected array $inputTypeStack = [];
 
     /** @var array<int, FieldDefinition|null> */
-    private array $fieldDefStack = [];
+    protected array $fieldDefStack = [];
 
     /** @var array<int, mixed> */
-    private array $defaultValueStack = [];
+    protected array $defaultValueStack = [];
 
-    private ?Directive $directive = null;
+    protected ?Directive $directive = null;
 
-    private ?Argument $argument = null;
+    protected ?Argument $argument = null;
 
     /** @var mixed */
-    private $enumValue;
+    protected $enumValue;
 
     public function __construct(Schema $schema)
     {
@@ -82,8 +82,7 @@ class TypeInfo
     /**
      * Given root type scans through all fields to find nested types.
      *
-     * Returns array where keys are for type name
-     * and value contains corresponding type instance.
+     * Returns array where keys are for type name and value contains corresponding type instance.
      *
      * Example output:
      * [
@@ -196,10 +195,8 @@ class TypeInfo
     {
         $schema = $this->schema;
 
-        // Note: many of the types below are explicitly typed as "mixed" to drop
-        // any assumptions of a valid schema to ensure runtime types are properly
-        // checked before continuing since TypeInfo is used as part of validation
-        // which occurs before guarantees of schema and document validity.
+        // Note: many of the types below are explicitly typed as "mixed" to drop any assumptions of a valid schema to ensure runtime types are properly checked before continuing.
+        // This is because TypeInfo is used as part of validation which occurs before guarantees of schema and document validity.
         switch (true) {
             case $node instanceof SelectionSetNode:
                 $namedType = Type::getNamedType($this->getType());
@@ -329,13 +326,12 @@ class TypeInfo
     }
 
     /**
-     * Not exactly the same as the executor's definition of getFieldDef, in this
-     * statically evaluated environment we do not always have an Object type,
-     * and need to handle Interface and Union types.
+     * Not exactly the same as the executor's definition of getFieldDef.
+     * In this statically evaluated environment we do not always have an Object type, and need to handle Interface and Union types.
      *
      * @throws InvariantViolation
      */
-    private static function getFieldDefinition(Schema $schema, Type $parentType, FieldNode $fieldNode): ?FieldDefinition
+    protected static function getFieldDefinition(Schema $schema, Type $parentType, FieldNode $fieldNode): ?FieldDefinition
     {
         $name = $fieldNode->name->value;
         $schemaMeta = Introspection::schemaMetaFieldDef();

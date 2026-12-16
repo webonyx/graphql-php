@@ -2,10 +2,136 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
+
+## v15.52.15
+
+### Fixed
+
+- Fix PHPDoc of `PromiseAdapter::then()` that Psalm 5 rejects https://github.com/webonyx/graphql-php/pull/2074
+- Declare the element type of `NodeList::getIterator()` https://github.com/webonyx/graphql-php/pull/2074
+
+## v15.52.14
+
+### Fixed
+
+- Settle sibling field promises when a non-null field fails synchronously in `ReferenceExecutor::executeFields()` https://github.com/webonyx/graphql-php/pull/2070
+
+## v15.52.13
+
+### Fixed
+
+- Reject numbers followed by `.` or a name start character, such as `1.23.4` or `123abc` https://github.com/webonyx/graphql-php/pull/2072
+
+## v15.52.12
+
+### Fixed
+
+- Print the closing parenthesis of directive definitions with argument descriptions https://github.com/webonyx/graphql-php/pull/2067
+
+## v15.52.11
+
+### Fixed
+
+- Report field conflicts within inline fragments only once https://github.com/webonyx/graphql-php/pull/2066
+
+## v15.52.10
+
+### Fixed
+
+- Report duplicate input field names in nested input objects https://github.com/webonyx/graphql-php/pull/2065
+
+## v15.52.9
+
+### Fixed
+
+- Order `Executor` type aliases so Psalm resolves `ExecutionOptions` in `ImplementationFactory` https://github.com/webonyx/graphql-php/pull/2062
+
+## v15.52.8
+
+### Fixed
+
+- Reject non-empty list values when coercing input object types with `Expected type "<Type>" to be an object.` https://github.com/webonyx/graphql-php/pull/2061
+
+## v15.52.7
+
+### Fixed
+
+- Name the operation in `NoUndefinedVariables` errors when it has a name, and omit it when it has none https://github.com/webonyx/graphql-php/pull/2056
+
+## v15.52.6
+
+### Fixed
+
+- Stack overflow in execution, validation and `ResolveInfo` through deep chains of fragment spreads, fixed by counting the parser `recursionLimit` through fragment spreads. Documents nested deeper than 256 levels this way now fail to parse. Flush caches of parsed documents that may hold such chains. https://github.com/webonyx/graphql-php/security/advisories/GHSA-cm98-c8j7-cfgv
+
+## v15.52.5
+
+### Fixed
+
+- Denial of Service via memory exhaustion from long fragment cycles in `NoFragmentCycles` validation, fixed by counting the spreads it walks and the spreads of each cycle error toward `maxFragmentWork` and abbreviating fragment names in cycle errors after 1000 characters https://github.com/webonyx/graphql-php/security/advisories/GHSA-p6cx-pg5p-h3wc
+
+## v15.52.4
+
+### Fixed
+
+- Report field conflicts when a programmatically built document shares a selection set between types https://github.com/webonyx/graphql-php/pull/2053
+
+## v15.52.3
+
+### Fixed
+
+- Stack overflow in `NoFragmentCycles` validation through deep chains of fragment spreads, fixed by detecting cycles iteratively https://github.com/webonyx/graphql-php/security/advisories/GHSA-5g6h-mm4j-65qm
+
+## v15.52.2
+
+### Fixed
+
+- Disable fragment variables in `Parser` when the `experimentalFragmentVariables` option is `false` https://github.com/webonyx/graphql-php/pull/2052
+
+## v15.52.1
+
+### Changed
+
+- Make the `private` class members of `src` `protected` https://github.com/webonyx/graphql-php/pull/2051
+
+## v15.52.0
+
+### Added
+
+- Pass parser and validation options in the `executionOptions` of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2049
+- Type the options of `SchemaExtender::extend()` as `SchemaExtenderOptions` https://github.com/webonyx/graphql-php/pull/2049
+
+## v15.51.0
+
+### Added
+
+- `Complexity::calculate()` to calculate the complexity of the operation that execution selects https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+- `maxQueryComplexity` execution option of `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Changed
+
+- `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer` enforce the `QueryComplexity` rule's limit after validation and only for the executed operation, so operations that do not run no longer reject the document https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Deprecated
+
+- `QueryComplexity` validation rule, use the `maxQueryComplexity` execution option or `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+### Fixed
+
+- Avoid quadratic validation cost in `QueryComplexity` from re-coercing request variables for every operation, for `GraphQL::executeQuery()`, `GraphQL::promiseToExecute()` and `StandardServer`; direct `DocumentValidator::validate()` callers should switch to `Complexity::calculate()` https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4
+
+## v15.50.0
+
+### Added
+
+- Configure the limit of `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` with the `maxLookAheadFields` execution option of `GraphQL::executeQuery()`, `Executor::execute()` and `ServerConfig::setExecutionOptions()` https://github.com/webonyx/graphql-php/pull/2035
+
+### Fixed
+
+- Serialize and unserialize `GraphQL\Language\Token` doubly-linked lists iteratively so large ASTs do not exceed PHP's `unserialize_max_depth` limit https://github.com/webonyx/graphql-php/pull/2018
 
 ## v15.49.3
 
@@ -1263,7 +1389,8 @@ Fixes:
 
 ## v14.0.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 - **BREAKING/BUGFIX:** Strict coercion of scalar types (https://github.com/webonyx/graphql-php/issues/278)
 - **BREAKING/BUGFIX:** Spec-compliance: Fixed ambiguity with null variable values and default values (https://github.com/webonyx/graphql-php/issues/274)
@@ -1272,7 +1399,8 @@ This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.
 - **BREAKING:** renamed several types of dangerous/breaking changes (returned by `BreakingChangesFinder`)
 - **BREAKING:** Renamed `GraphQL\Error\Debug` to `GraphQL\Error\DebugFlag`.
 - **BREAKING:** Debug flags in `GraphQL\Executor\ExecutionResult`, `GraphQL\Error\FormattedError` and `GraphQL\Server\ServerConfig` do not accept `boolean` value anymore but `int` only.
-- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore. Same can be expressed by passing an empty array.
+- **BREAKING:** `$positions` in `GraphQL\Error\Error` constructor are not nullable anymore.
+  Same can be expressed by passing an empty array.
 
 ### Added
 
@@ -1349,7 +1477,8 @@ Special thanks to @simPod, @spawnia and @shmax for their major contributions!
 
 ## v0.13.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1358,8 +1487,7 @@ New features and notable changes:
 - New experimental executor with improved performance (https://github.com/webonyx/graphql-php/issues/314).<br>
   It is a one-line switch: `GraphQL::useExperimentalExecutor()`.<br>
   <br>
-  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397**
-  (as it may become the default one in future)
+  **Please try it and post your feedback at https://github.com/webonyx/graphql-php/issues/397** (as it may become the default one in future)
   <br>
   <br>
 - Ported `extendSchema` from the reference implementation under `GraphQL\Utils\SchemaExtender` (https://github.com/webonyx/graphql-php/issues/362)
@@ -1435,9 +1563,8 @@ This release brings little changes but there are two reasons why it is released 
 1. To follow reference implementation versions (it matches 0.11.x series of graphql-js)
 2. It may break existing applications because scalar input coercion rules are stricter now:<br>
    In previous versions sloppy client input could leak through with unexpected results.
-   For example string `"false"` accidentally sent in variables was converted to boolean `true`
-   and passed to field arguments. In the new version, such input will produce an error
-   (which is a spec-compliant behavior).
+   For example string `"false"` accidentally sent in variables was converted to boolean `true` and passed to field arguments.
+   In the new version, such input will produce an error (which is a spec-compliant behavior).
 
 Improvements:
 
@@ -1455,7 +1582,8 @@ Improvements:
 
 ## v0.10.0
 
-This release brings several breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features and notable changes:
 
@@ -1522,8 +1650,7 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.9.4
 
-- Tools to help building schema out of Schema definition language as well as printing existing
-  schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
+- Tools to help building schema out of Schema definition language as well as printing existing schema in Schema definition language (see https://github.com/webonyx/graphql-php/issues/91)
 
 ## v0.9.3
 
@@ -1545,7 +1672,8 @@ Deprecations and breaking changes - see [UPGRADE](UPGRADE.md) document.
 
 ## v0.8.0
 
-This release brings several minor breaking changes. Please refer to [UPGRADE](UPGRADE.md) document for details.
+This release brings several minor breaking changes.
+Please refer to [UPGRADE](UPGRADE.md) document for details.
 
 New features:
 

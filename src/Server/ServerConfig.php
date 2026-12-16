@@ -5,8 +5,8 @@ namespace GraphQL\Server;
 use GraphQL\Error\DebugFlag;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\ExecutionResult;
-use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\PromiseAdapter;
+use GraphQL\GraphQL;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Type\Schema;
 use GraphQL\Utils\Utils;
@@ -14,8 +14,8 @@ use GraphQL\Validator\Rules\ValidationRule;
 
 /**
  * Server configuration class.
- * Could be passed directly to server constructor. List of options accepted by **create** method is
- * [described in docs](executing-queries.md#server-configuration-options).
+ * Could be passed directly to server constructor.
+ * List of options accepted by **create** method is [described in docs](executing-queries.md#server-configuration-options).
  *
  * Usage example:
  *
@@ -32,7 +32,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  * @phpstan-type ValidationRulesOption array<ValidationRule>|null|callable(OperationParams $operation, DocumentNode $doc, string $operationType): array<ValidationRule>
  *
  * @phpstan-import-type ErrorsHandler from ExecutionResult
- * @phpstan-import-type ExecutionOptions from Executor
+ * @phpstan-import-type RequestOptions from GraphQL
  * @phpstan-import-type ErrorFormatter from ExecutionResult
  *
  * @see \GraphQL\Tests\Server\ServerConfigTest
@@ -40,8 +40,7 @@ use GraphQL\Validator\Rules\ValidationRule;
 class ServerConfig
 {
     /**
-     * Converts an array of options to instance of ServerConfig
-     * (or just returns empty config when array is not passed).
+     * Converts an array of options to instance of ServerConfig (or just returns empty config when array is not passed).
      *
      * @param array<string, mixed> $config
      *
@@ -98,57 +97,57 @@ class ServerConfig
         return $instance;
     }
 
-    private ?Schema $schema = null;
+    protected ?Schema $schema = null;
 
     /** @var mixed|callable(self, OperationParams, DocumentNode): mixed|null */
-    private $context;
+    protected $context;
 
     /**
      * @var mixed|callable
      *
      * @phpstan-var mixed|RootValueResolver
      */
-    private $rootValue;
+    protected $rootValue;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorFormatter|null
      */
-    private $errorFormatter;
+    protected $errorFormatter;
 
     /**
      * @var callable|null
      *
      * @phpstan-var ErrorsHandler|null
      */
-    private $errorsHandler;
+    protected $errorsHandler;
 
-    private int $debugFlag = DebugFlag::NONE;
+    protected int $debugFlag = DebugFlag::NONE;
 
-    private bool $queryBatching = false;
+    protected bool $queryBatching = false;
 
     /**
      * @var array<ValidationRule>|callable|null
      *
      * @phpstan-var ValidationRulesOption
      */
-    private $validationRules;
+    protected $validationRules;
 
     /** @var callable|null */
-    private $fieldResolver;
+    protected $fieldResolver;
 
-    private ?PromiseAdapter $promiseAdapter = null;
+    protected ?PromiseAdapter $promiseAdapter = null;
 
-    /** @phpstan-var ExecutionOptions */
-    private array $executionOptions = [];
+    /** @phpstan-var RequestOptions */
+    protected array $executionOptions = [];
 
     /**
      * @var callable|null
      *
      * @phpstan-var PersistedQueryLoader|null
      */
-    private $persistedQueryLoader;
+    protected $persistedQueryLoader;
 
     /** @api */
     public function setSchema(Schema $schema): self
@@ -291,9 +290,9 @@ class ServerConfig
     }
 
     /**
-     * Options for the execution step, see ExecutionOptions in Executor.
+     * Options for parsing, validation and execution, see RequestOptions in GraphQL.
      *
-     * @phpstan-param ExecutionOptions $executionOptions
+     * @phpstan-param RequestOptions $executionOptions
      *
      * @api
      */
@@ -373,7 +372,7 @@ class ServerConfig
         return $this->queryBatching;
     }
 
-    /** @phpstan-return ExecutionOptions */
+    /** @phpstan-return RequestOptions */
     public function getExecutionOptions(): array
     {
         return $this->executionOptions;

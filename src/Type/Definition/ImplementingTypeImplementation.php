@@ -15,7 +15,7 @@ trait ImplementingTypeImplementation
      *
      * @var array<int, InterfaceType>
      */
-    private array $interfaces;
+    protected array $interfaces;
 
     public function implementsInterface(InterfaceType $interfaceType): bool
     {
@@ -42,7 +42,7 @@ trait ImplementingTypeImplementation
         return $this->interfaces;
     }
 
-    private function initializeInterfaces(): void
+    protected function initializeInterfaces(): void
     {
         $this->interfaces = [];
 

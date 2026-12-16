@@ -17,8 +17,7 @@ class BooleanType extends ScalarType
     /**
      * Serialize the given value to a Boolean.
      *
-     * The GraphQL spec leaves this up to the implementations, so we just do what
-     * PHP does natively to make this intuitive for developers.
+     * The GraphQL spec leaves this up to the implementations, so we just do what PHP does natively to make this intuitive for developers.
      */
     public function serialize($value): bool
     {

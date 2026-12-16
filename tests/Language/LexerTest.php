@@ -656,6 +656,13 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         yield ['-A', 'Invalid number, expected digit but got: "A"', self::loc(1, 2)];
         yield ['1.0e', 'Invalid number, expected digit but got: <EOF>', self::loc(1, 5)];
         yield ['1.0eA', 'Invalid number, expected digit but got: "A"', self::loc(1, 5)];
+        yield ['1.2e3e', 'Invalid number, expected digit but got: "e"', self::loc(1, 6)];
+        yield ['1.2e3.4', 'Invalid number, expected digit but got: "."', self::loc(1, 6)];
+        yield ['1.23.4', 'Invalid number, expected digit but got: "."', self::loc(1, 5)];
+        yield ['0xF1', 'Invalid number, expected digit but got: "x"', self::loc(1, 2)];
+        yield ['0b10', 'Invalid number, expected digit but got: "b"', self::loc(1, 2)];
+        yield ['123abc', 'Invalid number, expected digit but got: "a"', self::loc(1, 4)];
+        yield ['1_234', 'Invalid number, expected digit but got: "_"', self::loc(1, 2)];
     }
 
     /**
@@ -760,6 +767,7 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         yield 'in block string' => ["\"\"\"\xFF\"\"\"", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 4)];
         yield 'in comment' => ["# \xFF\nfoo", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 3)];
         yield 'after the first token' => ["foo\n  \"\xFF\"", 'Invalid UTF-8 byte: 0xFF', self::loc(2, 4)];
+        yield 'after a line with a multibyte character' => ["# ä\nxx\xFF", 'Invalid UTF-8 byte: 0xFF', self::loc(2, 3)];
         yield 'after BOM' => ["\u{FEFF}\xFF", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 2)];
         yield 'first of two' => ["\"a\xFEb\xFF\"", 'Invalid UTF-8 byte: 0xFE', self::loc(1, 3)];
         yield 'after long multibyte prefix' => ['"' . str_repeat('€', 2000) . "\xFF\"", 'Invalid UTF-8 byte: 0xFF', self::loc(1, 2002)];
@@ -804,8 +812,7 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         $startToken = $lexer->token;
         do {
             $endToken = $lexer->advance();
-            // Lexer advances over ignored comment tokens to make writing parsers
-            // easier, but will include them in the linked list result.
+            // Lexer advances over ignored comment tokens to make writing parsers easier, but will include them in the linked list result.
             self::assertNotSame('Comment', $endToken->kind);
         } while ($endToken->kind !== '<EOF>');
 

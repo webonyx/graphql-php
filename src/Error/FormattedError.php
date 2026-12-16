@@ -10,8 +10,7 @@ use PHPUnit\Framework\Test;
 
 /**
  * This class is used for [default error formatting](error-handling.md).
- * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors)
- * and provides tools for error debugging.
+ * It converts PHP exceptions to [spec-compliant errors](https://facebook.github.io/graphql/#sec-Errors) and provides tools for error debugging.
  *
  * @see ExecutionResult
  *
@@ -22,7 +21,7 @@ use PHPUnit\Framework\Test;
  */
 class FormattedError
 {
-    private static string $internalErrorMessage = 'Internal server error';
+    protected static string $internalErrorMessage = 'Internal server error';
 
     /**
      * Set default error message for internal errors formatted using createFormattedError().
@@ -35,10 +34,7 @@ class FormattedError
         self::$internalErrorMessage = $msg;
     }
 
-    /**
-     * Prints a GraphQLError to a string, representing useful location information
-     * about the error's position in the source.
-     */
+    /** Prints a GraphQLError to a string, representing useful location information about the error's position in the source. */
     public static function printError(Error $error): string
     {
         $printedLocations = [];
@@ -69,11 +65,8 @@ class FormattedError
             : implode("\n\n", array_merge([$error->getMessage()], $printedLocations)) . "\n";
     }
 
-    /**
-     * Render a helpful description of the location of the error in the GraphQL
-     * Source document.
-     */
-    private static function highlightSourceAtLocation(Source $source, SourceLocation $location): string
+    /** Render a helpful description of the location of the error in the GraphQL Source document. */
+    protected static function highlightSourceAtLocation(Source $source, SourceLocation $location): string
     {
         $line = $location->line;
         $lineOffset = $source->locationOffset->line - 1;
@@ -109,19 +102,19 @@ class FormattedError
             : $text;
     }
 
-    private static function getColumnOffset(Source $source, SourceLocation $location): int
+    protected static function getColumnOffset(Source $source, SourceLocation $location): int
     {
         return $location->line === 1
             ? $source->locationOffset->column - 1
             : 0;
     }
 
-    private static function spaces(int $length): string
+    protected static function spaces(int $length): string
     {
         return str_repeat(' ', $length);
     }
 
-    private static function leftPad(int $length, string $str): string
+    protected static function leftPad(int $length, string $str): string
     {
         return self::spaces($length - mb_strlen($str, 'UTF-8')) . $str;
     }
@@ -129,8 +122,7 @@ class FormattedError
     /**
      * Convert any exception to a GraphQL spec compliant array.
      *
-     * This method only exposes the exception message when the given exception
-     * implements the ClientAware interface, or when debug flags are passed.
+     * This method only exposes the exception message when the given exception implements the ClientAware interface, or when debug flags are passed.
      *
      * For a list of available debug flags @see \GraphQL\Error\DebugFlag constants.
      *

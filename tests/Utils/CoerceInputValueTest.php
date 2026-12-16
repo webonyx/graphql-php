@@ -391,6 +391,83 @@ final class CoerceInputValueTest extends TestCase
         )]);
     }
 
+    /** @see it('returns an error for an array type', () => { */
+    public function testReturnsAnErrorForAnArrayType(): void
+    {
+        $result = Value::coerceInputValue([['foo' => 1], ['bar' => 1]], $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Expected type "TestInputObject" to be an object.',
+            null,
+            [['foo' => 1], ['bar' => 1]]
+        )]);
+    }
+
+    /** @see it('returns an error for an array type on a nested field', () => { */
+    public function testReturnsAnErrorForAnArrayTypeOnANestedField(): void
+    {
+        $result = Value::coerceInputValue(['foo' => 1, 'nested' => [1, 2, 3]], $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Expected type "TestInputObject" to be an object.',
+            ['nested'],
+            [1, 2, 3]
+        )]);
+    }
+
+    public function testTreatsAnEmptyArrayAsAnEmptyObject(): void
+    {
+        $result = Value::coerceInputValue([], $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Field "foo" of required type "Int!" was not provided.',
+            null,
+            []
+        )]);
+    }
+
+    public function testTreatsAssociativeArrayStartingWithZeroKeyAsAnObject(): void
+    {
+        $input = [0 => 'a', 'foo' => 1];
+        $result = Value::coerceInputValue($input, $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Field "0" is not defined by type "TestInputObject".',
+            null,
+            $input
+        )]);
+    }
+
+    public function testTreatsNonSequentialIntegerKeyedArrayAsAnObject(): void
+    {
+        $input = [0 => 'a', 2 => 'b'];
+        $result = Value::coerceInputValue($input, $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [
+            CoercionError::make(
+                'Field "foo" of required type "Int!" was not provided.',
+                null,
+                $input
+            ),
+            CoercionError::make(
+                'Field "0" is not defined by type "TestInputObject".',
+                null,
+                $input
+            ),
+            CoercionError::make(
+                'Field "2" is not defined by type "TestInputObject".',
+                null,
+                $input
+            ),
+        ]);
+    }
+
+    public function testTreatsStdClassWithNumericZeroPropertyAsAnObject(): void
+    {
+        $input = (object) ['0' => 'a', 'foo' => 1];
+        $result = Value::coerceInputValue($input, $this->testInputObject, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Field "0" is not defined by type "TestInputObject".',
+            null,
+            ['0' => 'a', 'foo' => 1]
+        )]);
+    }
+
     /** @see it('returns an error for an invalid field', () => { */
     public function testReturnsAnErrorForAnInvalidField(): void
     {

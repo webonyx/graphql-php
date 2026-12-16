@@ -22,6 +22,7 @@ const ENTRIES = [
     GraphQL\Executor\Executor::class => [],
     GraphQL\Executor\ScopedContext::class => [],
     GraphQL\Executor\ExecutionResult::class => [],
+    GraphQL\Executor\Complexity::class => [],
     GraphQL\Executor\Promise\PromiseAdapter::class => [],
     GraphQL\Deferred::class => [],
     GraphQL\Executor\Promise\Adapter\SyncPromiseQueue::class => [],

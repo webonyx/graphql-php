@@ -17,6 +17,10 @@ use GraphQL\Type\Schema;
  * @phpstan-type QueryPlanOptions array{
  *   groupImplementorFields?: bool,
  * }
+ * @phpstan-type QueryPlanConstructorOptions array{
+ *   groupImplementorFields?: bool,
+ *   maxLookAheadFields?: int,
+ * }
  * @phpstan-type AnalyzedFragment array{array<mixed>, array<string, mixed>}
  */
 class QueryPlan
@@ -26,7 +30,7 @@ class QueryPlan
      *
      * @var array<string, array<string, true>>
      */
-    private array $typeToFields = [];
+    protected array $typeToFields = [];
 
     /** @var array<string, true> */
     protected array $referencedTypes = [];
@@ -34,18 +38,18 @@ class QueryPlan
     /** @var array<string, true> */
     protected array $referencedFields = [];
 
-    private Schema $schema;
+    protected Schema $schema;
 
     /** @var array<string, mixed> */
-    private array $queryPlan = [];
+    protected array $queryPlan = [];
 
     /** @var array<string, mixed> */
-    private array $variableValues;
+    protected array $variableValues;
 
     /** @var array<string, FragmentDefinitionNode> */
-    private array $fragments;
+    protected array $fragments;
 
-    private bool $groupImplementorFields;
+    protected bool $groupImplementorFields;
 
     /** @var array<string, AnalyzedFragment> */
     protected array $analyzedFragments = [];
@@ -56,7 +60,7 @@ class QueryPlan
      * @param iterable<FieldNode> $fieldNodes
      * @param array<string, mixed> $variableValues
      * @param array<string, FragmentDefinitionNode> $fragments
-     * @param QueryPlanOptions $options
+     * @param QueryPlanConstructorOptions $options
      *
      * @throws \Exception
      * @throws Error
@@ -68,7 +72,7 @@ class QueryPlan
         $this->variableValues = $variableValues;
         $this->fragments = $fragments;
         $this->groupImplementorFields = $options['groupImplementorFields'] ?? false;
-        $this->counter = new LookAheadCounter();
+        $this->counter = new LookAheadCounter($options['maxLookAheadFields'] ?? ResolveInfo::MAX_LOOK_AHEAD_FIELDS);
         $this->analyzeQueryPlan($parentType, $fieldNodes);
     }
 
@@ -121,7 +125,7 @@ class QueryPlan
      * @throws Error
      * @throws InvariantViolation
      */
-    private function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
+    protected function analyzeQueryPlan(ObjectType $parentType, iterable $fieldNodes): void
     {
         $queryPlan = [];
         $implementors = [];
@@ -160,7 +164,7 @@ class QueryPlan
      *
      * @return array<mixed>
      */
-    private function analyzeSelectionSet(
+    protected function analyzeSelectionSet(
         SelectionSetNode $selectionSet,
         Type $parentType,
         array &$implementors,
@@ -337,7 +341,7 @@ class QueryPlan
      *
      * @return array<mixed>
      */
-    private function analyzeSubFields(
+    protected function analyzeSubFields(
         Type $type,
         SelectionSetNode $selectionSet,
         array &$implementors = [],
@@ -359,7 +363,7 @@ class QueryPlan
      *
      * @throws Error
      */
-    private function mergeFields(
+    protected function mergeFields(
         Type $parentType,
         Type $type,
         array &$fields,
@@ -409,7 +413,7 @@ class QueryPlan
      * @throws Error
      * @throws InvariantViolation
      */
-    private function mergeSubImplementors(
+    protected function mergeSubImplementors(
         Type $parentType,
         array &$fields,
         array $subImplementors,
@@ -443,8 +447,7 @@ class QueryPlan
 
     /**
      * Merges $array2 into $array1 recursively, visiting only $array2.
-     * Unlike array_merge_recursive, a non-array value replaces the other side,
-     * lists merge by index, and field arguments merge by name only.
+     * Unlike array_merge_recursive, a non-array value replaces the other side, lists merge by index, and field arguments merge by name only.
      *
      * @see https://stackoverflow.com/a/25712428
      *
@@ -453,7 +456,7 @@ class QueryPlan
      *
      * @throws Error
      */
-    private function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
+    protected function arrayMergeDeep(array &$array1, array $array2, bool $array2Wins = true): void
     {
         foreach ($array2 as $key => $value) {
             $this->counter->countVisit();

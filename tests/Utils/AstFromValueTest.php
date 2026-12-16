@@ -49,8 +49,7 @@ final class AstFromValueTest extends TestCase
 
     public function testConvertsIntValuesToASTsCannotRepresentNonInteger(): void
     {
-        // GraphQL spec does not allow coercing non-integer values to Int to avoid
-        // accidental data loss.
+        // GraphQL spec does not allow coercing non-integer values to Int to avoid accidental data loss.
         $this->expectException(\Throwable::class);
         $this->expectExceptionMessage('Int cannot represent non-integer value: 123.5');
         AST::astFromValue(123.5, Type::int());

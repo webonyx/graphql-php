@@ -36,10 +36,10 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
      *
      * @var array<string, InputObjectField>
      */
-    private array $fields;
+    protected array $fields;
 
     /** @var ParseValueFn|null */
-    private $parseValue;
+    protected $parseValue;
 
     public ?InputObjectTypeDefinitionNode $astNode;
 
@@ -225,7 +225,7 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
      *
      * @throws InvariantViolation
      */
-    private function validateOneOfConstraints(array $fields): void
+    protected function validateOneOfConstraints(array $fields): void
     {
         if (count($fields) === 0) {
             throw new InvariantViolation("OneOf input object type {$this->name} must define one or more fields.");

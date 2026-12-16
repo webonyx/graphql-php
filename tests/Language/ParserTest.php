@@ -497,6 +497,12 @@ GRAPHQL
         Parser::parse($source);
     }
 
+    public function testRejectsFragmentDefinedVariablesWhenExperimentalFragmentVariablesIsFalse(): void
+    {
+        $this->expectException(SyntaxError::class);
+        Parser::parse('fragment a($v: Boolean = false) on t { f(v: $v) }', ['experimentalFragmentVariables' => false]);
+    }
+
     // Describe: parseValue
 
     /** @see it('contains location information that only stringifys start/end') */
@@ -813,6 +819,48 @@ GRAPHQL
         $query = "{ a {$innerSelection} b {$innerSelection} }";
 
         Parser::parse($query, ['recursionLimit' => $limit]);
+        $this->expectNotToPerformAssertions();
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-cm98-c8j7-cfgv */
+    public function testRejectsDeepChainsOfFragmentSpreads(): void
+    {
+        $fragments = implode(' ', array_map(static fn (int $i): string => "fragment P{$i} on A { ...P" . ($i + 1) . ' }', range(0, 29999)));
+
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Recursion depth limit of 256 exceeded');
+        Parser::parse("{$fragments} fragment P30000 on A { f } { a { ...P0 } }");
+    }
+
+    public function testAddsUpRecursionDepthThroughFragmentSpreads(): void
+    {
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Recursion depth limit of 5 exceeded');
+        Parser::parse('{ a { ...F } } fragment F on T { b { ...G } } fragment G on T { c { d } }', ['recursionLimit' => 5]);
+    }
+
+    public function testFragmentSpreadsAtExactLimitPass(): void
+    {
+        Parser::parse('{ a { ...F } } fragment F on T { b { ...G } } fragment G on T { c { d } }', ['recursionLimit' => 6]);
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testBoundsPathsThroughFragmentCycles(): void
+    {
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Recursion depth limit of 6 exceeded');
+        Parser::parse('fragment F2 on T { ...F0 a { ...F1 } ...F0 x } fragment F1 on T { ...F2 a { ...F1 } x } fragment F0 on T { a { ...F2 } x } { ...F0 }', ['recursionLimit' => 6]);
+    }
+
+    public function testCountsFragmentDepthFromItsOwnSelectionSet(): void
+    {
+        Parser::parse('query Q { a { b { c { d } } } } { e { ...F } } fragment F on T { f }', ['recursionLimit' => 4]);
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testLeavesFragmentCyclesToValidation(): void
+    {
+        Parser::parse('{ ...A } fragment A on T { ...B } fragment B on T { ...A }');
         $this->expectNotToPerformAssertions();
     }
 

@@ -23,6 +23,9 @@ use GraphQL\Type\Introspection;
 use GraphQL\Validator\QueryValidationContext;
 use GraphQL\Validator\ValidationAborted;
 
+/**
+ * @deprecated use the maxQueryComplexity execution option or Complexity::calculate(), which analyze only the operation to execute
+ */
 class QueryComplexity extends QuerySecurityRule
 {
     protected int $maxQueryComplexity;
@@ -32,7 +35,7 @@ class QueryComplexity extends QuerySecurityRule
     /** @var array<string, mixed> */
     protected array $rawVariableValues = [];
 
-    private int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
+    protected int $maxCoercionErrors = Values::DEFAULT_MAX_ERRORS;
 
     /** @var NodeList<VariableDefinitionNode> */
     protected NodeList $variableDefs;
@@ -40,22 +43,22 @@ class QueryComplexity extends QuerySecurityRule
     protected QueryValidationContext $context;
 
     /** @var \SplObjectStorage<FieldNode, FieldDefinition|null> */
-    private \SplObjectStorage $fieldDefinitions;
+    protected \SplObjectStorage $fieldDefinitions;
 
     /** @var array<string, mixed>|null Lazily coerced variable values; reset per operation. */
-    private ?array $coercedVariableValues = null;
+    protected ?array $coercedVariableValues = null;
 
     /**
      * Did variable coercion fail for this document?
      *
      * The errors have been reported to the context, so complexity analysis is abandoned.
      */
-    private bool $variableCoercionFailed = false;
+    protected bool $variableCoercionFailed = false;
 
     /** @var array<string, int> */
-    private array $fragmentComplexities = [];
+    protected array $fragmentComplexities = [];
 
-    private int $fragmentDepth = 0;
+    protected int $fragmentDepth = 0;
 
     /** @throws \InvalidArgumentException */
     public function __construct(int $maxQueryComplexity)
@@ -91,20 +94,15 @@ class QueryComplexity extends QuerySecurityRule
                             return;
                         }
 
-                        foreach ($document->definitions as $definition) {
-                            if (! $definition instanceof OperationDefinitionNode) {
-                                continue;
-                            }
-
-                            $this->variableDefs = $definition->variableDefinitions;
+                        foreach ($this->analyzedOperations($document) as $operation) {
+                            $this->variableDefs = $operation->variableDefinitions;
                             $this->coercedVariableValues = null;
                             $this->fragmentComplexities = [];
-                            $this->queryComplexity = $this->fieldComplexity($definition->selectionSet);
+                            $this->queryComplexity = $this->fieldComplexity($operation->selectionSet);
 
-                            // Without usable variable values the computed complexity is
-                            // meaningless: it is a partial sum of whatever was visited
-                            // before coercion failed. Reset it so `getQueryComplexity()`
-                            // does not expose it. The coercion errors were reported.
+                            // Without usable variable values the computed complexity is meaningless: it is a partial sum of whatever was visited before coercion failed.
+                            // Reset it so `getQueryComplexity()` does not expose it.
+                            // The coercion errors were reported.
                             if ($this->variableCoercionFailed) {
                                 $this->queryComplexity = 0;
 
@@ -126,6 +124,16 @@ class QueryComplexity extends QuerySecurityRule
                 ],
             ]
         );
+    }
+
+    /** @return iterable<OperationDefinitionNode> */
+    protected function analyzedOperations(DocumentNode $document): iterable
+    {
+        foreach ($document->definitions as $definition) {
+            if ($definition instanceof OperationDefinitionNode) {
+                yield $definition;
+            }
+        }
     }
 
     /** @throws \Exception */
@@ -201,7 +209,7 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /** @throws \Exception */
-    private function fragmentComplexity(FragmentDefinitionNode $fragment): int
+    protected function fragmentComplexity(FragmentDefinitionNode $fragment): int
     {
         ++$this->fragmentDepth;
         try {
@@ -216,7 +224,7 @@ class QueryComplexity extends QuerySecurityRule
      *
      * @throws \Exception
      */
-    private static function argumentValueNodeCount(FieldNode $node): int
+    protected static function argumentValueNodeCount(FieldNode $node): int
     {
         $count = 0;
         foreach ($node->arguments as $argument) {
@@ -231,14 +239,14 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /** @throws ValidationAborted */
-    private function spendFragmentWorkInsideFragment(int $cost): void
+    protected function spendFragmentWorkInsideFragment(int $cost): void
     {
         if ($this->fragmentDepth > 0) {
             $this->context->spendFragmentWork($cost);
         }
     }
 
-    private static function saturatingAdd(int $augend, int $addend): int
+    protected static function saturatingAdd(int $augend, int $addend): int
     {
         return $augend > PHP_INT_MAX - $addend
             ? PHP_INT_MAX
@@ -303,15 +311,14 @@ class QueryComplexity extends QuerySecurityRule
     /**
      * Coerce variable values once per operation and cache them.
      *
-     * Returns `null` when coercion failed, in which case the coercion errors have been
-     * reported to the validation context.
+     * Returns `null` when coercion failed, in which case the coercion errors have been reported to the validation context.
      *
      * @throws \Exception
      * @throws InvariantViolation
      *
      * @return array<string, mixed>|null
      */
-    private function getCoercedVariableValues(): ?array
+    protected function getCoercedVariableValues(): ?array
     {
         if ($this->variableCoercionFailed) {
             return null;
@@ -388,16 +395,23 @@ class QueryComplexity extends QuerySecurityRule
     }
 
     /**
-     * Complexity of the first operation exceeding the defined limit, or, in case no operation
-     * exceeds the limit, complexity of the last defined operation.
+     * Complexity of the first analyzed operation exceeding the defined limit.
+     * In case no operation exceeds the limit, complexity of the last analyzed operation.
      */
     public function getQueryComplexity(): int
     {
         return $this->queryComplexity;
     }
 
+    public function setQueryComplexity(int $queryComplexity): void
+    {
+        $this->queryComplexity = $queryComplexity;
+    }
+
     /**
-     * Set max query complexity. If equal to 0 no check is done. Must be greater or equal to 0.
+     * Set max query complexity.
+     * If equal to 0 no check is done.
+     * Must be greater or equal to 0.
      *
      * @throws \InvalidArgumentException
      */

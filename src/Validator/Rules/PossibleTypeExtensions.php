@@ -98,7 +98,7 @@ class PossibleTypeExtensions extends ValidationRule
     }
 
     /** @throws InvariantViolation */
-    private static function defKindToExtKind(string $kind): string
+    protected static function defKindToExtKind(string $kind): string
     {
         switch ($kind) {
             case NodeKind::SCALAR_TYPE_DEFINITION:
@@ -119,7 +119,7 @@ class PossibleTypeExtensions extends ValidationRule
     }
 
     /** @throws InvariantViolation */
-    private static function typeToExtKind(NamedType $type): string
+    protected static function typeToExtKind(NamedType $type): string
     {
         switch (true) {
             case $type instanceof ScalarType:
@@ -141,7 +141,7 @@ class PossibleTypeExtensions extends ValidationRule
     }
 
     /** @throws InvariantViolation */
-    private static function extensionKindToTypeName(string $kind): string
+    protected static function extensionKindToTypeName(string $kind): string
     {
         switch ($kind) {
             case NodeKind::SCALAR_TYPE_EXTENSION:

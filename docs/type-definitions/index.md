@@ -13,13 +13,11 @@ graphql-php represents a **type** as a class instance from the `GraphQL\Type\Def
 
 All types in GraphQL are of two categories: **input** and **output**.
 
-- **Output** types (or field types) are: [Scalar](scalars.md), [Enum](enums.md), [Object](object-types.md),
-  [Interface](interfaces.md), [Union](unions.md)
+- **Output** types (or field types) are: [Scalar](scalars.md), [Enum](enums.md), [Object](object-types.md), [Interface](interfaces.md), [Union](unions.md)
 
 - **Input** types (or argument types) are: [Scalar](scalars.md), [Enum](enums.md), [Inputs](inputs.md)
 
-Obviously, [NonNull and List](lists-and-nonnulls.md) types belong to both categories depending on their
-inner type.
+Obviously, [NonNull and List](lists-and-nonnulls.md) types belong to both categories depending on their inner type.
 
 ## Definition styles
 

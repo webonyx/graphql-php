@@ -3,8 +3,12 @@
 namespace GraphQL\Benchmarks;
 
 use GraphQL\GraphQL;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\Parser;
 use GraphQL\Tests\StarWarsSchema;
 use GraphQL\Type\Introspection;
+use GraphQL\Type\Schema;
+use GraphQL\Validator\DocumentValidator;
 use Tally\Attribute\Before;
 use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
@@ -12,42 +16,22 @@ use Tally\Attribute\Warmup;
 #[Warmup(1)]
 class StarWarsBench
 {
-    private string $introQuery;
+    private Schema $schema;
+
+    private DocumentNode $introspectionQuery;
 
     #[Before]
-    public function setIntroQuery(): void
+    public function setUp(): void
     {
-        $this->introQuery = Introspection::getIntrospectionQuery();
+        $this->schema = StarWarsSchema::build();
+        $this->introspectionQuery = Parser::parse(Introspection::getIntrospectionQuery());
     }
 
-    #[Expected(instructions: '38.37K', cycles: '58.48K', memory: '14.92KiB')]
-    public function benchSchema(): void
+    #[Expected(instructions: '5.898M', cycles: '7.596M', memory: '94.66KiB')]
+    public function benchQuery(): void
     {
-        StarWarsSchema::build();
-    }
-
-    #[Expected(instructions: '1.568M', cycles: '2.008M', memory: '86.32KiB')]
-    public function benchHeroQuery(): void
-    {
-        $q = '
-        query HeroNameQuery {
-          hero {
-            name
-          }
-        }
-        ';
-
-        GraphQL::executeQuery(
-            StarWarsSchema::build(),
-            $q
-        );
-    }
-
-    #[Expected(instructions: '3.405M', cycles: '4.543M', memory: '97.45KiB')]
-    public function benchNestedQuery(): void
-    {
-        $q = '
-        query NestedQuery {
+        GraphQL::executeQuery($this->schema, /** @lang GraphQL */ '
+        query StarWars {
           hero {
             name
             friends {
@@ -58,24 +42,11 @@ class StarWarsBench
               }
             }
           }
-        }
-        ';
-        GraphQL::executeQuery(
-            StarWarsSchema::build(),
-            $q
-        );
-    }
-
-    #[Expected(instructions: '3.449M', cycles: '4.305M', memory: '102.1KiB')]
-    public function benchQueryWithFragment(): void
-    {
-        $q = '
-        query UseFragment {
           luke: human(id: "1000") {
             ...HumanFragment
           }
           leia: human(id: "1003") {
-            ...HumanFragment
+            ...CharacterFragment
           }
         }
 
@@ -83,44 +54,47 @@ class StarWarsBench
           name
           homePlanet
         }
-        ';
-
-        GraphQL::executeQuery(
-            StarWarsSchema::build(),
-            $q
-        );
-    }
-
-    #[Expected(instructions: '3.253M', cycles: '4.054M', memory: '101.8KiB')]
-    public function benchQueryWithInterfaceFragment(): void
-    {
-        $q = '
-        query UseInterfaceFragment {
-          luke: human(id: "1000") {
-            ...CharacterFragment
-          }
-          leia: human(id: "1003") {
-            ...CharacterFragment
-          }
-        }
 
         fragment CharacterFragment on Character {
           name
         }
-        ';
+        ');
+    }
 
+    #[Expected(instructions: '2.879M', cycles: '3.616M', memory: '86.27KiB')]
+    public function benchVariables(): void
+    {
         GraphQL::executeQuery(
-            StarWarsSchema::build(),
-            $q
+            $this->schema,
+            /** @lang GraphQL */
+            '
+            query Variables($episode: Episode, $id: String!) {
+              hero(episode: $episode) {
+                name
+              }
+              human(id: $id) {
+                name
+              }
+            }
+            ',
+            null,
+            null,
+            [
+                'episode' => 'EMPIRE',
+                'id' => '1000',
+            ]
         );
     }
 
-    #[Expected(instructions: '38.49M', cycles: '52.59M', memory: '231.0KiB')]
-    public function benchStarWarsIntrospectionQuery(): void
+    #[Expected(instructions: '38.98M', cycles: '53.08M', memory: '222.7KiB')]
+    public function benchIntrospectionQuery(): void
     {
-        GraphQL::executeQuery(
-            StarWarsSchema::build(),
-            $this->introQuery
-        );
+        GraphQL::executeQuery($this->schema, Introspection::getIntrospectionQuery());
+    }
+
+    #[Expected(instructions: '10.44M', cycles: '13.07M', memory: '120.3KiB')]
+    public function benchValidateIntrospectionQuery(): void
+    {
+        DocumentValidator::validate($this->schema, $this->introspectionQuery);
     }
 }

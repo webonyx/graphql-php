@@ -11,25 +11,24 @@ use GraphQL\Type\SchemaValidationContext;
 
 class InputObjectCircularRefs
 {
-    private SchemaValidationContext $schemaValidationContext;
+    protected SchemaValidationContext $schemaValidationContext;
 
     /**
-     * Tracks already visited types to maintain O(N) and to ensure that cycles
-     * are not redundantly reported.
+     * Tracks already visited types to maintain O(N) and to ensure that cycles are not redundantly reported.
      *
      * @var array<string, bool>
      */
-    private array $visitedTypes = [];
+    protected array $visitedTypes = [];
 
     /** @var array<int, InputObjectField> */
-    private array $fieldPath = [];
+    protected array $fieldPath = [];
 
     /**
      * Position in the type path.
      *
      * @var array<string, int>
      */
-    private array $fieldPathIndexByTypeName = [];
+    protected array $fieldPathIndexByTypeName = [];
 
     public function __construct(SchemaValidationContext $schemaValidationContext)
     {
@@ -38,8 +37,7 @@ class InputObjectCircularRefs
 
     /**
      * This does a straight-forward DFS to find cycles.
-     * It does not terminate when a cycle was found but continues to explore
-     * the graph to find all possible cycles.
+     * It does not terminate when a cycle was found but continues to explore the graph to find all possible cycles.
      *
      * @throws InvariantViolation
      */
@@ -59,8 +57,7 @@ class InputObjectCircularRefs
             if ($type instanceof NonNull) {
                 $fieldType = $type->getWrappedType();
 
-                // If the type of the field is anything else then a non-nullable input object,
-                // there is no chance of an unbreakable cycle
+                // If the type of the field is anything else then a non-nullable input object, there is no chance of an unbreakable cycle
                 if ($fieldType instanceof InputObjectType) {
                     $this->fieldPath[] = $field;
 

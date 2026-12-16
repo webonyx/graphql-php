@@ -210,8 +210,7 @@ final class ValueFromAstTest extends TestCase
         $this->runTestCaseWithVars([], $listOfBool, '[ $foo ]', [null]);
         $this->runTestCaseWithVars([], $listOfNonNullBool, '[ $foo ]', Utils::undefined());
         $this->runTestCaseWithVars(['foo' => true], $listOfNonNullBool, '[ $foo ]', [true]);
-        // Note: variables are expected to have already been coerced, so we
-        // do not expect the singleton wrapping behavior for variables.
+        // Note: variables are expected to have already been coerced, so we do not expect the singleton wrapping behavior for variables.
         $this->runTestCaseWithVars(['foo' => true], $listOfNonNullBool, '$foo', true);
         $this->runTestCaseWithVars(['foo' => [true]], $listOfNonNullBool, '$foo', [true]);
     }

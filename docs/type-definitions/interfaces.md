@@ -1,12 +1,11 @@
 # Interface Type Definition
 
-An Interface is an abstract type that includes a certain set of fields that a
-type must include to implement the interface.
+An Interface is an abstract type that includes a certain set of fields that a type must include to implement the interface.
 
 ## Writing Interface Types
 
-In **graphql-php** interface type is an instance of `GraphQL\Type\Definition\InterfaceType`
-(or one of its subclasses) which accepts configuration array in a constructor:
+In **graphql-php** interface type is an instance of `GraphQL\Type\Definition\InterfaceType` (or one of its subclasses).
+It accepts configuration array in a constructor:
 
 ```php
 use GraphQL\Type\Definition\InterfaceType;
@@ -41,7 +40,8 @@ This example uses **inline** style for Interface definition, but you can also us
 
 ## Configuration options
 
-The constructor of InterfaceType accepts an array. Below is a full list of allowed options:
+The constructor of InterfaceType accepts an array.
+Below is a full list of allowed options:
 
 | Option      | Type       | Notes                                                                                                                                                                                                                                  |
 | ----------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,11 +76,9 @@ $humanType = new ObjectType([
 ]);
 ```
 
-Note that Object Type must include all fields of interface with exact same types
-(including **nonNull** specification) and arguments.
+Note that Object Type must include all fields of interface with exact same types (including **nonNull** specification) and arguments.
 
-The only exception is when object's field type is more specific than the type of this field defined in interface
-(see [Covariant return types for interface fields](#covariant-return-types-for-interface-fields) below)
+The only exception is when object's field type is more specific than the type of this field defined in interface (see [Covariant return types for interface fields](#covariant-return-types-for-interface-fields) below)
 
 ## Covariant return types for interface fields
 
@@ -99,8 +97,8 @@ type B implements A {
 
 ## Sharing Interface fields
 
-Since every Object Type implementing an Interface must have the same set of fields - it often makes
-sense to reuse field definitions of Interface in Object Types:
+Every Object Type implementing an Interface must have the same set of fields.
+So it often makes sense to reuse field definitions of Interface in Object Types:
 
 ```php
 use GraphQL\Type\Definition\Type;
@@ -128,27 +126,25 @@ Yet it creates a problem with the resolution of such fields.
 
 There are two ways how shared fields could be resolved:
 
-1. If the field resolution algorithm is the same for all Interface implementors,
-   you can add the **resolve** option to the field definition in the Interface itself.
+1. If the field resolution algorithm is the same for all Interface implementors, you can add the **resolve** option to the field definition in the Interface itself.
 
-2. If field resolution varies for different implementations, you can specify the **resolveField** option
-   in [the Object Type config](object-types.md#configuration-options) and handle field resolutions there.
+2. If field resolution varies for different implementations, you can specify the **resolveField** option in [the Object Type config](object-types.md#configuration-options) and handle field resolutions there.
    (Note: The **resolve** option in field definitions has precedence over the **resolveField** option in object type definitions.)
 
 ## Interface role in data fetching
 
-The only responsibility of interface in Data Fetching process is to return concrete Object Type
-for given **$value** in **resolveType**. Then resolution of fields is delegated to resolvers of this
-concrete Object Type.
+The only responsibility of interface in Data Fetching process is to return concrete Object Type for given **$value** in **resolveType**.
+Then resolution of fields is delegated to resolvers of this concrete Object Type.
 
-If a **resolveType** option is omitted, graphql-php will loop through all interface implementors and
-use their **isTypeOf** callback to pick the first suitable one. This is obviously less efficient
-than single **resolveType** call. So it is recommended to define **resolveType** whenever possible.
+If a **resolveType** option is omitted, graphql-php will loop through all interface implementors.
+It will use their **isTypeOf** callback to pick the first suitable one.
+This is obviously less efficient than single **resolveType** call.
+So it is recommended to define **resolveType** whenever possible.
 
 ## Prevent invisible types
 
-When object types that implement an interface are not directly referenced by a field, they cannot
-be discovered during schema introspection. For example:
+When object types that implement an interface are not directly referenced by a field, they cannot be discovered during schema introspection.
+For example:
 
 ```graphql
 type Query {
@@ -161,8 +157,8 @@ type Cat implements Animal {...}
 type Dog implements Animal {...}
 ```
 
-In this example, `Cat` and `Dog` would be considered _invisible_ types. Querying the `animal` field
-would fail, since no possible implementing types for `Animal` can be found.
+In this example, `Cat` and `Dog` would be considered _invisible_ types.
+Querying the `animal` field would fail, since no possible implementing types for `Animal` can be found.
 
 There are two possible solutions:
 

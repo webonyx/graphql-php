@@ -107,7 +107,7 @@ class FieldDefinition
     public array $config;
 
     /** @var Type&OutputType */
-    private Type $type;
+    protected Type $type;
 
     /** @param FieldDefinitionConfig $config */
     public function __construct(array $config)

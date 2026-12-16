@@ -80,12 +80,10 @@ abstract class QuerySecurityRule extends ValidationRule
     }
 
     /**
-     * Given a selectionSet, adds all fields in that selection to
-     * the passed in map of fields, and returns it at the end.
+     * Given a selectionSet, adds all fields in that selection to the passed in map of fields, and returns it at the end.
      *
-     * Note: This is not the same as execution's collectFields because at static
-     * time we do not know what object type will be used, so we unconditionally
-     * spread in all fragments.
+     * Note: This is not the same as execution's collectFields.
+     * At static time we do not know what object type will be used, so we unconditionally spread in all fragments.
      *
      * @see \GraphQL\Validator\Rules\OverlappingFieldsCanBeMerged
      *

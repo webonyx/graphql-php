@@ -18,14 +18,22 @@ use GraphQL\Utils\Utils;
  *
  * @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
  * @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
- * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
  * @phpstan-type ExecutionOptions array{
  *   maxCoercionErrors?: int,
+ *   maxLookAheadFields?: int,
+ *   maxQueryComplexity?: int,
  * }
+ * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
  *
  * - **maxCoercionErrors**:
  *   Variable coercion aborts with an additional error once it finds more errors than this.
  *   Defaults to 50.
+ * - **maxLookAheadFields**:
+ *   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
+ *   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.
+ * - **maxQueryComplexity**:
+ *   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
+ *   Defaults to 0, which disables the check.
  *
  * @see \GraphQL\Tests\Executor\ExecutorTest
  */
@@ -36,23 +44,23 @@ class Executor
      *
      * @phpstan-var FieldResolver
      */
-    private static $defaultFieldResolver = [self::class, 'defaultFieldResolver'];
+    protected static $defaultFieldResolver = [self::class, 'defaultFieldResolver'];
 
     /**
      * @var callable
      *
      * @phpstan-var ArgsMapper
      */
-    private static $defaultArgsMapper = [self::class, 'defaultArgsMapper'];
+    protected static $defaultArgsMapper = [self::class, 'defaultArgsMapper'];
 
-    private static ?PromiseAdapter $defaultPromiseAdapter;
+    protected static ?PromiseAdapter $defaultPromiseAdapter;
 
     /**
      * @var callable
      *
      * @phpstan-var ImplementationFactory
      */
-    private static $implementationFactory = [ReferenceExecutor::class, 'create'];
+    protected static $implementationFactory = [ReferenceExecutor::class, 'create'];
 
     /** @phpstan-return FieldResolver */
     public static function getDefaultFieldResolver(): callable
@@ -156,8 +164,7 @@ class Executor
     }
 
     /**
-     * Same as execute(), but requires promise adapter and returns a promise which is always
-     * fulfilled with an instance of ExecutionResult and never rejected.
+     * Same as execute(), but requires promise adapter and returns a promise which is always fulfilled with an instance of ExecutionResult and never rejected.
      *
      * Useful for async PHP platforms.
      *
@@ -200,10 +207,9 @@ class Executor
     }
 
     /**
-     * If a resolve function is not given, then a default resolve behavior is used
-     * which takes the property of the root value of the same name as the field
-     * and returns it as the result, or if it's a function, returns the result
-     * of calling that function while passing along args and context.
+     * If a resolve function is not given, then a default resolve behavior is used.
+     * It takes the property of the root value of the same name as the field and returns it as the result.
+     * If that property is a function, it returns the result of calling that function while passing along args and context.
      *
      * @param mixed $objectLikeValue
      * @param array<string, mixed> $args

@@ -3,9 +3,11 @@
 namespace GraphQL\Tests\Validator;
 
 use GraphQL\Error\Error;
+use GraphQL\GraphQL;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
@@ -204,6 +206,48 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->assertDocumentValidators($query, 3, 4);
     }
 
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-7xh5-44rv-4vr4 */
+    public function testExecuteQueryCoercesVariablesOnlyForTheExecutedOperation(): void
+    {
+        $coercions = 0;
+        $countedInt = new CustomScalarType([
+            'name' => 'CountedInt',
+            'parseValue' => static function ($value) use (&$coercions) {
+                ++$coercions;
+
+                return $value;
+            },
+            'parseLiteral' => [Type::int(), 'parseLiteral'],
+        ]);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'plain' => [
+                        'type' => Type::string(),
+                        'args' => ['ids' => Type::listOf($countedInt)],
+                    ],
+                ],
+            ]),
+        ]);
+        $operations = implode(' ', array_map(static fn (int $i): string => "query q{$i}(\$v: [CountedInt]) { plain(ids: \$v) @include(if: true) }", range(0, 99)));
+
+        $result = GraphQL::executeQuery(
+            $schema,
+            $operations,
+            null,
+            null,
+            ['v' => array_fill(0, 100, 1)],
+            'q0',
+            null,
+            [new QueryComplexity(1000000)],
+        );
+
+        self::assertSame(['data' => ['plain' => null]], $result->toArray());
+        $complexityAndExecutionCoercions = 200;
+        self::assertSame($complexityAndExecutionCoercions, $coercions);
+    }
+
     public function testQueryWithDisabledIncludeDirectives(): void
     {
         $query = 'query MyQuery($withDogs: Boolean!) { human { dogs(name: "Root") @include(if:$withDogs) { name } } }';
@@ -259,10 +303,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $this->assertDocumentValidators($query, 1, 2);
     }
 
-    /**
-     * Verifies that a non-excluding directive appearing before @skip on the same field
-     * does not prevent the @skip from being evaluated, avoiding incorrect complexity.
-     */
+    /** Verifies that a non-excluding directive appearing before @skip on the same field does not prevent the @skip from being evaluated, avoiding incorrect complexity. */
     public function testQueryWithNonExcludingDirectiveBeforeSkip(): void
     {
         // @foo appears before @skip on the same field; @skip(if:true) should still exclude dogs
@@ -356,13 +397,11 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         $schema = QuerySecuritySchema::buildSchema();
         $ast = Parser::parse($query);
 
-        // When no operation exceeds the limit, `getQueryComplexity` returns complexity of
-        // the last operation.
+        // When no operation exceeds the limit, `getQueryComplexity` returns complexity of the last operation.
         DocumentValidator::validate($schema, $ast, [$this->getRule(100)]);
         self::assertSame(13, self::$rule->getQueryComplexity());
 
-        // When any operation exceeds the limit, `getQueryComplexity` returns the complexity
-        // of the first operation exceeding the limit.
+        // When any operation exceeds the limit, `getQueryComplexity` returns the complexity of the first operation exceeding the limit.
         DocumentValidator::validate($schema, $ast, [$this->getRule(2)]);
         self::assertSame(12, self::$rule->getQueryComplexity());
     }
@@ -373,36 +412,29 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /**
-     * Verifies that variable coercion is not triggered for fields without @include/@skip
-     * directives. Previously, directiveExcludesField() called getVariableValues() for
-     * every field unconditionally. Now it is lazy: coercion only happens when an
-     * \@include or \@skip directive is actually encountered on the field.
+     * Verifies that variable coercion is not triggered for fields without @include/@skip directives.
+     * Previously, directiveExcludesField() called getVariableValues() for every field unconditionally.
+     * Now it is lazy: coercion only happens when an \@include or \@skip directive is actually encountered on the field.
      *
-     * This test passes a PHP integer for a variable declared as `String!`. The `StringType`
-     * rejects non-string values in `parseValue`, so coercing this variable would throw. With
-     * the old code (unconditional coercion) this would propagate as an exception through
-     * `directiveExcludesField` for every field. With lazy coercion it is never triggered,
-     * because no field in the query uses @include or @skip.
+     * This test passes a PHP integer for a variable declared as `String!`.
+     * The `StringType` rejects non-string values in `parseValue`, so coercing this variable would throw.
+     * With the old code (unconditional coercion) this would propagate as an exception through `directiveExcludesField` for every field.
+     * With lazy coercion it is never triggered, because no field in the query uses @include or @skip.
      */
     public function testVariableCoercionIsLazyWhenNoIncludeOrSkipDirectives(): void
     {
-        // $dog is declared but none of the fields use @include/@skip,
-        // so variable coercion should never be triggered by directiveExcludesField.
+        // $dog is declared but none of the fields use @include/@skip, so variable coercion should never be triggered by directiveExcludesField.
         $query = 'query MyQuery($dog: String!) { human { firstName } }';
 
-        // An integer is rejected by StringType::parseValue, so if coercion ran (as it did
-        // before the lazy-coercion fix) it would throw. With the fix, coercion is never
-        // triggered here because no field uses @include or @skip.
+        // An integer is rejected by StringType::parseValue, so if coercion ran (as it did before the lazy-coercion fix) it would throw.
+        // With the fix, coercion is never triggered here because no field uses @include or @skip.
         $this->getRule()->setRawVariableValues(['dog' => 42]);
 
         // Should produce no errors from the complexity rule itself (complexity is within bounds)
         $this->assertDocumentValidators($query, 2, 3);
     }
 
-    /**
-     * Verifies that variable coercion is cached: when multiple fields each have @skip,
-     * coercion is only performed once, not once per field.
-     */
+    /** Verifies that variable coercion is cached: when multiple fields each have @skip, coercion is only performed once, not once per field. */
     public function testVariableCoercionIsCachedAcrossMultipleDirectives(): void
     {
         // Two fields each with @skip using the same variable.
@@ -416,9 +448,8 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /**
-     * Variable coercion errors must be reported through the validation context rather
-     * than thrown, so that `DocumentValidator::validate()` returns them like any other
-     * validation error.
+     * Variable coercion errors must be reported through the validation context rather than thrown.
+     * This lets `DocumentValidator::validate()` return them like any other validation error.
      *
      * @see https://github.com/webonyx/graphql-php/issues/1967
      *
@@ -443,8 +474,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         self::assertCount(1, $errors);
         self::assertSame($expectedMessage, $errors[0]->getMessage());
 
-        // The complexity limit of 1 is not reported: without usable variable values the
-        // computed complexity is meaningless.
+        // The complexity limit of 1 is not reported: without usable variable values the computed complexity is meaningless.
         self::assertStringNotContainsString('Max query complexity', $errors[0]->getMessage());
         self::assertSame(0, $rule->getQueryComplexity());
     }
@@ -504,10 +534,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         );
     }
 
-    /**
-     * Variable coercion errors carry the location of the offending variable definition,
-     * which the previously thrown error lost by concatenating messages.
-     */
+    /** Variable coercion errors carry the location of the offending variable definition, which the previously thrown error lost by concatenating messages. */
     public function testVariableCoercionErrorsHaveLocations(): void
     {
         $rule = $this->getRule(1);
@@ -523,10 +550,7 @@ final class QueryComplexityTest extends QuerySecurityTestCase
         self::assertEquals([new SourceLocation(1, 15)], $errors[0]->getLocations());
     }
 
-    /**
-     * Coercion is only attempted once per document, even though the rule short-circuits
-     * the rest of the traversal after it fails.
-     */
+    /** Coercion is only attempted once per document, even though the rule short-circuits the rest of the traversal after it fails. */
     public function testVariableCoercionFailureIsReportedOncePerDocument(): void
     {
         $query = <<<'GRAPHQL'
@@ -551,9 +575,9 @@ final class QueryComplexityTest extends QuerySecurityTestCase
     }
 
     /**
-     * A coercion failure leaves `fieldComplexity()` holding a partial sum of whatever
-     * was visited before it failed — here `human` is counted but `dogs` short-circuits
-     * to 0. That number must not reach `getQueryComplexity()`.
+     * A coercion failure leaves `fieldComplexity()` holding a partial sum of whatever was visited before it failed.
+     * Here `human` is counted but `dogs` short-circuits to 0.
+     * That number must not reach `getQueryComplexity()`.
      */
     public function testDoesNotExposePartialComplexityAfterVariableCoercionFailure(): void
     {

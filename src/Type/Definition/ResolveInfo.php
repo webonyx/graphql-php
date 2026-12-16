@@ -17,11 +17,15 @@ use GraphQL\Type\Schema;
 /**
  * Structure containing information useful for field resolution process.
  *
- * Passed as 4th argument to every field resolver. See [docs on field resolving (data fetching)](data-fetching.md).
+ * Passed as 4th argument to every field resolver.
+ * See [docs on field resolving (data fetching)](data-fetching.md).
  *
  * @phpstan-import-type QueryPlanOptions from QueryPlan
  *
  * @phpstan-type Path list<string|int>
+ * @phpstan-type ResolveInfoOptions array{
+ *   maxLookAheadFields?: int,
+ * }
  */
 class ResolveInfo
 {
@@ -74,7 +78,8 @@ class ResolveInfo
     public ObjectType $parentType;
 
     /**
-     * Path to this field from the very root value. When fields are aliased, the path includes aliases.
+     * Path to this field from the very root value.
+     * When fields are aliased, the path includes aliases.
      *
      * @api
      *
@@ -85,7 +90,8 @@ class ResolveInfo
     public array $path;
 
     /**
-     * Path to this field from the very root value. This will never include aliases.
+     * Path to this field from the very root value.
+     * This will never include aliases.
      *
      * @api
      *
@@ -149,6 +155,13 @@ class ResolveInfo
     public ?array $rawVariableValues = null;
 
     /**
+     * How many fields, fragments and merged keys a look-ahead visits at most before it throws.
+     *
+     * @api
+     */
+    public int $maxLookAheadFields;
+
+    /**
      * @param \ArrayObject<int, FieldNode> $fieldNodes
      * @param list<string|int> $path
      * @param array<string, FragmentDefinitionNode> $fragments
@@ -159,6 +172,7 @@ class ResolveInfo
      *
      * @phpstan-param Path $path
      * @phpstan-param Path $unaliasedPath
+     * @phpstan-param ResolveInfoOptions $options
      */
     public function __construct(
         FieldDefinition $fieldDefinition,
@@ -171,7 +185,8 @@ class ResolveInfo
         OperationDefinitionNode $operation,
         array $variableValues,
         array $unaliasedPath = [],
-        ?array $rawVariableValues = null // TODO make non-optional and move after $variableValues in next major release
+        ?array $rawVariableValues = null, // TODO make non-optional and move after $variableValues in next major release
+        array $options = []
     ) {
         $this->fieldDefinition = $fieldDefinition;
         $this->fieldName = $fieldDefinition->name;
@@ -186,6 +201,7 @@ class ResolveInfo
         $this->operation = $operation;
         $this->variableValues = $variableValues;
         $this->rawVariableValues = $rawVariableValues;
+        $this->maxLookAheadFields = $options['maxLookAheadFields'] ?? self::MAX_LOOK_AHEAD_FIELDS;
     }
 
     /**
@@ -204,8 +220,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1,
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, and $depth === 1, this method will return:
      * [
      *     'id' => true,
      *     'nested' => [
@@ -219,7 +234,7 @@ class ResolveInfo
      *
      * @param int $depth How many levels to include in the output beyond the first
      *
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
      *
      * @return array<string, mixed>
      *
@@ -229,7 +244,7 @@ class ResolveInfo
     {
         $fields = [];
         $foldedFragments = [];
-        $counter = new LookAheadCounter();
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
@@ -252,8 +267,10 @@ class ResolveInfo
      * For each of those selections, you can find the following keys:
      * - "args" contains the passed arguments for this field/alias (not on an union inline fragment)
      * - "type" contains the related Type instance found (will be the same for all aliases of a field)
-     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType). The structure is recursive from here.
-     * - "unions" contains potential object types contained in an UnionType (only on UnionType). The structure is recursive from here and will go through the selectionSet of the object types.
+     * - "selectionSet" contains potential nested fields of this field/alias (only on ObjectType).
+     *   The structure is recursive from here.
+     * - "unions" contains potential object types contained in an UnionType (only on UnionType).
+     *   The structure is recursive from here and will go through the selectionSet of the object types.
      *
      * Example:
      * {
@@ -277,10 +294,7 @@ class ResolveInfo
      *   }
      * }
      *
-     * Given this ResolveInfo instance is a part of root field resolution,
-     * $depth === 1,
-     * and fields "nested" represents an ObjectType named "Nested",
-     * this method will return:
+     * Given this ResolveInfo instance is a part of root field resolution, $depth === 1, and fields "nested" represents an ObjectType named "Nested", this method will return:
      * [
      *     'id' => [
      *         'id' => [
@@ -364,7 +378,7 @@ class ResolveInfo
      * @param int $depth How many levels to include in the output beyond the first
      *
      * @throws \Exception
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
      * @throws InvariantViolation
      *
      * @return array<string, mixed>
@@ -376,7 +390,7 @@ class ResolveInfo
         $fields = [];
         $foldedFragments = [];
         $argumentValues = [];
-        $counter = new LookAheadCounter();
+        $counter = new LookAheadCounter($this->maxLookAheadFields);
 
         foreach ($this->fieldNodes as $fieldNode) {
             $selectionSet = $fieldNode->selectionSet;
@@ -407,7 +421,7 @@ class ResolveInfo
      * @param QueryPlanOptions $options
      *
      * @throws \Exception
-     * @throws Error when the look-ahead visits more than self::MAX_LOOK_AHEAD_FIELDS fields, fragments and merged keys
+     * @throws Error when the look-ahead visits more fields, fragments and merged keys than the maxLookAheadFields execution option, self::MAX_LOOK_AHEAD_FIELDS by default
      * @throws InvariantViolation
      */
     public function lookAhead(array $options = []): QueryPlan
@@ -418,7 +432,7 @@ class ResolveInfo
             $this->fieldNodes,
             $this->variableValues,
             $this->fragments,
-            $options
+            ['maxLookAheadFields' => $this->maxLookAheadFields] + $options
         );
     }
 
@@ -429,7 +443,7 @@ class ResolveInfo
      *
      * @return array<string, mixed>
      */
-    private function foldSelectionSet(
+    protected function foldSelectionSet(
         SelectionSetNode $selectionSet,
         int $descend,
         array &$foldedFragments,
@@ -495,7 +509,7 @@ class ResolveInfo
      *
      * @return array<string, mixed>
      */
-    private function foldSelectionWithAlias(
+    protected function foldSelectionWithAlias(
         SelectionSetNode $selectionSet,
         int $descend,
         Type $parentType,

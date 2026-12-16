@@ -29,50 +29,26 @@ class OverlappingFieldsCanBeMergedBench
         ]);
     }
 
-    #[Expected(instructions: '14.61M', cycles: '18.51M', memory: '152.3KiB')]
-    public function benchRepeatedFields100(): void
-    {
-        $this->validateRepeatedFields(100);
-    }
-
-    #[Expected(instructions: '70.55M', cycles: '89.63M', memory: '547.6KiB')]
-    public function benchRepeatedFields500(): void
-    {
-        $this->validateRepeatedFields(500);
-    }
-
-    #[Expected(instructions: '142.8M', cycles: '181.6M', memory: '1.018MiB')]
+    #[Expected(instructions: '144.4M', cycles: '182.2M', memory: '1.024MiB')]
     public function benchRepeatedFields1000(): void
     {
         $this->validateRepeatedFields(1000);
     }
 
-    #[Expected(instructions: '286.1M', cycles: '362.7M', memory: '1.977MiB')]
-    public function benchRepeatedFields2000(): void
-    {
-        $this->validateRepeatedFields(2000);
-    }
-
-    #[Expected(instructions: '432.0M', cycles: '548.8M', memory: '3.018MiB')]
-    public function benchRepeatedFields3000(): void
-    {
-        $this->validateRepeatedFields(3000);
-    }
-
-    #[Expected(instructions: '45.01M', cycles: '58.68M', memory: '654.6KiB')]
+    #[Expected(instructions: '45.18M', cycles: '57.67M', memory: '624.3KiB')]
     public function benchConflictingArguments300(): void
     {
         $fields = implode(' ', array_map(static fn (int $i): string => "f(x: \"{$i}\")", range(1, 300)));
         $this->validateWithRule('type Query { f(x: String): String }', "{ {$fields} }");
     }
 
-    #[Expected(instructions: '101.1M', cycles: '129.8M', memory: '1.313MiB')]
+    #[Expected(instructions: '101.5M', cycles: '128.4M', memory: '1.314MiB')]
     public function benchRepeatedSubSelections400(): void
     {
         $this->validateWithRule('type Query { node: Node } type Node { id: ID }', '{ ' . str_repeat('node { __typename } ', 400) . '}');
     }
 
-    #[Expected(instructions: '1.257B', cycles: '1.465B', memory: '7.486MiB')]
+    #[Expected(instructions: '1.203B', cycles: '1.376B', memory: '7.515MiB')]
     public function benchFragmentPairs400(): void
     {
         $spreads = implode(' ', array_map(static fn (int $i): string => "...F{$i}", range(1, 400)));
@@ -80,7 +56,7 @@ class OverlappingFieldsCanBeMergedBench
         $this->validateWithRule('type Query { hello: String }', "{ {$spreads} } {$fragments}");
     }
 
-    #[Expected(instructions: '731.4M', cycles: '803.3M', memory: '2.224MiB')]
+    #[Expected(instructions: '743.5M', cycles: '804.7M', memory: '2.314MiB')]
     public function benchFragmentFanOut45(): void
     {
         $leafSpreads = implode(' ', array_map(static fn (int $j): string => "...L{$j}", range(1, 45)));

@@ -31,6 +31,8 @@ class AmpPromiseAdapter implements PromiseAdapter
     /**
      * @phpstan-param Promise<covariant AmpPromise<mixed>> $promise
      *
+     * @psalm-param Promise<AmpPromise<mixed>> $promise
+     *
      * @throws InvariantViolation
      *
      * @phpstan-return Promise<AmpPromise<mixed>>
@@ -145,7 +147,7 @@ class AmpPromiseAdapter implements PromiseAdapter
      * @param callable(TArgument): TResult $callback
      * @param TArgument $argument
      */
-    private static function resolveWithCallable(Deferred $deferred, callable $callback, $argument): void
+    protected static function resolveWithCallable(Deferred $deferred, callable $callback, $argument): void
     {
         try {
             $result = $callback($argument);

@@ -233,8 +233,7 @@ class Utils
     }
 
     /**
-     * Given an invalid input string and a list of valid options, returns a filtered
-     * list of valid options sorted based on their similarity with the input.
+     * Given an invalid input string and a list of valid options, returns a filtered list of valid options sorted based on their similarity with the input.
      *
      * @param array<string> $options
      *

@@ -9,14 +9,14 @@ namespace GraphQL\Type\Definition;
  */
 class UnresolvedFieldDefinition
 {
-    private string $name;
+    protected string $name;
 
     /**
      * @var callable
      *
      * @phpstan-var DefinitionResolver
      */
-    private $definitionResolver;
+    protected $definitionResolver;
 
     /** @param DefinitionResolver $definitionResolver */
     public function __construct(string $name, callable $definitionResolver)

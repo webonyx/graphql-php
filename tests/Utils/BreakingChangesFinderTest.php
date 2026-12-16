@@ -117,10 +117,8 @@ final class BreakingChangesFinderTest extends TestCase
     /**
      * We need to compare type of class A (old type) and type of class B (new type)
      * Class B extends A but are evaluated as same types (if all properties match).
-     * The reason is that when constructing schema from remote schema,
-     * we have no certain way to get information about our classes.
-     * Thus object types from remote schema are constructed as Object Type
-     * while their local counterparts are usually a subclass of Object Type.
+     * The reason is that when constructing schema from remote schema, we have no certain way to get information about our classes.
+     * Thus object types from remote schema are constructed as Object Type while their local counterparts are usually a subclass of Object Type.
      *
      * @see https://github.com/webonyx/graphql-php/pull/431
      */
@@ -158,8 +156,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => ['type' => Type::string()],
             ],
         ]);
-        // logically equivalent to TypeA; findBreakingFieldChanges shouldn't
-        // treat this as different than TypeA
+        // logically equivalent to TypeA; findBreakingFieldChanges shouldn't treat this as different than TypeA
         $typeA2 = new ObjectType([
             'name' => 'TypeA',
             'fields' => [
@@ -516,8 +513,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => Type::string(),
             ],
         ]);
-        // logically equivalent to type1; findTypesRemovedFromUnions should not
-        // treat this as different than type1
+        // logically equivalent to type1; findTypesRemovedFromUnions should not treat this as different than type1
         $type1a = new ObjectType([
             'name' => 'Type1',
             'fields' => [
@@ -1720,8 +1716,7 @@ final class BreakingChangesFinderTest extends TestCase
                 'field1' => Type::string(),
             ],
         ]);
-        // logically equivalent to type1; findTypesRemovedFromUnions should not
-        // treat this as different than type1
+        // logically equivalent to type1; findTypesRemovedFromUnions should not treat this as different than type1
         $type1a = new ObjectType([
             'name' => 'Type1',
             'fields' => [
