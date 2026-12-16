@@ -1039,8 +1039,12 @@ final class ExecutorTest extends TestCase
         ];
     }
 
-    /** @dataProvider leafTypesSerializingToNull */
-    public function testFailsWhenSerializeReturnsNullForNullableField(ScalarType|EnumType $leafType, string $name): void
+    /**
+     * @param ScalarType|EnumType $leafType
+     *
+     * @dataProvider leafTypesSerializingToNull
+     */
+    public function testFailsWhenSerializeReturnsNullForNullableField($leafType, string $name): void
     {
         $schema = new Schema([
             'query' => new ObjectType([
@@ -1063,8 +1067,12 @@ final class ExecutorTest extends TestCase
         self::assertEquals([new SourceLocation(1, 3)], $result->errors[0]->getLocations());
     }
 
-    /** @dataProvider leafTypesSerializingToNull */
-    public function testFailsWhenSerializeReturnsNullForNonNullField(ScalarType|EnumType $leafType, string $name): void
+    /**
+     * @param ScalarType|EnumType $leafType
+     *
+     * @dataProvider leafTypesSerializingToNull
+     */
+    public function testFailsWhenSerializeReturnsNullForNonNullField($leafType, string $name): void
     {
         $schema = new Schema([
             'query' => new ObjectType([
@@ -1095,8 +1103,12 @@ final class ExecutorTest extends TestCase
         self::assertEquals([new SourceLocation(1, 12)], $result->errors[0]->getLocations());
     }
 
-    /** @dataProvider leafTypesSerializingToNull */
-    public function testFailsWhenSerializeReturnsNullForListItems(ScalarType|EnumType $leafType, string $name): void
+    /**
+     * @param ScalarType|EnumType $leafType
+     *
+     * @dataProvider leafTypesSerializingToNull
+     */
+    public function testFailsWhenSerializeReturnsNullForListItems($leafType, string $name): void
     {
         $schema = new Schema([
             'query' => new ObjectType([
