@@ -66,7 +66,6 @@ class SyncPromiseQueue
      */
     public static function queue(): \SplQueue
     {
-        /** @var \SplQueue<Task>|null $queue */
         static $queue;
 
         return $queue ??= new \SplQueue();

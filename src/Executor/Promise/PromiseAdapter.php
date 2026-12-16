@@ -35,6 +35,8 @@ interface PromiseAdapter
      *
      * @phpstan-param Promise<covariant TAdopted> $promise
      *
+     * @psalm-param Promise<TAdopted> $promise
+     *
      * @phpstan-return Promise<TAdopted>
      *
      * @api

@@ -13,12 +13,4 @@
             <file name="src/Executor/Promise/Adapter/AmpPromiseAdapter.php"/>
         </ignoreFiles>
     </projectFiles>
-
-    <!-- PHPStan checks code correctness, Psalm only checks that Psalm users can read our PHPDoc -->
-    <issueHandlers>
-        <DuplicateArrayKey errorLevel="suppress"/>
-        <EmptyArrayAccess errorLevel="suppress"/>
-        <InaccessibleProperty errorLevel="suppress"/>
-        <NoValue errorLevel="suppress"/>
-    </issueHandlers>
 </psalm>

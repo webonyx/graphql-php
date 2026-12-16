@@ -31,6 +31,8 @@ class ReactPromiseAdapter implements PromiseAdapter
     /**
      * @phpstan-param Promise<covariant ReactPromiseInterface<mixed>> $promise
      *
+     * @psalm-param Promise<ReactPromiseInterface<mixed>> $promise
+     *
      * @throws InvariantViolation
      *
      * @phpstan-return Promise<ReactPromiseInterface<mixed>>

@@ -2009,6 +2009,8 @@ function convertThenable($thenable): GraphQL\Executor\Promise\Promise
  *
  * @phpstan-param Promise<covariant TAdopted> $promise
  *
+ * @psalm-param Promise<TAdopted> $promise
+ *
  * @phpstan-return Promise<TAdopted>
  *
  * @api
