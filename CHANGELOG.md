@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.11
+
+### Fixed
+
+- Report field conflicts within inline fragments only once https://github.com/webonyx/graphql-php/pull/2066
+
 ## v15.52.10
 
 ### Fixed
