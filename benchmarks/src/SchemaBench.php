@@ -13,6 +13,7 @@ use GraphQL\Utils\BuildSchema;
 use GraphQL\Utils\SchemaExtender;
 use GraphQL\Utils\SchemaPrinter;
 use Tally\Attribute\Before;
+use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
 #[Warmup(1)]
@@ -50,26 +51,31 @@ class SchemaBench
         ");
     }
 
+    #[Expected(instructions: '240.7M', cycles: '346.2M', memory: '4.308MiB')]
     public function benchParseSDL(): void
     {
         Parser::parse($this->sdl);
     }
 
+    #[Expected(instructions: '306.4M', cycles: '377.4M', memory: '3.018MiB')]
     public function benchBuildFromSDL(): void
     {
         BuildSchema::buildAST($this->schemaDocument)->assertValid();
     }
 
+    #[Expected(instructions: '58.04M', cycles: '72.18M', memory: '2.966MiB')]
     public function benchBuildFromIntrospection(): void
     {
         BuildClientSchema::build($this->introspection)->assertValid();
     }
 
+    #[Expected(instructions: '63.86M', cycles: '79.42M', memory: '3.110MiB')]
     public function benchExtend(): void
     {
         SchemaExtender::extend($this->schema, $this->extension)->assertValid();
     }
 
+    #[Expected(instructions: '10.84M', cycles: '12.30M', memory: '264.1KiB')]
     public function benchPrint(): void
     {
         SchemaPrinter::doPrint($this->schema);

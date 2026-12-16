@@ -27,6 +27,7 @@ class StarWarsBench
         $this->introspectionQuery = Parser::parse(Introspection::getIntrospectionQuery());
     }
 
+    #[Expected(instructions: '5.898M', cycles: '7.596M', memory: '94.66KiB')]
     public function benchQuery(): void
     {
         GraphQL::executeQuery($this->schema, /** @lang GraphQL */ '
@@ -60,6 +61,7 @@ class StarWarsBench
         ');
     }
 
+    #[Expected(instructions: '2.879M', cycles: '3.616M', memory: '86.27KiB')]
     public function benchVariables(): void
     {
         GraphQL::executeQuery(
@@ -84,6 +86,7 @@ class StarWarsBench
         );
     }
 
+    #[Expected(instructions: '38.98M', cycles: '53.08M', memory: '222.7KiB')]
     public function benchIntrospectionQuery(): void
     {
         GraphQL::executeQuery($this->schema, Introspection::getIntrospectionQuery());

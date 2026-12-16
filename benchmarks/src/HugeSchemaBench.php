@@ -54,6 +54,7 @@ class HugeSchemaBench
         $this->createLazySchema();
     }
 
+    #[Expected(instructions: '52.43M', cycles: '66.79M', memory: '401.6KiB')]
     public function benchParseAndValidateSmallQuery(): void
     {
         DocumentValidator::validate($this->schema, Parser::parse($this->smallQuery));

@@ -8,6 +8,7 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use Tally\Attribute\Before;
+use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
 #[Warmup(1)]
@@ -53,6 +54,7 @@ class DeferredBench
         ]);
     }
 
+    #[Expected(instructions: '116.9M', cycles: '165.3M', memory: '9.284MiB')]
     public function benchExecute(): void
     {
         GraphQL::executeQuery($this->schema, '{ books { title author { name } } }');
