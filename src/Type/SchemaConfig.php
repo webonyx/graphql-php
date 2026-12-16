@@ -385,7 +385,7 @@ class SchemaConfig
     /** @param array<SchemaExtensionNode> $extensionASTNodes */
     public function setExtensionASTNodes(array $extensionASTNodes): self
     {
-        $this->extensionASTNodes = $extensionASTNodes;
+        $this->extensionASTNodes = array_values($extensionASTNodes);
 
         return $this;
     }

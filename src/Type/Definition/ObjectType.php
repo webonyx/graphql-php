@@ -99,7 +99,7 @@ class ObjectType extends Type implements OutputType, CompositeType, NullableType
         $this->resolveFieldFn = $config['resolveField'] ?? null;
         $this->argsMapper = $config['argsMapper'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
+        $this->extensionASTNodes = array_values($config['extensionASTNodes'] ?? []);
 
         $this->config = $config;
     }

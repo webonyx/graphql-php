@@ -5,6 +5,9 @@ namespace GraphQL\Tests\Type;
 use DMS\PHPUnitExtensions\ArraySubset\ArraySubsetAsserts;
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Language\AST\ObjectTypeExtensionNode;
+use GraphQL\Language\AST\SchemaExtensionNode;
+use GraphQL\Language\Parser;
 use GraphQL\Tests\TestCaseBase;
 use GraphQL\Tests\Type\TestClasses\MyCustomType;
 use GraphQL\Tests\Type\TestClasses\OtherCustom;
@@ -1780,5 +1783,27 @@ final class DefinitionTest extends TestCaseBase
 
         $this->expectExceptionMessageMatches('/Schema must contain unique named types but contains multiple types named "BadObject"/');
         $schema->assertValid();
+    }
+
+    public function testAcceptsExtensionASTNodesWithStringKeys(): void
+    {
+        $queryExtension = Parser::parse('extend type Query { b: Int }')->definitions[0];
+        self::assertInstanceOf(ObjectTypeExtensionNode::class, $queryExtension);
+        $schemaExtension = Parser::parse('extend schema { query: Query }')->definitions[0];
+        self::assertInstanceOf(SchemaExtensionNode::class, $schemaExtension);
+
+        $query = new ObjectType([
+            'name' => 'Query',
+            'fields' => ['a' => Type::int()],
+            'extensionASTNodes' => ['query' => $queryExtension],
+        ]);
+        $schema = new Schema([
+            'query' => $query,
+            'extensionASTNodes' => ['schema' => $schemaExtension],
+        ]);
+        $schema->assertValid();
+
+        self::assertSame([$queryExtension], $query->extensionASTNodes);
+        self::assertSame([$schemaExtension], $schema->extensionASTNodes);
     }
 }
