@@ -12,6 +12,13 @@ You can find and compare releases at the [GitHub release page](https://github.co
 
 - Accept `extensionASTNodes` with string keys on PHP < 8.1 https://github.com/webonyx/graphql-php/pull/2076
 
+## v15.53.0
+
+### Added
+
+- Applied directives on code-first schema elements through the `directives` config option, and on the schema through `SchemaConfig::setSchemaDirectives()` https://github.com/webonyx/graphql-php/pull/1857
+- `includeAppliedDirectives` option of `SchemaPrinter` to print applied directives https://github.com/webonyx/graphql-php/pull/1857
+
 ## v15.52.15
 
 ### Fixed
