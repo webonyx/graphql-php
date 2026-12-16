@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.6
+
+### Fixed
+
+- Stack overflow in execution, validation and `ResolveInfo` through deep chains of fragment spreads, fixed by counting the parser `recursionLimit` through fragment spreads. Documents nested deeper than 256 levels this way now fail to parse. Flush caches of parsed documents that may hold such chains. https://github.com/webonyx/graphql-php/security/advisories/GHSA-cm98-c8j7-cfgv
+
 ## v15.52.5
 
 ### Fixed
