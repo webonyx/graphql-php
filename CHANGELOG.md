@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.12
+
+### Fixed
+
+- Print the closing parenthesis of directive definitions with argument descriptions https://github.com/webonyx/graphql-php/pull/2067
+
 ## v15.52.11
 
 ### Fixed
