@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.52.8
+
+### Fixed
+
+- Reject non-empty list values when coercing input object types with `Expected type "<Type>" to be an object.` https://github.com/webonyx/graphql-php/pull/2061
+
 ## v15.52.7
 
 ### Fixed
