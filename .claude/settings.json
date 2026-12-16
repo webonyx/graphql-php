@@ -1,5 +1,4 @@
 {
-  "$schema": "https://lnai.sh/schemas/settings.schema.json",
   "permissions": {
     "allow": [
       "Bash(make setup)",
@@ -13,7 +12,6 @@
       "Bash(make rector)",
       "Bash(make php-cs-fixer)",
       "Bash(make prettier)",
-      "Bash(make ai-sync)",
       "Bash(vendor/bin/phpunit:*)",
       "Bash(vendor/bin/phpstan:*)",
       "Bash(composer install:*)",

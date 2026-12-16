@@ -33,15 +33,6 @@ class SingleFieldSubscription extends ValidationRule
                     if ($subscriptionType !== null) {
                         $operationName = $node->name->value ?? null;
 
-                        // Collect fragment definitions from document
-                        /** @var array<string, FragmentDefinitionNode> $fragments */
-                        $fragments = [];
-                        foreach ($context->getDocument()->definitions as $definition) {
-                            if ($definition instanceof FragmentDefinitionNode) {
-                                $fragments[$definition->name->value] = $definition;
-                            }
-                        }
-
                         // Collect fields by expanding fragments, also collecting forbidden directives
                         /** @var array<string, array<int, FieldNode>> $groupedFieldSet */
                         $groupedFieldSet = [];
@@ -50,10 +41,9 @@ class SingleFieldSubscription extends ValidationRule
                         /** @var array<int, DirectiveNode> $forbiddenDirectiveNodes */
                         $forbiddenDirectiveNodes = [];
                         self::collectFields(
-                            $schema,
+                            $context,
                             $subscriptionType,
                             $node->selectionSet,
-                            $fragments,
                             $groupedFieldSet,
                             $visitedFragments,
                             $forbiddenDirectiveNodes
@@ -103,24 +93,25 @@ class SingleFieldSubscription extends ValidationRule
     }
 
     /**
-     * @param array<string, FragmentDefinitionNode> $fragments
      * @param array<string, array<int, FieldNode>> $groupedFieldSet
      * @param array<string, true> $visitedFragments
      * @param array<int, DirectiveNode> $forbiddenDirectiveNodes
      *
      * @throws \Exception
      */
-    private static function collectFields(
-        Schema $schema,
+    protected static function collectFields(
+        QueryValidationContext $context,
         ObjectType $runtimeType,
         SelectionSetNode $selectionSet,
-        array $fragments,
         array &$groupedFieldSet,
         array &$visitedFragments,
         array &$forbiddenDirectiveNodes
     ): void {
+        $schema = $context->getSchema();
+        $context->spendFragmentWork(count($selectionSet->selections));
         foreach ($selectionSet->selections as $selection) {
             if ($selection instanceof FieldNode) {
+                $context->spendFragmentWork(count($selection->directives));
                 foreach ($selection->directives as $directive) {
                     $directiveName = $directive->name->value;
                     if ($directiveName === Directive::SKIP_NAME || $directiveName === Directive::INCLUDE_NAME) {
@@ -140,10 +131,9 @@ class SingleFieldSubscription extends ValidationRule
                 }
 
                 self::collectFields(
-                    $schema,
+                    $context,
                     $runtimeType,
                     $selection->selectionSet,
-                    $fragments,
                     $groupedFieldSet,
                     $visitedFragments,
                     $forbiddenDirectiveNodes
@@ -156,20 +146,19 @@ class SingleFieldSubscription extends ValidationRule
 
                 $visitedFragments[$fragmentName] = true;
 
-                if (! isset($fragments[$fragmentName])) {
+                $fragment = $context->getFragment($fragmentName);
+                if ($fragment === null) {
                     continue;
                 }
 
-                $fragment = $fragments[$fragmentName];
                 if (! self::doesFragmentConditionMatch($schema, $fragment, $runtimeType)) {
                     continue;
                 }
 
                 self::collectFields(
-                    $schema,
+                    $context,
                     $runtimeType,
                     $fragment->selectionSet,
-                    $fragments,
                     $groupedFieldSet,
                     $visitedFragments,
                     $forbiddenDirectiveNodes
@@ -183,7 +172,7 @@ class SingleFieldSubscription extends ValidationRule
      *
      * @throws \Exception
      */
-    private static function doesFragmentConditionMatch(Schema $schema, Node $fragment, ObjectType $type): bool
+    protected static function doesFragmentConditionMatch(Schema $schema, Node $fragment, ObjectType $type): bool
     {
         $typeConditionNode = $fragment->typeCondition;
         if ($typeConditionNode === null) {

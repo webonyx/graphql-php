@@ -36,6 +36,7 @@ final class ServerConfigTest extends TestCase
         self::assertNull($config->getPersistedQueryLoader());
         self::assertSame(DebugFlag::NONE, $config->getDebugFlag());
         self::assertFalse($config->getQueryBatching());
+        self::assertSame([], $config->getExecutionOptions());
     }
 
     public function testAllowsSettingSchema(): void
@@ -203,6 +204,7 @@ final class ServerConfigTest extends TestCase
             'persistedQueryLoader' => static function (): void {},
             'debugFlag' => DebugFlag::INCLUDE_DEBUG_MESSAGE,
             'queryBatching' => true,
+            'executionOptions' => ['maxCoercionErrors' => 1],
         ];
 
         $config = ServerConfig::create($arr);
@@ -217,6 +219,7 @@ final class ServerConfigTest extends TestCase
         self::assertSame($arr['persistedQueryLoader'], $config->getPersistedQueryLoader());
         self::assertSame(DebugFlag::INCLUDE_DEBUG_MESSAGE, $config->getDebugFlag());
         self::assertTrue($config->getQueryBatching());
+        self::assertSame(['maxCoercionErrors' => 1], $config->getExecutionOptions());
     }
 
     public function testThrowsOnInvalidArrayKey(): void

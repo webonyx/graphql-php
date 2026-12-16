@@ -39,12 +39,12 @@ class NodeList implements \IteratorAggregate, \Countable
     {
         $node = $this->nodes[$offset];
 
-        if (is_array($node)) {
-            // @phpstan-ignore-next-line not really possible to express the correctness of this in PHP
-            return $this->nodes[$offset] = AST::fromArray($node);
+        if ($node instanceof Node) {
+            return $node;
         }
 
-        return $node;
+        // @phpstan-ignore-next-line not really possible to express the correctness of this in PHP
+        return $this->nodes[$offset] = AST::fromArray($node);
     }
 
     /** @phpstan-param T $value */
@@ -67,6 +67,7 @@ class NodeList implements \IteratorAggregate, \Countable
         array_splice($this->nodes, $offset, 1);
     }
 
+    /** @return \Traversable<array-key, T> */
     public function getIterator(): \Traversable
     {
         foreach ($this->nodes as $key => $_) {
@@ -88,7 +89,7 @@ class NodeList implements \IteratorAggregate, \Countable
      */
     public function splice(int $offset, int $length, $replacement = null): NodeList
     {
-        if (is_iterable($replacement) && ! is_array($replacement)) {
+        if ($replacement instanceof \Traversable) {
             $replacement = iterator_to_array($replacement);
         }
 

@@ -115,7 +115,7 @@ abstract class Node implements \JsonSerializable
     }
 
     /** @return array<string, mixed> */
-    private static function recursiveToArray(Node $node): array
+    protected static function recursiveToArray(Node $node): array
     {
         $result = [];
 

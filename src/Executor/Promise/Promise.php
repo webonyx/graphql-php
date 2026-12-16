@@ -7,11 +7,9 @@ use GraphQL\Error\InvariantViolation;
 /**
  * Convenience wrapper for promises represented by Promise Adapter.
  *
- * The adopted promise is whatever the configured adapter produces (e.g.
- * {@see \GraphQL\Executor\Promise\Adapter\SyncPromise}, a ReactPHP promise or an
- * amphp Future). It is kept as a generic so the concrete platform type never has
- * to be named in this class, which would otherwise require importing a class
- * that may not exist for the installed platform.
+ * The adopted promise is whatever the configured adapter produces (e.g. {@see \GraphQL\Executor\Promise\Adapter\SyncPromise}, a ReactPHP promise or an amphp Future).
+ * It is kept as a generic so the concrete platform type never has to be named in this class.
+ * Naming it would require importing a class that may not exist for the installed platform.
  *
  * @template TAdopted = mixed
  */
@@ -25,7 +23,7 @@ class Promise
     public $adoptedPromise;
 
     /** @phpstan-var PromiseAdapter<TAdopted> */
-    private PromiseAdapter $adapter;
+    protected PromiseAdapter $adapter;
 
     /**
      * @phpstan-param TAdopted $adoptedPromise

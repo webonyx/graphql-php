@@ -11,8 +11,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
 /**
- * GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql)
- * and [Apollo Server](https://github.com/apollographql/graphql-server).
+ * GraphQL server compatible with both: [express-graphql](https://github.com/graphql/express-graphql) and [Apollo Server](https://github.com/apollographql/graphql-server).
  * Usage Example:.
  *
  *     $server = new StandardServer([
@@ -66,11 +65,9 @@ class StandardServer
      * Parses HTTP request, executes and emits response (using standard PHP `header` function and `echo`).
      *
      * When $parsedBody is not set, it uses PHP globals to parse a request.
-     * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
-     * and then pass it to the server.
+     * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
      *
-     * See `executeRequest()` if you prefer to emit the response yourself
-     * (e.g. using the Response object of some framework).
+     * See `executeRequest()` if you prefer to emit the response yourself (e.g. using the Response object of some framework).
      *
      * @param OperationParams|array<OperationParams> $parsedBody
      *
@@ -87,12 +84,10 @@ class StandardServer
     }
 
     /**
-     * Executes a GraphQL operation and returns an execution result
-     * (or promise when promise adapter is different from SyncPromiseAdapter).
+     * Executes a GraphQL operation and returns an execution result (or promise when promise adapter is different from SyncPromiseAdapter).
      *
      * When $parsedBody is not set, it uses PHP globals to parse a request.
-     * It is possible to implement request parsing elsewhere (e.g. using framework Request instance)
-     * and then pass it to the server.
+     * It is possible to implement request parsing elsewhere (e.g. using framework Request instance) and then pass it to the server.
      *
      * PSR-7 compatible method executePsrRequest() does exactly this.
      *
@@ -122,8 +117,7 @@ class StandardServer
     /**
      * Executes PSR-7 request and fulfills PSR-7 response.
      *
-     * See `executePsrRequest()` if you prefer to create response yourself
-     * (e.g. using specific JsonResponse instance of some framework).
+     * See `executePsrRequest()` if you prefer to create response yourself (e.g. using specific JsonResponse instance of some framework).
      *
      * @throws \Exception
      * @throws \InvalidArgumentException
@@ -147,8 +141,7 @@ class StandardServer
     }
 
     /**
-     * Executes GraphQL operation and returns execution result
-     * (or promise when promise adapter is different from SyncPromiseAdapter).
+     * Executes GraphQL operation and returns execution result (or promise when promise adapter is different from SyncPromiseAdapter).
      *
      * @throws \Exception
      * @throws \JsonException

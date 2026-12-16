@@ -3,10 +3,22 @@
 namespace GraphQL\Language;
 
 /**
- * Represents a range of characters represented by a lexical token
- * within a Source.
+ * Represents a range of characters represented by a lexical token within a Source.
  *
  * @see \GraphQL\Tests\Language\TokenTest
+ *
+ * @phpstan-type SerializedToken array{
+ *   kind: string,
+ *   start: int,
+ *   end: int,
+ *   line: int,
+ *   column: int,
+ *   value: string|null,
+ *   prev?: Token|null,
+ *   next?: Token|null,
+ *   prevTokens?: list<Token>,
+ *   nextTokens?: list<Token>,
+ * }
  */
 class Token
 {
@@ -52,13 +64,19 @@ class Token
     public ?string $value;
 
     /**
-     * Tokens exist as nodes in a double-linked-list amongst all tokens
-     * including ignored tokens. <SOF> is always the first node and <EOF>
-     * the last.
+     * Tokens exist as nodes in a double-linked-list amongst all tokens including ignored tokens.
+     * <SOF> is always the first node and <EOF> the last.
      */
     public ?Token $prev;
 
     public ?Token $next = null;
+
+    /**
+     * Tokens listed by an outer token's serialization, which therefore omit their links.
+     *
+     * @var array<int, \WeakReference<Token>>
+     */
+    protected static array $pendingTokens = [];
 
     public function __construct(string $kind, int $start, int $end, int $line, int $column, ?Token $previous = null, ?string $value = null)
     {
@@ -77,6 +95,109 @@ class Token
             . ($this->value === null
                 ? ''
                 : " \"{$this->value}\"");
+    }
+
+    /** @return SerializedToken */
+    public function __serialize(): array
+    {
+        $data = [
+            'kind' => $this->kind,
+            'start' => $this->start,
+            'end' => $this->end,
+            'line' => $this->line,
+            'column' => $this->column,
+            'value' => $this->value,
+        ];
+
+        if ($this->prev !== null && $this->prev->next !== $this) {
+            $data['prev'] = $this->prev;
+        }
+        if ($this->next !== null && $this->next->prev !== $this) {
+            $data['next'] = $this->next;
+        }
+
+        $id = spl_object_id($this);
+        if (isset(self::$pendingTokens[$id]) && self::$pendingTokens[$id]->get() === $this) {
+            unset(self::$pendingTokens[$id]);
+
+            return $data;
+        }
+
+        $seen = [$id => true];
+
+        $prevTokens = $this->listPending('prev', $seen);
+        if ($prevTokens !== []) {
+            $data['prevTokens'] = $prevTokens;
+        }
+
+        $nextTokens = $this->listPending('next', $seen);
+        if ($nextTokens !== []) {
+            $data['nextTokens'] = $nextTokens;
+        }
+
+        return $data;
+    }
+
+    /**
+     * A direct prev or next link is one-way, or comes from a document serialized before the token lists.
+     *
+     * @param SerializedToken $data
+     */
+    public function __unserialize(array $data): void
+    {
+        $this->kind = $data['kind'];
+        $this->start = $data['start'];
+        $this->end = $data['end'];
+        $this->line = $data['line'];
+        $this->column = $data['column'];
+        $this->value = $data['value'];
+        $this->prev ??= $data['prev'] ?? null;
+        $this->next ??= $data['next'] ?? null;
+
+        $current = $this;
+        foreach ($data['prevTokens'] ?? [] as $prevToken) {
+            $current->prev = $prevToken;
+            $prevToken->next = $current;
+            $current = $prevToken;
+        }
+
+        $current = $this;
+        foreach ($data['nextTokens'] ?? [] as $nextToken) {
+            $current->next = $nextToken;
+            $nextToken->prev = $current;
+            $current = $nextToken;
+        }
+    }
+
+    /**
+     * @param 'prev'|'next' $direction
+     * @param array<int, true> $seen
+     *
+     * @return list<Token>
+     */
+    protected function listPending(string $direction, array &$seen): array
+    {
+        $linkBack = $direction === 'prev'
+            ? 'next'
+            : 'prev';
+
+        $tokens = [];
+        $previous = $this;
+        $current = $this->{$direction};
+        while ($current !== null && $current->{$linkBack} === $previous) {
+            $id = spl_object_id($current);
+            if (isset($seen[$id])) {
+                break;
+            }
+            $seen[$id] = true;
+
+            self::$pendingTokens[$id] = \WeakReference::create($current);
+            $tokens[] = $current;
+            $previous = $current;
+            $current = $current->{$direction};
+        }
+
+        return $tokens;
     }
 
     /**

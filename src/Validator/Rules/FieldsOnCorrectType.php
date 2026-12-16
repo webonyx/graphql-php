@@ -29,7 +29,8 @@ class FieldsOnCorrectType extends ValidationRule
                     return;
                 }
 
-                // This isn't valid. Let's find suggestions, if any.
+                // This isn't valid.
+                // Let's find suggestions, if any.
                 $schema = $context->getSchema();
                 $fieldName = $node->name->value;
                 // First determine if there are any suggested types to condition on.
@@ -54,10 +55,8 @@ class FieldsOnCorrectType extends ValidationRule
     }
 
     /**
-     * Go through all implementations of a type, as well as the interfaces
-     * that it implements. If any of those types include the provided field,
-     * suggest them, sorted by how often the type is referenced, starting
-     * with interfaces.
+     * Go through all implementations of a type, as well as the interfaces that it implements.
+     * If any of those types include the provided field, suggest them, sorted by how often the type is referenced, starting with interfaces.
      *
      * @throws InvariantViolation
      *
@@ -101,8 +100,7 @@ class FieldsOnCorrectType extends ValidationRule
     }
 
     /**
-     * For the field name provided, determine if there are any similar field names
-     * that may be the result of a typo.
+     * For the field name provided, determine if there are any similar field names that may be the result of a typo.
      *
      * @throws InvariantViolation
      *

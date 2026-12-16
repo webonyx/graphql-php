@@ -53,41 +53,66 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
 /**
  * Implements the "Validation" section of the spec.
  *
- * Validation runs synchronously, returning an array of encountered errors, or
- * an empty array if no errors were encountered and the document is valid.
+ * Validation runs synchronously, returning an array of encountered errors, or an empty array if no errors were encountered and the document is valid.
  *
- * A list of specific validation rules may be provided. If not provided, the
- * default list of rules defined by the GraphQL specification will be used.
+ * A list of specific validation rules may be provided.
+ * If not provided, the default list of rules defined by the GraphQL specification will be used.
  *
- * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule
- * which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
+ * Each validation rule is an instance of GraphQL\Validator\Rules\ValidationRule which returns a visitor (see the [GraphQL\Language\Visitor API](class-reference.md#graphqllanguagevisitor)).
  *
- * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror),
- * or array of such instances when invalid.
+ * Visitor methods are expected to return an instance of [GraphQL\Error\Error](class-reference.md#graphqlerrorerror), or array of such instances when invalid.
  *
- * Optionally a custom TypeInfo instance may be provided. If not provided, one
- * will be created from the provided schema.
+ * Optionally a custom TypeInfo instance may be provided.
+ * If not provided, one will be created from the provided schema.
+ * Do not reuse a TypeInfo after validation aborted.
+ *
+ * @phpstan-type ValidationOptions array{
+ *   maxErrors?: int,
+ *   maxFragmentWork?: int,
+ *   maxFieldComparisonWork?: int,
+ *   maxFieldConflicts?: int,
+ * }
+ *
+ * - **maxErrors**:
+ *   Validation aborts with an additional error once it finds more errors than this.
+ *   Defaults to 100.
+ * - **maxFragmentWork**:
+ *   Validation aborts with the error `Fragment work limit reached. Validation aborted.` once its rules walk more selections, fragment spreads, directives, arguments and variable usages than this while following fragments.
+ *   Defaults to 50000.
+ * - **maxFieldComparisonWork**:
+ *   Validation aborts with the error `Field comparison work limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged compares more field pairs, fragment pairs, response names, arguments and types than this.
+ *   Defaults to 1000000.
+ * - **maxFieldConflicts**:
+ *   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
+ *   Defaults to 100.
  */
 class DocumentValidator
 {
+    public const DEFAULT_MAX_ERRORS = 100;
+    public const DEFAULT_MAX_FRAGMENT_WORK = 50000;
+    /** TODO lower to 500_000 like graphql-js in v16 */
+    public const DEFAULT_MAX_FIELD_COMPARISON_WORK = 1_000_000;
+    public const DEFAULT_MAX_FIELD_CONFLICTS = 100;
+
     /** @var array<string, ValidationRule> */
-    private static array $rules = [];
+    protected static array $rules = [];
 
     /** @var array<class-string<ValidationRule>, ValidationRule> */
-    private static array $defaultRules;
+    protected static array $defaultRules;
 
     /** @var array<class-string<QuerySecurityRule>, QuerySecurityRule> */
-    private static array $securityRules;
+    protected static array $securityRules;
 
     /** @var array<class-string<ValidationRule>, ValidationRule> */
-    private static array $sdlRules;
+    protected static array $sdlRules;
 
-    private static bool $initRules = false;
+    protected static bool $initRules = false;
 
     /**
      * Validate a GraphQL query against a schema.
      *
      * @param array<ValidationRule>|null $rules Defaults to using all available rules
+     * @param ValidationOptions $options
      *
      * @throws \Exception
      *
@@ -99,7 +124,8 @@ class DocumentValidator
         Schema $schema,
         DocumentNode $ast,
         ?array $rules = null,
-        ?TypeInfo $typeInfo = null
+        ?TypeInfo $typeInfo = null,
+        array $options = []
     ): array {
         $rules ??= static::allRules();
 
@@ -109,20 +135,24 @@ class DocumentValidator
 
         $typeInfo ??= new TypeInfo($schema);
 
-        $context = new QueryValidationContext($schema, $ast, $typeInfo);
+        $context = new QueryValidationContext($schema, $ast, $typeInfo, $options);
 
-        $visitors = [];
-        foreach ($rules as $rule) {
-            $visitors[] = $rule->getVisitor($context);
+        try {
+            $visitors = [];
+            foreach ($rules as $rule) {
+                $visitors[] = $rule->getVisitor($context);
+            }
+
+            Visitor::visit(
+                $ast,
+                Visitor::visitWithTypeInfo(
+                    $typeInfo,
+                    Visitor::visitInParallel($visitors)
+                )
+            );
+        } catch (ValidationAborted $e) {
+            // The context already holds the abort error.
         }
-
-        Visitor::visit(
-            $ast,
-            Visitor::visitWithTypeInfo(
-                $typeInfo,
-                Visitor::visitInParallel($visitors)
-            )
-        );
 
         return $context->getErrors();
     }
@@ -318,7 +348,7 @@ class DocumentValidator
     }
 
     /** @param array<Error> $errors */
-    private static function combineErrorMessages(array $errors): string
+    protected static function combineErrorMessages(array $errors): string
     {
         $messages = [];
         foreach ($errors as $error) {

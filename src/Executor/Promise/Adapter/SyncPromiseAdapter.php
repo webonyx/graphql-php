@@ -9,8 +9,7 @@ use GraphQL\Executor\Promise\PromiseAdapter;
 use GraphQL\Utils\Utils;
 
 /**
- * Allows changing order of field resolution even in sync environments
- * (by leveraging queue of deferreds and promises).
+ * Allows changing order of field resolution even in sync environments (by leveraging queue of deferreds and promises).
  *
  * @implements PromiseAdapter<SyncPromise>
  */
@@ -36,6 +35,8 @@ class SyncPromiseAdapter implements PromiseAdapter
 
     /**
      * @phpstan-param Promise<covariant SyncPromise> $promise
+     *
+     * @psalm-param Promise<SyncPromise> $promise
      *
      * @throws InvariantViolation
      *

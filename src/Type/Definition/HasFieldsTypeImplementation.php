@@ -14,10 +14,10 @@ trait HasFieldsTypeImplementation
      *
      * @var array<string, FieldDefinition|UnresolvedFieldDefinition>
      */
-    private array $fields;
+    protected array $fields;
 
     /** @throws InvariantViolation */
-    private function initializeFields(): void
+    protected function initializeFields(): void
     {
         if (isset($this->fields)) {
             return;

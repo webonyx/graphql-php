@@ -1,8 +1,8 @@
 # Set the default behavior, in case people don't have core.autocrlf set.
 * text eol=lf
 
-/.ai export-ignore
 /.claude export-ignore
+/AGENTS.md export-ignore
 /.github export-ignore
 /benchmarks export-ignore
 /docs export-ignore
@@ -21,6 +21,8 @@
 /phpstan.neon.dist export-ignore
 /phpstan-baseline.neon export-ignore
 /phpunit.xml.dist export-ignore
+/psalm export-ignore
+/psalm.xml export-ignore
 /rector.php export-ignore
 /renovate.json export-ignore
 /UPGRADE.md export-ignore

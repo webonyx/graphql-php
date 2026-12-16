@@ -677,11 +677,9 @@ final class DeferredFieldsTest extends TestCase
      * 2. Making a single batch query when the queue is processed
      * 3. Distributing results to waiting promises
      *
-     * This test verifies that all IDs are collected before any batch is executed,
-     * which is essential for the DataLoader pattern to work correctly.
+     * This test verifies that all IDs are collected before any batch is executed, which is essential for the DataLoader pattern to work correctly.
      *
-     * The test creates 600 items to exceed any reasonable batch size threshold,
-     * ensuring that incremental processing (if implemented) doesn't break batching.
+     * The test creates 600 items to exceed any reasonable batch size threshold, ensuring that incremental processing (if implemented) doesn't break batching.
      *
      * @see https://github.com/webonyx/graphql-php/issues/1803
      * @see https://github.com/webonyx/graphql-php/issues/972
@@ -789,8 +787,7 @@ final class DeferredFieldsTest extends TestCase
     /**
      * Test nested Deferred fields with DataLoader pattern.
      *
-     * Reproduces the bug from https://github.com/webonyx/graphql-php/issues/1803 where nested lists returned null
-     * when using DataLoader-style batching with many items.
+     * Reproduces the bug from https://github.com/webonyx/graphql-php/issues/1803 where nested lists returned null when using DataLoader-style batching with many items.
      *
      * The scenario: eventDays -> event -> eventDays
      * Each level uses Deferred with buffered batch loading.

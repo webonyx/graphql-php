@@ -47,11 +47,9 @@ class VariablesInAllowedPosition extends ValidationRule
                             continue;
                         }
 
-                        // A var type is allowed if it is the same or more strict (e.g. is
-                        // a subtype of) than the expected type. It can be more strict if
-                        // the variable type is non-null when the expected type is nullable.
-                        // If both are list types, the variable item type can be more strict
-                        // than the expected item type (contravariant).
+                        // A var type is allowed if it is the same or more strict (e.g. is a subtype of) than the expected type.
+                        // It can be more strict if the variable type is non-null when the expected type is nullable.
+                        // If both are list types, the variable item type can be more strict than the expected item type (contravariant).
                         $schema = $context->getSchema();
                         $varType = AST::typeFromAST([$schema, 'getType'], $varDef->type);
 
@@ -71,10 +69,9 @@ class VariablesInAllowedPosition extends ValidationRule
     }
 
     /**
-     * A var type is allowed if it is the same or more strict than the expected
-     * type. It can be more strict if the variable type is non-null when the
-     * expected type is nullable. If both are list types, the variable item type can
-     * be more strict than the expected item type.
+     * A var type is allowed if it is the same or more strict than the expected type.
+     * It can be more strict if the variable type is non-null when the expected type is nullable.
+     * If both are list types, the variable item type can be more strict than the expected item type.
      */
     public static function badVarPosMessage(string $varName, string $varType, string $expectedType): string
     {
@@ -82,9 +79,8 @@ class VariablesInAllowedPosition extends ValidationRule
     }
 
     /**
-     * Returns true if the variable is allowed in the location it was found,
-     * which includes considering if default values exist for either the variable
-     * or the location at which it is located.
+     * Returns true if the variable is allowed in the location it was found.
+     * This includes considering if default values exist for either the variable or the location at which it is located.
      *
      * @param ValueNode|null $varDefaultValue
      * @param mixed $locationDefaultValue

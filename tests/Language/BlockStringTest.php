@@ -442,4 +442,59 @@ final class BlockStringTest extends TestCase
         self::assertSame('""""""', BlockString::print($str));
         self::assertSame('""""""', BlockString::print($str, true));
     }
+
+    public function testDedentsMultiByteLines(): void
+    {
+        self::assertSame(
+            "ä\n é\nü",
+            BlockString::dedentBlockStringLines("\r\n  ä\r   é\n\t ü\n  \n")
+        );
+    }
+
+    public function testGetsIndentationAcrossLineTerminators(): void
+    {
+        self::assertSame(1, BlockString::getIndentation("a\r\n  b\r c\n\t\td"));
+    }
+
+    public function testDedentsBlankLinesShorterThanCommonIndent(): void
+    {
+        self::assertSame("a\n\nb", BlockString::dedentBlockStringLines("\n    a\n  \n    b\n  "));
+    }
+
+    public function testRemovesTrailingEmptyLine(): void
+    {
+        self::assertSame('a', BlockString::dedentBlockStringLines("\n    a\n"));
+    }
+
+    public function testDedentsUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            self::assertSame(
+                "ab\ncd",
+                BlockString::dedentBlockStringLines("\n  ab\n  cd")
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
+
+    public function testPrintsLongLineOnMultipleLinesUnderNonUtf8InternalEncoding(): void
+    {
+        $internalEncoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            $longLine = str_repeat('a', 71);
+
+            self::assertSame(
+                "\"\"\"\n{$longLine}\n\"\"\"",
+                BlockString::print($longLine)
+            );
+        } finally {
+            mb_internal_encoding($internalEncoding);
+        }
+    }
 }

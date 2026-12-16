@@ -7,18 +7,14 @@ use GraphQL\Language\Source;
 use GraphQL\Language\SourceLocation;
 
 /**
- * Describes an Error found during the parse, validate, or
- * execute phases of performing a GraphQL operation. In addition to a message
- * and stack trace, it also includes information about the locations in a
- * GraphQL document and/or execution result that correspond to the Error.
+ * Describes an Error found during the parse, validate, or execute phases of performing a GraphQL operation.
+ * In addition to a message and stack trace, it also includes information about the locations in a GraphQL document and/or execution result that correspond to the Error.
  *
- * When the error was caused by an exception thrown in resolver, original exception
- * is available via `getPrevious()`.
+ * When the error was caused by an exception thrown in resolver, original exception is available via `getPrevious()`.
  *
  * Also read related docs on [error handling](error-handling.md)
  *
- * Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class
- * are available in addition to those listed below.
+ * Class extends standard PHP `\Exception`, so all standard methods of base `\Exception` class are available in addition to those listed below.
  *
  * @see \GraphQL\Tests\Error\ErrorTest
  */
@@ -29,11 +25,11 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      *
      * @var array<int, SourceLocation>
      */
-    private array $locations;
+    protected array $locations;
 
     /**
-     * An array describing the JSON-path into the execution response which
-     * corresponds to this error. Only included for errors during execution.
+     * An array describing the JSON-path into the execution response which corresponds to this error.
+     * Only included for errors during execution.
      * When fields are aliased, the path includes aliases.
      *
      * @var list<int|string>|null
@@ -41,8 +37,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     public ?array $path;
 
     /**
-     * An array describing the JSON-path into the execution response which
-     * corresponds to this error. Only included for errors during execution.
+     * An array describing the JSON-path into the execution response which corresponds to this error.
+     * Only included for errors during execution.
      * This will never include aliases.
      *
      * @var list<int|string>|null
@@ -59,15 +55,14 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     /**
      * The source GraphQL document for the first location of this error.
      *
-     * Note that if this Error represents more than one node, the source may not
-     * represent nodes after the first node.
+     * Note that if this Error represents more than one node, the source may not represent nodes after the first node.
      */
-    private ?Source $source;
+    protected ?Source $source;
 
     /** @var array<int, int>|null */
-    private ?array $positions;
+    protected ?array $positions;
 
-    private bool $isClientSafe;
+    protected bool $isClientSafe;
 
     /** @var array<string, mixed>|null */
     protected ?array $extensions;
@@ -122,9 +117,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
     }
 
     /**
-     * Given an arbitrary Error, presumably thrown while attempting to execute a
-     * GraphQL operation, produce a new GraphQLError aware of the location in the
-     * document responsible for the original Error.
+     * Given an arbitrary Error, presumably thrown while attempting to execute a GraphQL operation, this produces a new GraphQLError.
+     * The new GraphQLError is aware of the location in the document responsible for the original Error.
      *
      * @param mixed $error
      * @param iterable<Node>|Node|null $nodes
@@ -228,9 +222,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
      * $location->line;
      * $location->column;
      *
-     * Errors during validation often contain multiple locations, for example to
-     * point out to field mentioned in multiple fragments. Errors during execution include a
-     * single location, the field which produced the error.
+     * Errors during validation often contain multiple locations, for example to point out to field mentioned in multiple fragments.
+     * Errors during execution include a single location, the field which produced the error.
      *
      * @return array<int, SourceLocation>
      *
@@ -268,7 +261,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
 
     /**
      * Returns an array describing the path from the root value to the field which produced this error.
-     * Only included for execution errors. When fields are aliased, the path includes aliases.
+     * Only included for execution errors.
+     * When fields are aliased, the path includes aliases.
      *
      * @return list<int|string>|null
      *
@@ -281,7 +275,8 @@ class Error extends \Exception implements \JsonSerializable, ClientAware, Provid
 
     /**
      * Returns an array describing the path from the root value to the field which produced this error.
-     * Only included for execution errors. This will never include aliases.
+     * Only included for execution errors.
+     * This will never include aliases.
      *
      * @return list<int|string>|null
      *

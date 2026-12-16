@@ -13,8 +13,10 @@ class ListOfType extends Type implements WrappingType, OutputType, NullableType,
      * @var Type|callable
      *
      * @phpstan-var OfType|callable(): OfType
+     *
+     * @readonly
      */
-    private $wrappedType;
+    protected $wrappedType;
 
     /**
      * @param Type|callable $type

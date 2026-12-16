@@ -2,13 +2,13 @@
 
 Object Type is the most frequently used primitive in a typical GraphQL application.
 
-Conceptually Object Type is a collection of Fields. Each field, in turn,
-has its own type which allows building complex hierarchies.
+Conceptually Object Type is a collection of Fields.
+Each field, in turn, has its own type which allows building complex hierarchies.
 
 ## Writing Object Types
 
-In **graphql-php** object type is an instance of `GraphQL\Type\Definition\ObjectType`
-(or one of its subclasses) which accepts a configuration array in its constructor:
+In **graphql-php** object type is an instance of `GraphQL\Type\Definition\ObjectType` (or one of its subclasses).
+It accepts a configuration array in its constructor:
 
 ```php
 use GraphQL\Type\Definition\ObjectType;
@@ -126,8 +126,7 @@ Same shorthand notation applies to field arguments as well.
 Almost all real-world applications contain recurring or circular types.
 Think user friends or nested comments for example.
 
-**graphql-php** allows such types, but you have to use `callable` in
-option **fields** (and/or **interfaces**).
+**graphql-php** allows such types, but you have to use `callable` in option **fields** (and/or **interfaces**).
 
 For example:
 
@@ -150,8 +149,7 @@ $userType = new ObjectType([
 ]);
 ```
 
-Same example for [inheritance style of type definitions](index.md#definition-styles)
-using a type registry (see [lazy loading of types](../schema-definition.md#lazy-loading-of-types)):
+Same example for [inheritance style of type definitions](index.md#definition-styles) using a type registry (see [lazy loading of types](../schema-definition.md#lazy-loading-of-types)):
 
 ```php
 use GraphQL\Type\Definition\ListOfType;
@@ -196,8 +194,7 @@ class MyTypes
 ## Field Resolution
 
 Field resolution is the primary mechanism in **graphql-php** for returning actual data for your fields.
-It is implemented using a **resolveField** callable in type definitions,
-or a **resolve** callable in field definitions (the latter has precedence).
+It is implemented using a **resolveField** callable in type definitions, or a **resolve** callable in field definitions (the latter has precedence).
 
 Read the section on [Data Fetching](../data-fetching.md) for a complete description of this process.
 

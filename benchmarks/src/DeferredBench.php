@@ -3,79 +3,60 @@
 namespace GraphQL\Benchmarks;
 
 use GraphQL\Deferred;
-use GraphQL\Executor\Promise\Adapter\SyncPromiseQueue;
+use GraphQL\GraphQL;
+use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\Type;
+use GraphQL\Type\Schema;
+use Tally\Attribute\Before;
 use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
 #[Warmup(1)]
 class DeferredBench
 {
-    #[Expected(instructions: '5.269K', cycles: '10.08K', memory: '912B')]
-    public function benchSingleDeferred(): void
+    private Schema $schema;
+
+    #[Before]
+    public function setUp(): void
     {
-        new Deferred(static fn () => 'value');
-        SyncPromiseQueue::run();
+        $author = new ObjectType([
+            'name' => 'Author',
+            'fields' => [
+                'name' => [
+                    'type' => Type::string(),
+                    'resolve' => static fn (int $id): Deferred => new Deferred(static fn (): string => "Author {$id}"),
+                ],
+            ],
+        ]);
+        $book = new ObjectType([
+            'name' => 'Book',
+            'fields' => [
+                'title' => [
+                    'type' => Type::string(),
+                    'resolve' => static fn (int $id): string => "Book {$id}",
+                ],
+                'author' => [
+                    'type' => $author,
+                    'resolve' => static fn (int $id): Deferred => new Deferred(static fn (): int => $id),
+                ],
+            ],
+        ]);
+        $this->schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'books' => [
+                        'type' => Type::listOf($book),
+                        'resolve' => static fn (): array => range(1, 500),
+                    ],
+                ],
+            ]),
+        ]);
     }
 
-    #[Expected(instructions: '19.52K', cycles: '28.59K', memory: '3.016KiB')]
-    public function benchNestedDeferred(): void
+    #[Expected(instructions: '116.9M', cycles: '165.3M', memory: '9.284MiB')]
+    public function benchExecute(): void
     {
-        new Deferred(static fn () => new Deferred(static fn () => null));
-        SyncPromiseQueue::run();
-    }
-
-    #[Expected(instructions: '42.20K', cycles: '51.60K', memory: '6.086KiB')]
-    public function benchChain5(): void
-    {
-        $deferred = new Deferred(static fn () => 'value');
-        $deferred->then(static fn ($v) => $v)
-            ->then(static fn ($v) => $v)
-            ->then(static fn ($v) => $v)
-            ->then(static fn ($v) => $v)
-            ->then(static fn ($v) => $v);
-        SyncPromiseQueue::run();
-    }
-
-    #[Expected(instructions: '698.7K', cycles: '759.9K', memory: '90.70KiB')]
-    public function benchChain100(): void
-    {
-        $deferred = new Deferred(static fn () => 'value');
-        $promise = $deferred;
-        for ($i = 0; $i < 100; ++$i) {
-            $promise = $promise->then(static fn ($v) => $v);
-        }
-        SyncPromiseQueue::run();
-    }
-
-    #[Expected(instructions: '4.169M', cycles: '4.350M', memory: '516.0KiB')]
-    public function benchManyDeferreds(): void
-    {
-        $fn = static fn () => null;
-        for ($i = 0; $i < 1000; ++$i) {
-            new Deferred($fn);
-        }
-        SyncPromiseQueue::run();
-    }
-
-    #[Expected(instructions: '101.2M', cycles: '149.1M', memory: '11.06MiB')]
-    public function benchManyNestedDeferreds(): void
-    {
-        for ($i = 0; $i < 5000; ++$i) {
-            new Deferred(static fn () => new Deferred(static fn () => null));
-        }
-        SyncPromiseQueue::run();
-    }
-
-    #[Expected(instructions: '26.57M', cycles: '29.35M', memory: '3.858MiB')]
-    public function bench1000Chains(): void
-    {
-        $promises = [];
-        for ($i = 0; $i < 1000; ++$i) {
-            $d = new Deferred(static fn () => $i);
-            $promises[] = $d->then(static fn ($v) => $v)
-                ->then(static fn ($v) => $v)
-                ->then(static fn ($v) => $v);
-        }
-        SyncPromiseQueue::run();
+        GraphQL::executeQuery($this->schema, '{ books { title author { name } } }');
     }
 }

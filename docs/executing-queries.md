@@ -1,10 +1,8 @@
 ## Using Facade Method
 
-Query execution is a complex process involving multiple steps, including query **parsing**,
-**validating** and finally **executing** against your [schema](schema-definition.md).
+Query execution is a complex process involving multiple steps, including query **parsing**, **validating** and finally **executing** against your [schema](schema-definition.md).
 
-**graphql-php** provides a convenient facade for this process in class
-[`GraphQL\GraphQL`](class-reference.md#graphqlgraphql):
+**graphql-php** provides a convenient facade for this process in class [`GraphQL\GraphQL`](class-reference.md#graphqlgraphql):
 
 ```php
 use GraphQL\GraphQL;
@@ -17,19 +15,18 @@ $result = GraphQL::executeQuery(
     $variableValues = null,
     $operationName = null,
     $fieldResolver = null,
-    $validationRules = null
+    $validationRules = null,
+    $executionOptions = []
 );
 ```
 
-It returns an instance of [`GraphQL\Executor\ExecutionResult`](class-reference.md#graphqlexecutorexecutionresult)
-which can be easily converted to array:
+It returns an instance of [`GraphQL\Executor\ExecutionResult`](class-reference.md#graphqlexecutorexecutionresult) which can be easily converted to array:
 
 ```php
 $serializableResult = $result->toArray();
 ```
 
-Returned array contains **data** and **errors** keys, as described by the
-[GraphQL spec](https://spec.graphql.org/June2018/#sec-Response-Format).
+Returned array contains **data** and **errors** keys, as described by the [GraphQL spec](https://spec.graphql.org/June2018/#sec-Response-Format).
 This array is suitable for further serialization (e.g. using **json_encode**).
 See also the section on [error handling and formatting](error-handling.md).
 
@@ -37,21 +34,45 @@ See also the section on [error handling and formatting](error-handling.md).
 
 Description of **executeQuery** method arguments:
 
-| Argument        | Type                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| schema          | [`GraphQL\Type\Schema`](class-reference.md#graphqltypeschema) | **Required.** Instance of your application [Schema](schema-definition.md)                                                                                                                                                                                                                                                                                                                                                                |
-| queryString     | `string` or `GraphQL\Language\AST\DocumentNode`               | **Required.** Actual GraphQL query string to be parsed, validated and executed. If you parse query elsewhere before executing - pass corresponding AST document here to avoid new parsing.                                                                                                                                                                                                                                               |
-| rootValue       | `mixed`                                                       | Any value that represents a root of your data graph. It is passed as the 1st argument to field resolvers of [Query type](schema-definition.md#query-and-mutation-types). Can be omitted or set to null if actual root values are fetched by Query type itself.                                                                                                                                                                           |
-| context         | `mixed`                                                       | Any value that holds information shared between all field resolvers. Most often they use it to pass currently logged in user, locale details, etc.<br><br>It will be available as the 3rd argument in all field resolvers. (see section on [Field Definitions](type-definitions/object-types.md#field-configuration-options) for reference) **graphql-php** never modifies this value and passes it _as is_ to all underlying resolvers. |
-| variableValues  | `array`                                                       | Map of variable values passed along with query string. See section on [query variables on official GraphQL website](https://graphql.org/learn/queries/#variables). Note that while variableValues must be an associative array, the values inside it can be nested using \stdClass if desired.                                                                                                                                           |
-| operationName   | `string`                                                      | Allows the caller to specify which operation in queryString will be run, in cases where queryString contains multiple top-level operations.                                                                                                                                                                                                                                                                                              |
-| fieldResolver   | `callable`                                                    | A resolver function to use when one is not provided by the schema. If not provided, the [default field resolver is used](data-fetching.md#default-field-resolver).                                                                                                                                                                                                                                                                       |
-| validationRules | `array`                                                       | A set of rules for query validation step. The default value is all available rules. Empty array would allow skipping query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution)                                                                                                                                                                                 |
+| Argument         | Type                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| schema           | [`GraphQL\Type\Schema`](class-reference.md#graphqltypeschema) | **Required.** Instance of your application [Schema](schema-definition.md)                                                                                                                                                                                                                                                                                                                                                                |
+| queryString      | `string` or `GraphQL\Language\AST\DocumentNode`               | **Required.** Actual GraphQL query string to be parsed, validated and executed. If you parse query elsewhere before executing - pass corresponding AST document here to avoid new parsing.                                                                                                                                                                                                                                               |
+| rootValue        | `mixed`                                                       | Any value that represents a root of your data graph. It is passed as the 1st argument to field resolvers of [Query type](schema-definition.md#query-and-mutation-types). Can be omitted or set to null if actual root values are fetched by Query type itself.                                                                                                                                                                           |
+| context          | `mixed`                                                       | Any value that holds information shared between all field resolvers. Most often they use it to pass currently logged in user, locale details, etc.<br><br>It will be available as the 3rd argument in all field resolvers. (see section on [Field Definitions](type-definitions/object-types.md#field-configuration-options) for reference) **graphql-php** never modifies this value and passes it _as is_ to all underlying resolvers. |
+| variableValues   | `array`                                                       | Map of variable values passed along with query string. See section on [query variables on official GraphQL website](https://graphql.org/learn/queries/#variables). Note that while variableValues must be an associative array, the values inside it can be nested using \stdClass if desired.                                                                                                                                           |
+| operationName    | `string`                                                      | Allows the caller to specify which operation in queryString will be run, in cases where queryString contains multiple top-level operations.                                                                                                                                                                                                                                                                                              |
+| fieldResolver    | `callable`                                                    | A resolver function to use when one is not provided by the schema. If not provided, the [default field resolver is used](data-fetching.md#default-field-resolver).                                                                                                                                                                                                                                                                       |
+| validationRules  | `array`                                                       | A set of rules for query validation step. The default value is all available rules. Empty array would allow skipping query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution), see [validation caching](#validation-caching)                                                                                                                                  |
+| executionOptions | `array`                                                       | Options for parsing, validation and execution, see [request options](#request-options).                                                                                                                                                                                                                                                                                                                                                  |
+
+### Request options
+
+The **executionOptions** array configures how the library parses, validates and executes a request.
+Each step reads its own keys:
+
+| Step       | Options                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| Parsing    | `ParserOptions` in [`Parser`](class-reference.md#graphqllanguageparser)                            |
+| Validation | `ValidationOptions` in [`DocumentValidator`](class-reference.md#graphqlvalidatordocumentvalidator) |
+| Execution  | `ExecutionOptions` in [`Executor`](class-reference.md#graphqlexecutorexecutor)                     |
+
+Parsing only applies when you pass the query as a `string`.
+See [protection against malicious queries](security.md) for the limits these options set.
+
+```php
+use GraphQL\GraphQL;
+
+GraphQL::executeQuery($schema, $query, null, null, $variables, null, null, null, [
+    'maxTokens' => 2000,
+    'maxErrors' => 50,
+    'maxCoercionErrors' => 20,
+]);
+```
 
 ## Using Server
 
-If you are building HTTP GraphQL API, you may prefer our Standard Server
-(compatible with [express-graphql](https://github.com/graphql/express-graphql)).
+If you are building HTTP GraphQL API, you may prefer our Standard Server (compatible with [express-graphql](https://github.com/graphql/express-graphql)).
 It supports more features out of the box, including parsing HTTP requests, producing a spec-compliant response; [batched queries](#query-batching); persisted queries.
 
 Usage example (with plain PHP):
@@ -96,24 +117,24 @@ PSR-7 is useful when you want to integrate the server into existing framework:
 
 ### Server configuration options
 
-| Argument             | Type                                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| schema               | [`Schema`](class-reference.md#graphqltypeschema)                            | **Required.** Instance of your application [Schema](schema-definition.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| rootValue            | `mixed`                                                                     | Any value that represents a root of your data graph. It is passed as the 1st argument to field resolvers of [Query type](schema-definition.md#query-and-mutation-types). Can be omitted or set to null if actual root values are fetched by Query type itself.                                                                                                                                                                                                                                                                                                                                                                                  |
-| context              | `mixed`                                                                     | Any value that holds information shared between all field resolvers. Most often they use it to pass currently logged in user, locale details, etc.<br><br>It will be available as the 3rd argument in all field resolvers. (see section on [Field Definitions](type-definitions/object-types.md#field-configuration-options) for reference) **graphql-php** never modifies this value and passes it _as is_ to all underlying resolvers.                                                                                                                                                                                                        |
-| fieldResolver        | `callable`                                                                  | A resolver function to use when one is not provided by the schema. If not provided, the [default field resolver is used](data-fetching.md#default-field-resolver).                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| validationRules      | `array` or `callable`                                                       | A set of rules for query validation step. The default value is all available rules. The empty array would allow skipping query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution).<br><br>Pass `callable` to return different validation rules for different queries (e.g. empty array for persisted query and a full list of rules for regular queries). When passed, it is expected to have the following signature: <br><br> **function ([OperationParams](class-reference.md#graphqlserveroperationparams) $params, DocumentNode $node, $operationType): array** |
-| queryBatching        | `bool`                                                                      | Flag indicating whether this server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).<br><br> Defaults to **false**                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| debugFlag            | `int`                                                                       | Debug flags. See [docs on error debugging](error-handling.md#debugging-tools) (flag values are the same).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| persistedQueryLoader | `callable`                                                                  | A function which is called to fetch actual query when server encounters a **queryId**.<br><br> The server does not implement persistence part (which you will have to build on your own), but it allows you to execute queries which were persisted previously.<br><br> Expected function signature:<br> **function ($queryId, [OperationParams](class-reference.md#graphqlserveroperationparams) $params)** <br><br>Function is expected to return query **string** or parsed **DocumentNode** <br><br> [Read more about persisted queries](https://www.apollographql.com/blog/apollo-client/persisted-graphql-queries).                       |
-| errorFormatter       | `callable`                                                                  | Custom error formatter. See [error handling docs](error-handling.md#custom-error-handling-and-formatting).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| errorsHandler        | `callable`                                                                  | Custom errors handler. See [error handling docs](error-handling.md#custom-error-handling-and-formatting).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| promiseAdapter       | [`PromiseAdapter`](class-reference.md#graphqlexecutorpromisepromiseadapter) | Required for [Async PHP](data-fetching.md#async-php) only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Argument             | Type                                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| schema               | [`Schema`](class-reference.md#graphqltypeschema)                            | **Required.** Instance of your application [Schema](schema-definition.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| rootValue            | `mixed`                                                                     | Any value that represents a root of your data graph. It is passed as the 1st argument to field resolvers of [Query type](schema-definition.md#query-and-mutation-types). Can be omitted or set to null if actual root values are fetched by Query type itself.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| context              | `mixed`                                                                     | Any value that holds information shared between all field resolvers. Most often they use it to pass currently logged in user, locale details, etc.<br><br>It will be available as the 3rd argument in all field resolvers. (see section on [Field Definitions](type-definitions/object-types.md#field-configuration-options) for reference) **graphql-php** never modifies this value and passes it _as is_ to all underlying resolvers.                                                                                                                                                                                                                                                       |
+| fieldResolver        | `callable`                                                                  | A resolver function to use when one is not provided by the schema. If not provided, the [default field resolver is used](data-fetching.md#default-field-resolver).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| validationRules      | `array` or `callable`                                                       | A set of rules for query validation step. The default value is all available rules. The empty array would allow skipping query validation (may be convenient for persisted queries which are validated before persisting and assumed valid during execution), see [validation caching](#validation-caching).<br><br>Pass `callable` to return different validation rules for different queries (e.g. empty array for persisted query and a full list of rules for regular queries). When passed, it is expected to have the following signature: <br><br> **function ([OperationParams](class-reference.md#graphqlserveroperationparams) $params, DocumentNode $node, $operationType): array** |
+| queryBatching        | `bool`                                                                      | Flag indicating whether this server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).<br><br> Defaults to **false**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| debugFlag            | `int`                                                                       | Debug flags. See [docs on error debugging](error-handling.md#debugging-tools) (flag values are the same).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| persistedQueryLoader | `callable`                                                                  | A function which is called to fetch actual query when server encounters a **queryId**.<br><br> The server does not implement persistence part (which you will have to build on your own), but it allows you to execute queries which were persisted previously.<br><br> Expected function signature:<br> **function ($queryId, [OperationParams](class-reference.md#graphqlserveroperationparams) $params)** <br><br>Function is expected to return query **string** or parsed **DocumentNode** <br><br> [Read more about persisted queries](https://www.apollographql.com/blog/apollo-client/persisted-graphql-queries).                                                                      |
+| errorFormatter       | `callable`                                                                  | Custom error formatter. See [error handling docs](error-handling.md#custom-error-handling-and-formatting).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| errorsHandler        | `callable`                                                                  | Custom errors handler. See [error handling docs](error-handling.md#custom-error-handling-and-formatting).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| promiseAdapter       | [`PromiseAdapter`](class-reference.md#graphqlexecutorpromisepromiseadapter) | Required for [Async PHP](data-fetching.md#async-php) only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| executionOptions     | `array`                                                                     | Options for parsing, validation and execution, see [request options](#request-options).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 #### Using config class
 
-If you prefer fluid interface for config with autocomplete in IDE and static time validation,
-use [`GraphQL\Server\ServerConfig`](class-reference.md#graphqlserverserverconfig) instead of an array:
+If you prefer fluid interface for config with autocomplete in IDE and static time validation, use [`GraphQL\Server\ServerConfig`](class-reference.md#graphqlserverserverconfig) instead of an array:
 
 ```php
 use GraphQL\Server\ServerConfig;
@@ -132,8 +153,7 @@ $server = new StandardServer($config);
 
 Standard Server supports query batching ([apollo-style](https://www.apollographql.com/blog/apollo-client/performance/query-batching)).
 
-One of the major benefits of Server over a sequence of **executeQuery()** calls is that
-[Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
+One of the major benefits of Server over a sequence of **executeQuery()** calls is that [Deferred resolvers](data-fetching.md#solving-n1-problem) won't be isolated in queries.
 So for example following batch will require single DB request (if user field is deferred):
 
 ```json
@@ -184,7 +204,7 @@ use GraphQL\Validator\Rules;
 $myValidationRules = array_merge(
     GraphQL::getStandardValidationRules(),
     [
-        new Rules\QueryComplexity(100),
+        new Rules\QueryDepth(10),
         new Rules\DisableIntrospection()
     ]
 );
@@ -209,4 +229,95 @@ use GraphQL\Server\StandardServer;
 $server = new StandardServer([
     'validationRules' => $myValidationRules
 ]);
+```
+
+## Validation Caching
+
+To skip validating a query that already passed, cache the result and pass an empty array as validation rules.
+graphql-php does not cache validation results itself, since your application knows cheaper cache keys and when they become stale.
+
+Validation results depend on the schema, the query document, the validation rules and the validation options.
+Build the cache key from all of them:
+
+- the query string, or a persisted query ID that changes with its document, such as an automatic persisted query hash your server verifies
+- which schema you validate against, in a version that also changes with its PHP code, such as its name and a deployment ID, since custom scalars validate literals in PHP
+- a version of the configuration of your validation rules and validation options such as `maxFragmentWork`
+- the installed version of graphql-php, since rules change between releases
+
+Cache only successful validations.
+Validate with the same options you execute with, since options such as `maxErrors` change the result.
+Pass rules that depend on variables or on the request on every request, instead of an empty array.
+
+Limit complexity with the `maxQueryComplexity` execution option, which applies even with an empty array of validation rules.
+If you configured a limit on the deprecated `QueryComplexity` rule, remove it, as described in [query complexity analysis](security.md#query-complexity-analysis).
+
+The examples use a [PSR-16](https://www.php-fig.org/psr/psr-16) cache as `$cache`:
+
+```php
+use Composer\InstalledVersions;
+use GraphQL\Error\SyntaxError;
+use GraphQL\Executor\ExecutionResult;
+use GraphQL\GraphQL;
+use GraphQL\Language\Parser;
+use GraphQL\Validator\DocumentValidator;
+
+$executionOptions = ['maxQueryComplexity' => 100];
+$cacheKey = hash('sha256', implode("\n", [
+    $schemaVersion,
+    $validationRulesVersion,
+    InstalledVersions::getVersion('webonyx/graphql-php'),
+    $queryString,
+]));
+try {
+    $document = Parser::parse($queryString, $executionOptions);
+} catch (SyntaxError $error) {
+    return new ExecutionResult(null, [$error]);
+}
+
+if (! $cache->has($cacheKey)) {
+    $errors = DocumentValidator::validate($schema, $document, null, null, $executionOptions);
+    if ($errors !== []) {
+        return new ExecutionResult(null, $errors);
+    }
+
+    $cache->set($cacheKey, true);
+}
+
+$result = GraphQL::executeQuery($schema, $document, null, null, $variableValues, null, null, [], $executionOptions);
+```
+
+With a standard server, validate in the `validationRules` callable:
+
+```php
+use Composer\InstalledVersions;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Server\OperationParams;
+use GraphQL\Server\ServerConfig;
+use GraphQL\Validator\DocumentValidator;
+
+$executionOptions = ['maxQueryComplexity' => 100];
+$config = ServerConfig::create()
+    ->setSchema($schema)
+    ->setExecutionOptions($executionOptions)
+    ->setValidationRules(static function (OperationParams $params, DocumentNode $document) use ($schema, $schemaVersion, $validationRulesVersion, $cache, $executionOptions): array {
+        $cacheKey = hash('sha256', implode("\n", [
+            $schemaVersion,
+            $validationRulesVersion,
+            InstalledVersions::getVersion('webonyx/graphql-php'),
+            // The server executes the persisted query when a request has both
+            $params->queryId !== null ? "id:{$params->queryId}" : "query:{$params->query}",
+        ]));
+        if ($cache->has($cacheKey)) {
+            return [];
+        }
+
+        if (DocumentValidator::validate($schema, $document, null, null, $executionOptions) === []) {
+            $cache->set($cacheKey, true);
+
+            return [];
+        }
+
+        // Validates again to report the errors
+        return DocumentValidator::allRules();
+    });
 ```

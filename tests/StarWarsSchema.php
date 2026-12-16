@@ -14,13 +14,11 @@ use GraphQL\Type\Schema;
 /**
  * This is designed to be an end-to-end test, demonstrating the full GraphQL stack.
  *
- * We will create a GraphQL schema that describes the major
- * characters in the original Star Wars trilogy.
+ * We will create a GraphQL schema that describes the major characters in the original Star Wars trilogy.
  *
  * NOTE: This may contain spoilers for the original Star Wars trilogy.
  *
- * Using our shorthand to describe type systems, the type system for our
- * Star Wars example is:
+ * Using our shorthand to describe type systems, the type system for our Star Wars example is:
  *
  * enum Episode { NEWHOPE, EMPIRE, JEDI }
  *
@@ -255,10 +253,8 @@ final class StarWarsSchema
         ]);
 
         /**
-         * This is the type that will be the root of our query, and the
-         * entry point into our schema. It gives us the ability to fetch
-         * objects by their IDs, as well as to fetch the undisputed hero
-         * of the Star Wars trilogy, R2-D2, directly.
+         * This is the type that will be the root of our query, and the entry point into our schema.
+         * It gives us the ability to fetch objects by their IDs, as well as to fetch the undisputed hero of the Star Wars trilogy, R2-D2, directly.
          *
          * This implements the following type system shorthand:
          *   type Query {

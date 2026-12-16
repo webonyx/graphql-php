@@ -8,3 +8,8 @@ parameters:
         # Native enums require PHP 8.1, but checking if a value is of an unknown class still works
         - path: ../src/Type/Definition/EnumType.php
           identifier: class.notFound
+
+        # The H conversion specifier requires PHP 8.0, the code falls back to G below
+        - path: ../src/Utils/AST.php
+          identifier: argument.sprintf
+          count: 2

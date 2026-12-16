@@ -25,12 +25,12 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Utils\Utils;
 use GraphQL\Validator\QueryValidationContext;
+use GraphQL\Validator\ValidationAborted;
 
 /**
  * Value literals of correct type.
  *
- * A GraphQL document is only valid if all value literals are of the type
- * expected at their position.
+ * A GraphQL document is only valid if all value literals are of the type expected at their position.
  */
 class ValuesOfCorrectType extends ValidationRule
 {
@@ -51,8 +51,7 @@ class ValuesOfCorrectType extends ValidationRule
                 }
             },
             NodeKind::LST => function (ListValueNode $node) use ($context): ?VisitorOperation {
-                // Note: TypeInfo will traverse into a list's item type, so look to the
-                // parent input type to check if it is a list.
+                // Note: TypeInfo will traverse into a list's item type, so look to the parent input type to check if it is a list.
                 $parentType = $context->getParentInputType();
                 $type = $parentType === null
                     ? null
@@ -142,6 +141,7 @@ class ValuesOfCorrectType extends ValidationRule
      * @param VariableNode|NullValueNode|IntValueNode|FloatValueNode|StringValueNode|BooleanValueNode|EnumValueNode|ListValueNode|ObjectValueNode $node
      *
      * @throws \JsonException
+     * @throws ValidationAborted
      */
     protected function isValidValueNode(QueryValidationContext $context, ValueNode $node): void
     {
@@ -166,8 +166,7 @@ class ValuesOfCorrectType extends ValidationRule
             return;
         }
 
-        // Scalars determine if a literal value is valid via parseLiteral() which
-        // may throw to indicate failure.
+        // Scalars determine if a literal value is valid via parseLiteral() which may throw to indicate failure.
         try {
             $type->parseLiteral($node);
         } catch (\Throwable $error) {

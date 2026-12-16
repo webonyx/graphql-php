@@ -23,6 +23,7 @@ jobs:
           - "8.3"
           - "8.4"
           - "8.5"
+          - "8.6"
 
     steps:
       - name: Checkout code
@@ -40,3 +41,25 @@ jobs:
 
       - name: Run a static analysis with phpstan/phpstan
         run: vendor/bin/phpstan --error-format=github
+
+  static-analysis-psalm:
+    name: Static Analysis with Psalm
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          coverage: none
+          php-version: "8.3"
+          # Psalm 5 rejects PHPDoc that later versions accept, and is the last version for users on PHP < 8.1
+          tools: psalm:5.26.1
+
+      - name: Install dependencies with Composer
+        uses: ramsey/composer-install@v4
+
+      - name: Run a static analysis with vimeo/psalm
+        run: psalm --output-format=github --no-progress

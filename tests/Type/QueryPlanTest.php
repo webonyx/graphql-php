@@ -2,6 +2,7 @@
 
 namespace GraphQL\Tests\Type;
 
+use GraphQL\Error\InvariantViolation;
 use GraphQL\GraphQL;
 use GraphQL\Tests\Executor\TestClasses\Dog;
 use GraphQL\Type\Definition\InterfaceType;
@@ -239,18 +240,18 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'url',
-            'width',
-            'height',
+            'author',
             'name',
             'pic',
+            'url',
+            'width',
+            'image',
+            'height',
+            'replies',
+            'body',
             'id',
             'recentArticle',
             'title',
-            'body',
-            'author',
-            'image',
-            'replies',
         ];
 
         /** @var QueryPlan|null $queryPlan */
@@ -388,8 +389,8 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'woofs',
             'name',
+            'woofs',
         ];
 
         /** @var QueryPlan|null $queryPlan */
@@ -725,18 +726,18 @@ final class QueryPlanTest extends TestCase
         ];
 
         $expectedReferencedFields = [
-            'url',
-            'width',
-            'height',
+            'author',
             'name',
             'pic',
+            'url',
+            'width',
+            'image',
+            'height',
+            'replies',
+            'body',
             'id',
             'recentArticle',
-            'body',
-            'author',
-            'replies',
             'title',
-            'image',
         ];
 
         $hasCalled = false;
@@ -965,7 +966,7 @@ final class QueryPlanTest extends TestCase
 
         $expectedReferencedTypes = ['ManualTransmission', 'AutomaticTransmission', 'Transmission', 'Car', 'Building', 'Item'];
 
-        $expectedReferencedFields = ['speed', 'overdrive', 'sportMode', 'mark', 'model', 'transmission', 'city', 'address', 'id', 'owner'];
+        $expectedReferencedFields = ['id', 'owner', 'mark', 'model', 'transmission', 'speed', 'overdrive', 'sportMode', 'city', 'address'];
 
         $expectedItemSubFields = ['id', 'owner'];
         $expectedBuildingSubFields = ['city', 'address'];
@@ -1006,6 +1007,275 @@ final class QueryPlanTest extends TestCase
         self::assertSame($expectedReferencedFields, $queryPlan->getReferencedFields());
         self::assertSame($expectedItemSubFields, $queryPlan->subFields('Item'));
         self::assertSame($expectedBuildingSubFields, $queryPlan->subFields('Building'));
+    }
+
+    /**
+     * Every field resolves to a Car, so the executed result cross-checks the plan for that runtime type.
+     *
+     * @see https://github.com/webonyx/graphql-php/issues/1949
+     *
+     * @param array<string, mixed> $expectedResult
+     * @param array<string, mixed> $expectedQueryPlan
+     *
+     * @dataProvider nestedFragmentsWithImplementors
+     */
+    public function testQueryPlanGroupsImplementorsOfNestedFragments(Schema $schema, string $query, array $expectedResult, array $expectedQueryPlan): void
+    {
+        /** @var \ArrayObject<string, QueryPlan|null> $context */
+        $context = new \ArrayObject();
+
+        $result = GraphQL::executeQuery($schema, $query, null, $context)->toArray();
+
+        self::assertSame(['data' => $expectedResult], $result);
+        $queryPlan = $context['queryPlan'];
+        self::assertInstanceOf(QueryPlan::class, $queryPlan);
+        self::assertSame($expectedQueryPlan, $queryPlan->queryPlan());
+    }
+
+    /**
+     * @throws InvariantViolation
+     *
+     * @return iterable<string, array{
+     *     schema: Schema,
+     *     query: string,
+     *     expectedResult: array<string, mixed>,
+     *     expectedQueryPlan: array<string, mixed>,
+     * }>
+     */
+    public static function nestedFragmentsWithImplementors(): iterable
+    {
+        $resolveCar = static fn (): string => 'Car';
+
+        $vehicle = new InterfaceType([
+            'name' => 'Vehicle',
+            'fields' => [
+                'wheels' => ['type' => Type::int()],
+            ],
+            'resolveType' => $resolveCar,
+        ]);
+
+        $asset = new InterfaceType([
+            'name' => 'Asset',
+            'fields' => [
+                'value' => ['type' => Type::int()],
+            ],
+            'resolveType' => $resolveCar,
+        ]);
+
+        $car = new ObjectType([
+            'name' => 'Car',
+            'interfaces' => [$vehicle, $asset],
+            'fields' => [
+                'wheels' => ['type' => Type::int()],
+                'value' => ['type' => Type::int()],
+                'mark' => ['type' => Type::string()],
+            ],
+        ]);
+
+        $building = new ObjectType([
+            'name' => 'Building',
+            'interfaces' => [$asset],
+            'fields' => [
+                'value' => ['type' => Type::int()],
+                'city' => ['type' => Type::string()],
+            ],
+        ]);
+
+        $item = new UnionType([
+            'name' => 'Item',
+            'types' => [$car, $building],
+            'resolveType' => $resolveCar,
+        ]);
+
+        /** @param \ArrayObject<string, QueryPlan|null> $context */
+        $resolveWithQueryPlan = static function ($rootValue, array $args, \ArrayObject $context, ResolveInfo $info): array {
+            $context['queryPlan'] = $info->lookAhead(['groupImplementorFields' => true]);
+
+            return [
+                'wheels' => 4,
+                'value' => 10000,
+                'mark' => 'Tesla',
+            ];
+        };
+
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'car' => [
+                        'type' => $car,
+                        'resolve' => $resolveWithQueryPlan,
+                    ],
+                    'item' => [
+                        'type' => $item,
+                        'resolve' => $resolveWithQueryPlan,
+                    ],
+                    'vehicle' => [
+                        'type' => $vehicle,
+                        'resolve' => $resolveWithQueryPlan,
+                    ],
+                ],
+            ]),
+            'types' => [$building],
+        ]);
+
+        $mark = [
+            'mark' => [
+                'type' => Type::string(),
+                'fields' => [],
+                'args' => [],
+            ],
+        ];
+        $city = [
+            'city' => [
+                'type' => Type::string(),
+                'fields' => [],
+                'args' => [],
+            ],
+        ];
+        $carAndBuildingImplementors = [
+            'fields' => [],
+            'implementors' => [
+                'Car' => [
+                    'type' => $car,
+                    'fields' => $mark,
+                ],
+                'Building' => [
+                    'type' => $building,
+                    'fields' => $city,
+                ],
+            ],
+        ];
+
+        yield 'named fragment on abstract type' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              item {
+                ...ItemFields
+              }
+            }
+
+            fragment ItemFields on Item {
+              ... on Car {
+                mark
+              }
+              ... on Building {
+                city
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['item' => ['mark' => 'Tesla']],
+            'expectedQueryPlan' => $carAndBuildingImplementors,
+        ];
+
+        yield 'inline fragment on abstract type' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              item {
+                ... on Item {
+                  ... on Car {
+                    mark
+                  }
+                  ... on Building {
+                    city
+                  }
+                }
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['item' => ['mark' => 'Tesla']],
+            'expectedQueryPlan' => $carAndBuildingImplementors,
+        ];
+
+        yield 'inline fragment without type condition' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              item {
+                ... {
+                  ... on Car {
+                    mark
+                  }
+                  ... on Building {
+                    city
+                  }
+                }
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['item' => ['mark' => 'Tesla']],
+            'expectedQueryPlan' => $carAndBuildingImplementors,
+        ];
+
+        yield 'concrete parent takes the fields of its own implementor' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              car {
+                ...ItemFields
+              }
+            }
+
+            fragment ItemFields on Item {
+              ... on Car {
+                mark
+              }
+              ... on Building {
+                city
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['car' => ['mark' => 'Tesla']],
+            'expectedQueryPlan' => ['fields' => $mark],
+        ];
+
+        yield 'concrete parent ignores the fields of other implementors' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              car {
+                __typename
+                ... on Item {
+                  ... on Building {
+                    city
+                  }
+                }
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['car' => ['__typename' => 'Car']],
+            'expectedQueryPlan' => ['fields' => []],
+        ];
+
+        yield 'abstract parent omits implementors it cannot resolve to' => [
+            'schema' => $schema,
+            'query' => <<<'GRAPHQL'
+            {
+              vehicle {
+                ... on Asset {
+                  ... on Car {
+                    mark
+                  }
+                  ... on Building {
+                    city
+                  }
+                }
+              }
+            }
+            GRAPHQL,
+            'expectedResult' => ['vehicle' => ['mark' => 'Tesla']],
+            'expectedQueryPlan' => [
+                'fields' => [],
+                'implementors' => [
+                    'Car' => [
+                        'type' => $car,
+                        'fields' => $mark,
+                    ],
+                ],
+            ],
+        ];
     }
 
     public function testQueryPlanForMultipleFieldNodes(): void
@@ -1097,5 +1367,59 @@ GRAPHQL;
         self::assertSame(['data' => ['entity' => null]], $result);
         self::assertInstanceOf(QueryPlan::class, $queryPlan);
         self::assertEquals($expectedQueryPlan, $queryPlan->queryPlan());
+    }
+
+    public function testQueryPlanKeepsArgumentsOfTheFirstExclusiveType(): void
+    {
+        $withDummy = new InterfaceType([
+            'name' => 'WithDummy',
+            'fields' => ['dummy' => Type::string()],
+        ]);
+        $withBoolean = new ObjectType([
+            'name' => 'WithBoolean',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::boolean()],
+                ],
+            ],
+        ]);
+        $withList = new ObjectType([
+            'name' => 'WithList',
+            'interfaces' => [$withDummy],
+            'fields' => [
+                'dummy' => Type::string(),
+                'x' => [
+                    'type' => Type::string(),
+                    'args' => ['a' => Type::listOf(Type::int())],
+                ],
+            ],
+        ]);
+
+        $queryPlan = null;
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'root' => [
+                        'type' => $withDummy,
+                        'resolve' => static function ($_, array $__, $___, ResolveInfo $info) use (&$queryPlan) {
+                            $queryPlan = $info->lookAhead();
+
+                            return null;
+                        },
+                    ],
+                ],
+            ]),
+            'types' => [$withBoolean, $withList],
+        ]);
+
+        $result = GraphQL::executeQuery($schema, '{ root { ... on WithBoolean { x(a: true) } ... on WithList { x(a: [1]) } } }');
+
+        self::assertSame(['data' => ['root' => null]], $result->toArray());
+        self::assertInstanceOf(QueryPlan::class, $queryPlan);
+        self::assertSame(['a' => true], $queryPlan->queryPlan()['x']['args']);
     }
 }

@@ -44,6 +44,19 @@ use GraphQL\Validator\DocumentValidator;
  * @phpstan-import-type UnnamedArgumentConfig from Argument
  * @phpstan-import-type UnnamedInputObjectFieldConfig from InputObjectField
  *
+ * @phpstan-type SchemaExtenderOptions array{
+ *   assumeValid?: bool,
+ *   assumeValidSDL?: bool,
+ * }
+ *
+ * - assumeValid:
+ *   Set to true to skip validating the SDL of the extension.
+ *   Default: false
+ *
+ * - assumeValidSDL:
+ *   Set to true to skip validating the SDL of the extension.
+ *   Default: false
+ *
  * @see \GraphQL\Tests\Utils\SchemaExtenderTest
  */
 class SchemaExtender
@@ -59,6 +72,7 @@ class SchemaExtender
     /**
      * @param array<string, bool> $options
      *
+     * @phpstan-param SchemaExtenderOptions $options
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
      * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
      *
@@ -80,6 +94,7 @@ class SchemaExtender
     /**
      * @param array<string, bool> $options
      *
+     * @phpstan-param SchemaExtenderOptions $options
      * @phpstan-param TypeConfigDecorator|null $typeConfigDecorator
      * @phpstan-param FieldConfigDecorator|null $fieldConfigDecorator
      *
@@ -159,8 +174,7 @@ class SchemaExtender
 
         $types = [];
 
-        // Iterate through all types, getting the type definition for each, ensuring
-        // that any type not directly referenced by a field will get created.
+        // Iterate through all types, getting the type definition for each, ensuring that any type not directly referenced by a field will get created.
         foreach ($schema->getTypeMap() as $type) {
             $types[] = $this->extendNamedType($type);
         }
@@ -527,7 +541,7 @@ class SchemaExtender
                 'resolve' => $field->resolveFn,
                 'argsMapper' => $field->argsMapper,
                 'astNode' => $field->astNode,
-            ];
+            ] + $field->config;
         }
 
         if (isset($this->typeExtensionsMap[$type->name])) {

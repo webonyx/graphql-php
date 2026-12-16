@@ -2,11 +2,18 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\Error;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Language\Visitor;
 use GraphQL\Tests\ErrorHelper;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Utils\TypeInfo;
+use GraphQL\Validator\DocumentValidator;
+use GraphQL\Validator\QueryValidationContext;
 use GraphQL\Validator\Rules\SingleFieldSubscription;
 
 /**
@@ -47,6 +54,45 @@ final class SingleFieldSubscriptionsTest extends ValidatorTestCase
       }
         '
         );
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testReadsDocumentOnceForManySubscriptions(): void
+    {
+        $schema = self::getTestSchema();
+        $subscriptions = str_repeat('subscription { ...F } ', 10);
+        $document = Parser::parse("{$subscriptions} fragment F on SubscriptionRoot { catSubscribe { meows } }");
+        $context = new class($schema, $document, new TypeInfo($schema)) extends QueryValidationContext {
+            public int $documentReads = 0;
+
+            public function getDocument(): DocumentNode
+            {
+                ++$this->documentReads;
+
+                return parent::getDocument();
+            }
+        };
+
+        $visitor = (new SingleFieldSubscription())->getVisitor($context);
+        Visitor::visit($document, $visitor);
+
+        self::assertSame([], $context->getErrors());
+        self::assertSame(1, $context->documentReads);
+    }
+
+    /** @see https://github.com/webonyx/graphql-php/security/advisories/GHSA-h682-28vx-h9ff */
+    public function testAbortsRepeatedFragmentWork(): void
+    {
+        $subscriptions = implode(' ', array_map(static fn (int $i): string => "subscription S{$i} { ...F }", range(1, 600)));
+        $fields = str_repeat('catSubscribe { meows } ', 100);
+
+        $errors = DocumentValidator::validate(
+            self::getTestSchema(),
+            Parser::parse("{$subscriptions} fragment F on SubscriptionRoot { {$fields} }"),
+            [new SingleFieldSubscription()]
+        );
+
+        self::assertSame(['Fragment work limit reached. Validation aborted.'], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
     }
 
     public function testValidSingleFieldAnonymousSubscription(): void

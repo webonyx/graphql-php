@@ -1,12 +1,11 @@
 ## Overview
 
-GraphQL is data-centric. On the very top level it is built around three major concepts:
-**Schema**, **Query** and **Mutation**.
+GraphQL is data-centric.
+On the very top level it is built around three major concepts: **Schema**, **Query** and **Mutation**.
 
-You are expected to express your application as a **Schema** (aka Type System) and expose it
-as a single HTTP endpoint (e.g. using our [standard server](executing-queries.md#using-server)).
-Application clients (e.g. web or mobile clients) send **Queries**
-to this endpoint to request structured data and **Mutations** to perform changes (usually with HTTP POST method).
+You are expected to express your application as a **Schema** (aka Type System) and expose it as a single HTTP endpoint (e.g. using our [standard server](executing-queries.md#using-server)).
+Application clients (e.g. web or mobile clients) send **Queries** to this endpoint to request structured data.
+They send **Mutations** to perform changes (usually with HTTP POST method).
 
 ## Queries
 
@@ -38,9 +37,9 @@ It was designed to mirror the structure of the expected response:
 }
 ```
 
-The **graphql-php** runtime parses Queries, makes sure that they are valid for a given Type System
-and executes using [data fetching tools](data-fetching.md) provided by you
-as part of the integration. Queries are supposed to be idempotent.
+The **graphql-php** runtime parses Queries and makes sure that they are valid for a given Type System.
+It executes them using [data fetching tools](data-fetching.md) provided by you as part of the integration.
+Queries are supposed to be idempotent.
 
 ## Mutations
 
@@ -57,7 +56,8 @@ mutation CreateReviewForEpisode($ep: Episode!, $review: ReviewInput!) {
 }
 ```
 
-Variables `$ep` and `$review` are sent alongside with the mutation. A full HTTP request might look like this:
+Variables `$ep` and `$review` are sent alongside with the mutation.
+A full HTTP request might look like this:
 
 ```json
 // POST /graphql-endpoint
@@ -75,11 +75,10 @@ Variables `$ep` and `$review` are sent alongside with the mutation. A full HTTP 
 }
 ```
 
-As you see variables may include complex objects and they will be correctly validated by
-the **graphql-php** runtime.
+As you see variables may include complex objects and they will be correctly validated by the **graphql-php** runtime.
 
-Another nice feature of GraphQL mutations is that they also hold the query for data to be
-returned after mutation. In our example the mutation will return:
+Another nice feature of GraphQL mutations is that they also hold the query for data to be returned after mutation.
+In our example the mutation will return:
 
 ```
 {
@@ -92,8 +91,8 @@ returned after mutation. In our example the mutation will return:
 
 ## Type System
 
-Conceptually a GraphQL type is a collection of fields. Each field in turn
-has its own type which allows building complex hierarchies.
+Conceptually a GraphQL type is a collection of fields.
+Each field in turn has its own type which allows building complex hierarchies.
 
 Quick example on pseudo-language:
 
@@ -111,7 +110,8 @@ type User {
 }
 ```
 
-The type system is at the heart of GraphQL integration. That's where **graphql-php** comes into play.
+The type system is at the heart of GraphQL integration.
+That's where **graphql-php** comes into play.
 
 It provides the following tools and primitives to describe your App as a hierarchy of types:
 

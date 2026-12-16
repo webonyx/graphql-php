@@ -11,9 +11,8 @@
 GraphQL is a modern way to build HTTP APIs consumed by the web and mobile clients.
 It is intended to be an alternative to REST and SOAP APIs (even for **existing applications**).
 
-GraphQL itself is a [specification](https://github.com/graphql/graphql-spec) designed by Facebook
-engineers. Various implementations of this specification were written
-[in different languages and environments](https://graphql.org/code).
+GraphQL itself is a [specification](https://github.com/graphql/graphql-spec) designed by Facebook engineers.
+Various implementations of this specification were written [in different languages and environments](https://graphql.org/code).
 
 Great overview of GraphQL features and benefits is presented on [the official website](https://graphql.org).
 All of them equally apply to this PHP implementation.
@@ -21,12 +20,11 @@ All of them equally apply to this PHP implementation.
 ## About graphql-php
 
 **graphql-php** is a feature-complete implementation of GraphQL specification in PHP.
-It was originally inspired by [reference JavaScript implementation](https://github.com/graphql/graphql-js)
-published by Facebook.
+It was originally inspired by [reference JavaScript implementation](https://github.com/graphql/graphql-js) published by Facebook.
 
 This library is a thin wrapper around your existing data layer and business logic.
-It doesn't dictate how these layers are implemented or which storage engines
-are used. Instead, it provides tools for creating rich API for your existing app.
+It doesn't dictate how these layers are implemented or which storage engines are used.
+Instead, it provides tools for creating rich API for your existing app.
 
 Library features include:
 
@@ -39,8 +37,7 @@ Library features include:
 - [Async PHP platforms support](data-fetching.md#async-php) via promises
 - [Standard HTTP server](executing-queries.md#using-server)
 
-Also, several [complementary tools](complementary-tools.md) are available which provide integrations with
-existing PHP frameworks, add support for Relay, etc.
+Also, several [complementary tools](complementary-tools.md) are available which provide integrations with existing PHP frameworks, add support for Relay, etc.
 
 ### Current Status
 
