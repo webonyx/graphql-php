@@ -2115,4 +2115,113 @@ GraphQL);
         $extendedSchema = SchemaExtender::extend($schema, $documentNode);
         self::assertSame('Sample schema', $extendedSchema->description);
     }
+
+    public function testPreservesCodeFirstAppliedDirectives(): void
+    {
+        $scalar = new CustomScalarType([
+            'name' => 'Scalar',
+            'directives' => [Parser::directive('@onScalar')],
+            'serialize' => static fn () => null,
+        ]);
+        $enum = new EnumType([
+            'name' => 'Enum',
+            'directives' => [Parser::directive('@onEnum')],
+            'values' => [
+                'VALUE' => [
+                    'directives' => [Parser::directive('@onEnumValue')],
+                ],
+            ],
+        ]);
+        $input = new InputObjectType([
+            'name' => 'Input',
+            'directives' => [Parser::directive('@onInputObject')],
+            'fields' => [
+                'field' => [
+                    'type' => Type::string(),
+                    'directives' => [Parser::directive('@onInputField')],
+                ],
+            ],
+        ]);
+        $interface = new InterfaceType([
+            'name' => 'Interface',
+            'directives' => [Parser::directive('@onInterface')],
+            'fields' => [
+                'field' => Type::string(),
+            ],
+        ]);
+        $object = new ObjectType([
+            'name' => 'Object',
+            'interfaces' => [$interface],
+            'fields' => [
+                'field' => Type::string(),
+            ],
+        ]);
+        $union = new UnionType([
+            'name' => 'Union',
+            'directives' => [Parser::directive('@onUnion')],
+            'types' => [$object],
+        ]);
+        $schema = new Schema([
+            'schemaDirectives' => [Parser::directive('@onSchema')],
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'directives' => [Parser::directive('@onObject')],
+                'fields' => [
+                    'field' => [
+                        'type' => $union,
+                        'directives' => [Parser::directive('@onField')],
+                        'args' => [
+                            'scalar' => [
+                                'type' => $scalar,
+                                'directives' => [Parser::directive('@onArgument')],
+                            ],
+                            'enum' => $enum,
+                            'input' => $input,
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $extendedSchema = SchemaExtender::extend($schema, Parser::parse('scalar Unrelated'));
+
+        self::assertSame(
+            <<<'GRAPHQL'
+            schema @onSchema {
+              query: Query
+            }
+
+            enum Enum @onEnum {
+              VALUE @onEnumValue
+            }
+
+            input Input @onInputObject {
+              field: String @onInputField
+            }
+
+            interface Interface @onInterface {
+              field: String
+            }
+
+            type Object implements Interface {
+              field: String
+            }
+
+            type Query @onObject {
+              field(scalar: Scalar @onArgument, enum: Enum, input: Input): Union @onField
+            }
+
+            scalar Scalar @onScalar
+
+            union Union @onUnion = Object
+
+            scalar Unrelated
+
+            GRAPHQL,
+            SchemaPrinter::doPrint($extendedSchema, [
+                'includeAppliedDirectives' => true,
+                'sortTypes' => true,
+            ])
+        );
+    }
 }

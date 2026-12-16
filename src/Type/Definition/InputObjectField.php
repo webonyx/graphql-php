@@ -3,6 +3,7 @@
 namespace GraphQL\Type\Definition;
 
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Schema;
 use GraphQL\Utils\Utils;
@@ -15,6 +16,7 @@ use GraphQL\Utils\Utils;
  *   defaultValue?: mixed,
  *   description?: string|null,
  *   deprecationReason?: string|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: InputValueDefinitionNode|null
  * }
  * @phpstan-type UnnamedInputObjectFieldConfig array{
@@ -23,6 +25,7 @@ use GraphQL\Utils\Utils;
  *   defaultValue?: mixed,
  *   description?: string|null,
  *   deprecationReason?: string|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: InputValueDefinitionNode|null
  * }
  */
