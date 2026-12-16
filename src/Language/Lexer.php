@@ -555,9 +555,10 @@ class Lexer
             throw new SyntaxError($this->source, $this->position - 5, "Invalid UTF-16 trailing surrogate: {$utf16Continuation}");
         }
 
-        $surrogatePairHex = $hex . substr($utf16Continuation, 2, 4);
+        $trailingCode = hexdec(substr($utf16Continuation, 2, 4));
+        assert(is_int($trailingCode), 'Since only a single char is read');
 
-        return mb_convert_encoding(pack('H*', $surrogatePairHex), 'UTF-8', 'UTF-16');
+        return Utils::chr(0x10000 + (($code - 0xD800) << 10) + ($trailingCode - 0xDC00));
     }
 
     /**
