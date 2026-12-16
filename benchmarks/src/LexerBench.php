@@ -39,7 +39,7 @@ class LexerBench
         return "query DeepIndent {\n" . implode("\n", $fields) . "\n}\n";
     }
 
-    #[Expected(instructions: '2.318M', cycles: '2.487M', memory: '35.79KiB')]
+    #[Expected(instructions: '2.310M', cycles: '2.429M', memory: '35.79KiB')]
     public function benchIntrospectionQuery(): void
     {
         $lexer = new Lexer($this->introspectionQuery);
@@ -49,7 +49,7 @@ class LexerBench
         } while ($token->kind !== Token::EOF);
     }
 
-    #[Expected(instructions: '15.42M', cycles: '17.35M', memory: '265.5KiB')]
+    #[Expected(instructions: '15.37M', cycles: '16.97M', memory: '265.5KiB')]
     public function benchDeeplyIndentedQuery(): void
     {
         $lexer = new Lexer($this->deeplyIndentedQuery);

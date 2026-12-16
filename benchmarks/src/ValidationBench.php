@@ -29,13 +29,13 @@ class ValidationBench
         $this->introspectionQuery = Parser::parse(Introspection::getIntrospectionQuery());
     }
 
-    #[Expected(instructions: '849.9K', cycles: '1.069M', memory: '73.92KiB')]
+    #[Expected(instructions: '853.3K', cycles: '1.068M', memory: '73.41KiB')]
     public function benchHeroQuery(): void
     {
         DocumentValidator::validate($this->schema, $this->heroQuery);
     }
 
-    #[Expected(instructions: '10.37M', cycles: '13.12M', memory: '118.5KiB')]
+    #[Expected(instructions: '10.44M', cycles: '13.07M', memory: '120.3KiB')]
     public function benchIntrospectionQuery(): void
     {
         DocumentValidator::validate($this->schema, $this->introspectionQuery);

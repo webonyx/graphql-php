@@ -38,7 +38,7 @@ class HugeSchemaBench
         $this->smallQuery = $queryBuilder->buildQuery();
     }
 
-    #[Expected(instructions: '130.5M', cycles: '246.9M', memory: '4.239MiB')]
+    #[Expected(instructions: '130.8M', cycles: '241.9M', memory: '4.107MiB')]
     public function benchSchema(): void
     {
         $this->schemaGenerator
@@ -46,19 +46,19 @@ class HugeSchemaBench
             ->getTypeMap();
     }
 
-    #[Expected(instructions: '9.520K', cycles: '15.07K', memory: '800B')]
+    #[Expected(instructions: '9.659K', cycles: '15.07K', memory: '800B')]
     public function benchSchemaLazy(): void
     {
         $this->createLazySchema();
     }
 
-    #[Expected(instructions: '70.44M', cycles: '91.12M', memory: '526.8KiB')]
+    #[Expected(instructions: '71.36M', cycles: '92.33M', memory: '527.8KiB')]
     public function benchSmallQuery(): void
     {
         GraphQL::executeQuery($this->schema, $this->smallQuery);
     }
 
-    #[Expected(instructions: '75.39M', cycles: '97.95M', memory: '526.8KiB')]
+    #[Expected(instructions: '76.36M', cycles: '98.78M', memory: '527.8KiB')]
     public function benchSmallQueryLazy(): void
     {
         $schema = $this->createLazySchema();

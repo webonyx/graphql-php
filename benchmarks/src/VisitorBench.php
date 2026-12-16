@@ -52,7 +52,7 @@ class VisitorBench
         ');
     }
 
-    #[Expected(instructions: '2.417M', cycles: '2.507M', memory: '12.99KiB')]
+    #[Expected(instructions: '2.418M', cycles: '2.505M', memory: '12.99KiB')]
     public function benchVisitIntrospectionWithEnterLeave(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -61,7 +61,7 @@ class VisitorBench
         ]);
     }
 
-    #[Expected(instructions: '2.354M', cycles: '2.455M', memory: '14.09KiB')]
+    #[Expected(instructions: '2.355M', cycles: '2.483M', memory: '14.09KiB')]
     public function benchVisitIntrospectionWithKindMap(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -80,7 +80,7 @@ class VisitorBench
         ]);
     }
 
-    #[Expected(instructions: '2.209M', cycles: '2.296M', memory: '12.99KiB')]
+    #[Expected(instructions: '2.209M', cycles: '2.303M', memory: '12.99KiB')]
     public function benchVisitIntrospectionWithKindCallable(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -90,7 +90,7 @@ class VisitorBench
         ]);
     }
 
-    #[Expected(instructions: '2.378M', cycles: '2.482M', memory: '13.73KiB')]
+    #[Expected(instructions: '2.379M', cycles: '2.496M', memory: '13.73KiB')]
     public function benchVisitIntrospectionWithEnterLeaveMap(): void
     {
         Visitor::visit($this->introspectionAST, [
@@ -105,7 +105,7 @@ class VisitorBench
         ]);
     }
 
-    #[Expected(instructions: '550.9K', cycles: '576.3K', memory: '9.688KiB')]
+    #[Expected(instructions: '550.9K', cycles: '576.7K', memory: '9.688KiB')]
     public function benchVisitNestedWithEnterLeave(): void
     {
         Visitor::visit($this->nestedAST, [

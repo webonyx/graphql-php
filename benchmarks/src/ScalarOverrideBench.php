@@ -58,25 +58,25 @@ class ScalarOverrideBench
         ]);
     }
 
-    #[Expected(instructions: '666', cycles: '1.166K', memory: '0B')]
+    #[Expected(instructions: '669', cycles: '1.249K', memory: '0B')]
     public function benchGetTypeWithoutOverride(): void
     {
         $this->schemaBaseline->getType('String');
     }
 
-    #[Expected(instructions: '666', cycles: '1.166K', memory: '0B')]
+    #[Expected(instructions: '669', cycles: '1.249K', memory: '0B')]
     public function benchGetTypeWithTypesOverride(): void
     {
         $this->schemaTypes->getType('String');
     }
 
-    #[Expected(instructions: '863.7K', cycles: '1.109M', memory: '72.34KiB')]
+    #[Expected(instructions: '875.5K', cycles: '1.126M', memory: '71.37KiB')]
     public function benchExecuteWithoutOverride(): void
     {
         GraphQL::executeQuery($this->schemaBaseline, '{ greeting }');
     }
 
-    #[Expected(instructions: '864.0K', cycles: '1.111M', memory: '72.34KiB')]
+    #[Expected(instructions: '876.2K', cycles: '1.127M', memory: '71.37KiB')]
     public function benchExecuteWithTypesOverride(): void
     {
         GraphQL::executeQuery($this->schemaTypes, '{ greeting }');

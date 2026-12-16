@@ -10,21 +10,21 @@ use Tally\Attribute\Warmup;
 #[Warmup(1)]
 class DeferredBench
 {
-    #[Expected(instructions: '5.333K', cycles: '12.26K', memory: '528B')]
+    #[Expected(instructions: '5.333K', cycles: '12.27K', memory: '528B')]
     public function benchSingleDeferred(): void
     {
         new Deferred(static fn () => 'value');
         SyncPromiseQueue::run();
     }
 
-    #[Expected(instructions: '18.73K', cycles: '24.51K', memory: '2.633KiB')]
+    #[Expected(instructions: '18.73K', cycles: '24.53K', memory: '2.633KiB')]
     public function benchNestedDeferred(): void
     {
         new Deferred(static fn () => new Deferred(static fn () => null));
         SyncPromiseQueue::run();
     }
 
-    #[Expected(instructions: '39.80K', cycles: '47.08K', memory: '4.203KiB')]
+    #[Expected(instructions: '39.80K', cycles: '47.10K', memory: '4.203KiB')]
     public function benchChain5(): void
     {
         $deferred = new Deferred(static fn () => 'value');
@@ -47,7 +47,7 @@ class DeferredBench
         SyncPromiseQueue::run();
     }
 
-    #[Expected(instructions: '4.169M', cycles: '4.350M', memory: '516.0KiB')]
+    #[Expected(instructions: '4.168M', cycles: '4.347M', memory: '515.6KiB')]
     public function benchManyDeferreds(): void
     {
         $fn = static fn () => null;
@@ -66,7 +66,7 @@ class DeferredBench
         SyncPromiseQueue::run();
     }
 
-    #[Expected(instructions: '25.46M', cycles: '27.65M', memory: '2.759MiB')]
+    #[Expected(instructions: '25.46M', cycles: '27.66M', memory: '2.759MiB')]
     public function bench1000Chains(): void
     {
         $promises = [];
