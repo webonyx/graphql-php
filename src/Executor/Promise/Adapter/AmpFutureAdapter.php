@@ -35,6 +35,8 @@ class AmpFutureAdapter implements PromiseAdapter
     /**
      * @phpstan-param Promise<covariant Future<mixed>> $promise
      *
+     * @psalm-param Promise<Future<mixed>> $promise
+     *
      * @throws InvariantViolation
      *
      * @phpstan-return Promise<Future<mixed>>

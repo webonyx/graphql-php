@@ -36,6 +36,8 @@ class SyncPromiseAdapter implements PromiseAdapter
     /**
      * @phpstan-param Promise<covariant SyncPromise> $promise
      *
+     * @psalm-param Promise<SyncPromise> $promise
+     *
      * @throws InvariantViolation
      *
      * @phpstan-return Promise<SyncPromise>

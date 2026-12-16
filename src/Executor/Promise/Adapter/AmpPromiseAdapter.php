@@ -31,6 +31,8 @@ class AmpPromiseAdapter implements PromiseAdapter
     /**
      * @phpstan-param Promise<covariant AmpPromise<mixed>> $promise
      *
+     * @psalm-param Promise<AmpPromise<mixed>> $promise
+     *
      * @throws InvariantViolation
      *
      * @phpstan-return Promise<AmpPromise<mixed>>
