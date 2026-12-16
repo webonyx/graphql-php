@@ -163,8 +163,9 @@ $mustBeArrayOfStringsToInts = identity(['foo' => 42]);
 
 We benchmark performance critical code in [benchmarks](benchmarks) with [Tally](https://github.com/phpstan/tally).
 Tally counts the instructions, cycles and memory of each benchmark under a CPU simulation, so the numbers do not depend on the speed of the machine.
-The expected numbers are committed in `#[Expected]` attributes, and CI fails when a benchmark gets slower.
-Keep benchmarks few, each covering a broad workflow such as parsing or validating a query.
+The expected numbers are committed in `#[Expected]` attributes, and CI fails when a benchmark gets slower than the tolerance in its report allows.
+Keep benchmarks few, each covering a broad workflow such as parsing or validating a query, and put benchmarks in one class only when they share its fixture.
+Tally runs every `#[Before]` hook of a class before each of its cases, so a fixture only one benchmark needs stays in memory while the others are counted and changes their numbers.
 
 Tally needs a newer PHP than this library, so it runs in Docker with its own Composer project in `benchmarks`.
 
@@ -175,6 +176,7 @@ make bench
 ```
 
 Counts can differ between machines.
+Counts that drift inside the tolerance stay unaccepted on purpose, so small slowdowns add up until a pull request fails.
 When a benchmark gets faster, or slower on purpose, accept the numbers of the CI run with [gh](https://cli.github.com) and commit them.
 The run ID is in the URL of the CI run:
 
@@ -186,7 +188,8 @@ Use `make bench-accept` instead of the accept command in the CI job summary, whi
 
 When `Count benchmark instructions` fails on a pull request, check the latest run of the Benchmarks workflow on master first.
 If master fails the same benchmark, the counts on master need accepting, not your pull request.
-Otherwise find the cause, and accept only when the change is slower on purpose or faster.
+Otherwise find the cause, and accept when the change is slower on purpose or faster.
+When the pull request barely changes the failing benchmark, compare the expected numbers with the counts of the latest run on master, and accept once the drift that piled up there is justified.
 
 A private security advisory fork runs no CI.
 Run `make bench` there to spot regressions, and leave the expected numbers unchanged until the fix has landed on master.
