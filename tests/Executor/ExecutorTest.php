@@ -1011,9 +1011,9 @@ final class ExecutorTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{ScalarType|EnumType, string}>
-     *
      * @throws InvariantViolation
+     *
+     * @return iterable<string, array{ScalarType|EnumType, string}>
      */
     public static function leafTypesSerializingToNull(): iterable
     {
@@ -1026,10 +1026,7 @@ final class ExecutorTest extends TestCase
         ];
 
         yield 'enum' => [
-            new class([
-                'name' => 'NullEnum',
-                'values' => ['FOO' => ['value' => 'foo']],
-            ]) extends EnumType {
+            new class(['name' => 'NullEnum', 'values' => ['FOO' => ['value' => 'foo']]]) extends EnumType {
                 public function serialize($value)
                 {
                     return null;
