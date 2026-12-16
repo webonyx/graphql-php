@@ -288,7 +288,7 @@ GraphQL request (1:4)
         );
     }
 
-    private static function positionOf(Source $source, string $needle): int
+    protected static function positionOf(Source $source, string $needle): int
     {
         $position = strpos($source->body, $needle);
         self::assertIsInt($position);
