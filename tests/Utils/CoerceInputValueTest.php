@@ -10,6 +10,7 @@ use GraphQL\Error\ProvidesExtensions;
 use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
+use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ScalarType;
@@ -551,6 +552,54 @@ final class CoerceInputValueTest extends TestCase
             null,
             ['foo' => 123, 'bart' => 123],
         )]);
+    }
+
+    /**
+     * @param mixed $value
+     * @param InputType&Type $type
+     * @param mixed $invalidValue
+     *
+     * @phpstan-param InputPath|null $path
+     *
+     * @dataProvider wrappedValuesWithoutSuggestions
+     */
+    public function testOmitsSuggestionsInWrappedTypes($value, InputType $type, string $message, ?array $path, $invalidValue): void
+    {
+        $result = Value::coerceInputValue($value, $type, null, null, PHP_INT_MAX, true);
+        $this->expectGraphQLError($result, [CoercionError::make($message, $path, $invalidValue)]);
+    }
+
+    /**
+     * @throws InvariantViolation
+     *
+     * @return iterable<string, array{mixed, InputType&Type, string, list<int|string>|null, mixed}>
+     */
+    public static function wrappedValuesWithoutSuggestions(): iterable
+    {
+        $enum = new EnumType([
+            'name' => 'WrappedEnum',
+            'values' => ['FOO' => 'InternalFoo'],
+        ]);
+        $inner = new InputObjectType([
+            'name' => 'InnerInput',
+            'fields' => ['bar' => Type::int()],
+        ]);
+        $outer = new InputObjectType([
+            'name' => 'OuterInput',
+            'fields' => [
+                'choice' => $enum,
+                'inner' => $inner,
+            ],
+        ]);
+        $enumError = 'Value "foo" does not exist in "WrappedEnum" enum.';
+        $fieldError = 'Field "bart" is not defined by type "InnerInput".';
+
+        yield 'non-null enum' => ['foo', Type::nonNull($enum), $enumError, null, 'foo'];
+        yield 'list of enums' => [['FOO', 'foo'], Type::listOf($enum), $enumError, [1], 'foo'];
+        yield 'enum coerced to a list of one' => ['foo', Type::listOf($enum), $enumError, null, 'foo'];
+        yield 'enum field of an input object' => [['choice' => 'foo'], $outer, $enumError, ['choice'], 'foo'];
+        yield 'unknown field of a nested input object' => [['inner' => ['bart' => 1]], $outer, $fieldError, ['inner'], ['bart' => 1]];
+        yield 'unknown field of an input object in a non-null list' => [[['bart' => 1]], Type::nonNull(Type::listOf(Type::nonNull($inner))), $fieldError, [0], ['bart' => 1]];
     }
 
     /**

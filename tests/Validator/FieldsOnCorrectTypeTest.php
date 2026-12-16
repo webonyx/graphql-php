@@ -300,6 +300,34 @@ final class FieldsOnCorrectTypeTest extends ValidatorTestCase
         );
     }
 
+    public function testDefinedOnImplementorsButNotOnInterfaceNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new FieldsOnCorrectType(),
+            '
+      fragment definedOnImplementorsButNotInterface on Pet {
+        nickname
+      }',
+            [$this->undefinedField('nickname', 'Pet', [], [], 3, 9)],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
+    public function testDefinedOnImplementorsQueriedOnUnionNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new FieldsOnCorrectType(),
+            '
+      fragment definedOnImplementorsQueriedOnUnion on CatOrDog {
+        name
+      }',
+            [$this->undefinedField('name', 'CatOrDog', [], [], 3, 9)],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
     // Describe: Fields on correct type error message
 
     /** @see it('valid field in inline fragment') */
