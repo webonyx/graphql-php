@@ -16,6 +16,7 @@ use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaConfig;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\QueryComplexity;
+use GraphQL\Validator\Rules\ValidationRule;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -224,9 +225,10 @@ final class GraphQLTest extends TestCase
     /**
      * @dataProvider maxQueryComplexityProvider
      *
+     * @param array<ValidationRule>|null $validationRules
      * @param array<string, mixed> $expected
      */
-    public function testExecuteQueryLimitsComplexityWithExecutionOption(string $operationName, array $expected): void
+    public function testExecuteQueryLimitsComplexityWithExecutionOption(?array $validationRules, string $operationName, array $expected): void
     {
         $result = GraphQL::executeQuery(
             self::complexitySchema(),
@@ -236,18 +238,19 @@ final class GraphQLTest extends TestCase
             null,
             $operationName,
             null,
-            null,
+            $validationRules,
             ['maxQueryComplexity' => 10],
         );
 
         self::assertSame($expected, $result->toArray());
     }
 
-    /** @return iterable<string, array{string, array<string, mixed>}> */
+    /** @return iterable<string, array{array<ValidationRule>|null, string, array<string, mixed>}> */
     public static function maxQueryComplexityProvider(): iterable
     {
-        yield 'below the limit' => ['Cheap', ['data' => ['cheap' => null]]];
-        yield 'above the limit' => ['Expensive', ['errors' => [['message' => 'Max query complexity should be 10 but got 100.']]]];
+        yield 'below the limit' => [null, 'Cheap', ['data' => ['cheap' => null]]];
+        yield 'above the limit' => [null, 'Expensive', ['errors' => [['message' => 'Max query complexity should be 10 but got 100.']]]];
+        yield 'above the limit, skipping validation' => [[], 'Expensive', ['errors' => [['message' => 'Max query complexity should be 10 but got 100.']]]];
     }
 
     public function testExecuteQueryRejectsComplexityLimitInRuleAndOption(): void
