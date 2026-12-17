@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.2
+
+### Fixed
+
+- Leave out default values in SDL and introspection results that do not match their type, instead of passing an internal placeholder object to resolvers, introspection and `SchemaPrinter` https://github.com/webonyx/graphql-php/pull/2079
+- Keep `deprecationReason` of input fields added through `extend input` in `SchemaExtender` https://github.com/webonyx/graphql-php/pull/2079
+
 ## v15.54.1
 
 ### Fixed
