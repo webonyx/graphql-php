@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.0
+
+### Added
+
+- Support Unicode escape sequences in braces, e.g. `"\u{1F37A}"` https://github.com/webonyx/graphql-php/pull/2069
+
+### Fixed
+
+- Accept escaped control characters in strings https://github.com/webonyx/graphql-php/pull/2069
+- Reject invalid UTF-16 surrogate pairs in strings instead of replacing them with `?` https://github.com/webonyx/graphql-php/pull/2069
+
 ## v15.53.3
 
 ### Fixed
