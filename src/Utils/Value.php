@@ -77,7 +77,12 @@ class Value
             $itemType = $type->getWrappedType();
             assert($itemType instanceof InputType, 'known through schema validation');
 
-            if (is_iterable($value)) {
+            // An array with string keys is an input object, so it is coerced as a list of one below.
+            if (
+                is_array($value)
+                    ? ! is_string(array_key_first($value))
+                    : $value instanceof \Traversable
+            ) {
                 $errors = [];
                 $coercedValue = [];
                 foreach ($value as $index => $itemValue) {
@@ -105,7 +110,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
+            $coercedItem = self::coerceInputValue($value, $itemType, $path, $schema, $maxErrors);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem

@@ -3120,7 +3120,8 @@ static function toArray(GraphQL\Language\AST\Node $node): array
  *
  * | PHP Value     | GraphQL Value        |
  * | ------------- | -------------------- |
- * | Object        | Input Object         |
+ * | Traversable   | List                 |
+ * | Other Object  | Input Object         |
  * | Assoc Array   | Input Object         |
  * | Array         | List                 |
  * | Boolean       | Boolean              |

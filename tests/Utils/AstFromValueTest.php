@@ -207,6 +207,22 @@ final class AstFromValueTest extends TestCase
             ]),
         ]);
         self::assertEquals($value2, AST::astFromValue(['HELLO', 'GOODBYE'], Type::listOf($this->myEnum())));
+
+        $listGenerator = static function (): \Generator {
+            yield 1;
+            yield 2;
+            yield 3;
+        };
+        self::assertEquals(
+            new ListValueNode([
+                'values' => new NodeList([
+                    new IntValueNode(['value' => '1']),
+                    new IntValueNode(['value' => '2']),
+                    new IntValueNode(['value' => '3']),
+                ]),
+            ]),
+            AST::astFromValue($listGenerator(), Type::listOf(Type::int()))
+        );
     }
 
     /** @see it('converts list singletons') */
@@ -215,6 +231,25 @@ final class AstFromValueTest extends TestCase
         self::assertEquals(
             new StringValueNode(['value' => 'FOO']),
             AST::astFromValue('FOO', Type::listOf(Type::string()))
+        );
+    }
+
+    public function testConvertsInputObjectListSingletons(): void
+    {
+        $inputObj = new InputObjectType([
+            'name' => 'MyInputObj',
+            'fields' => [
+                'foo' => Type::float(),
+            ],
+        ]);
+
+        self::assertEquals(
+            new ObjectValueNode([
+                'fields' => new NodeList([
+                    $this->objectField('foo', new IntValueNode(['value' => '3'])),
+                ]),
+            ]),
+            AST::astFromValue(['foo' => 3], Type::listOf($inputObj))
         );
     }
 

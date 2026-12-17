@@ -129,7 +129,8 @@ class AST
      *
      * | PHP Value     | GraphQL Value        |
      * | ------------- | -------------------- |
-     * | Object        | Input Object         |
+     * | Traversable   | List                 |
+     * | Other Object  | Input Object         |
      * | Assoc Array   | Input Object         |
      * | Array         | List                 |
      * | Boolean       | Boolean              |
@@ -173,7 +174,12 @@ class AST
             $itemType = $type->getWrappedType();
             assert($itemType instanceof InputType, 'proven by schema validation');
 
-            if (is_iterable($value)) {
+            // An array with string keys is an input object, so it is converted using the list's item type below.
+            if (
+                is_array($value)
+                    ? ! is_string(array_key_first($value))
+                    : $value instanceof \Traversable
+            ) {
                 $valuesNodes = [];
                 foreach ($value as $item) {
                     $itemNode = self::astFromValue($item, $itemType);
