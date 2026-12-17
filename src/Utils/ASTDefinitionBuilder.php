@@ -162,7 +162,11 @@ class ASTDefinitionBuilder
             ];
 
             if ($value->defaultValue !== null) {
-                $config['defaultValue'] = AST::valueFromAST($value->defaultValue, $type);
+                $defaultValue = AST::valueFromAST($value->defaultValue, $type);
+                // A default value that does not match the type has no value, so it is left out.
+                if ($defaultValue !== Utils::undefined()) {
+                    $config['defaultValue'] = $defaultValue;
+                }
             }
 
             $map[$value->name->value] = $config;
@@ -661,7 +665,11 @@ class ASTDefinitionBuilder
         ];
 
         if ($value->defaultValue !== null) {
-            $config['defaultValue'] = AST::valueFromAST($value->defaultValue, $type);
+            $defaultValue = AST::valueFromAST($value->defaultValue, $type);
+            // A default value that does not match the type has no value, so it is left out.
+            if ($defaultValue !== Utils::undefined()) {
+                $config['defaultValue'] = $defaultValue;
+            }
         }
 
         return $config;
