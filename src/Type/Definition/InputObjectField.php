@@ -80,7 +80,7 @@ class InputObjectField
 
     public function isDeprecated(): bool
     {
-        return (bool) $this->deprecationReason;
+        return $this->deprecationReason !== null;
     }
 
     /**
