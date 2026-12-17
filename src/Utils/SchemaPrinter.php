@@ -265,7 +265,8 @@ class SchemaPrinter
             ? "\n{$indentation}"
             : $indentation;
 
-        if (count(Utils::splitLines($description)) === 1) {
+        // Include the leading newline added by BlockString::print() so the first line participates in dedenting.
+        if (strpos($description, "\n") === false || BlockString::dedentBlockStringLines("\n" . $description) !== $description) {
             $description = json_encode($description, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         } else {
             $description = BlockString::print($description);
