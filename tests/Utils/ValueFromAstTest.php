@@ -47,6 +47,16 @@ final class ValueFromAstTest extends TestCase
         self::assertEquals($expected, AST::valueFromAST(Parser::parseValue($valueText), $type));
     }
 
+    public function testConvertsIntLiteralsOnTheEdgesOfTheRange(): void
+    {
+        $this->runTestCase(Type::int(), '-0', 0);
+        $this->runTestCase(Type::int(), '2147483647', 2147483647);
+        $this->runTestCase(Type::int(), '-2147483648', -2147483648);
+        $this->runTestCase(Type::int(), '2147483648', Utils::undefined());
+        $this->runTestCase(Type::int(), '-2147483649', Utils::undefined());
+        $this->runTestCase(Type::int(), '9223372036854775808', Utils::undefined());
+    }
+
     /** @see it('does not convert when input coercion rules reject a value') */
     public function testDoesNotConvertWhenInputCoercionRulesRejectAValue(): void
     {
