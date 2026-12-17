@@ -88,7 +88,7 @@ This example uses **inline** style for Object Type definitions, but you can also
 | name         | `string` | **Required.** Name of the argument. When not set - inferred from **args** array key                                                                                        |
 | type         | `Type`   | **Required.** Instance of one of [Input Types](inputs.md) (**scalar**, **enum**, **InputObjectType** + any combination of those with **nonNull** and **listOf** modifiers) |
 | description  | `string` | Plain-text description of this argument for clients (e.g. used by [GraphiQL](https://github.com/graphql/graphiql) for auto-generated documentation)                        |
-| defaultValue | `scalar` | Default value for this argument. Use the internal value if specifying a default for an **enum** type                                                                       |
+| defaultValue | `mixed`  | Default value for this argument. Use the internal value if specifying a default for an **enum** type. Every use shares the objects in a default, so do not mutate them     |
 
 ## Shorthand field definitions
 
