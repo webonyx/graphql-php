@@ -250,7 +250,7 @@ class FieldDefinition
         }
 
         foreach ($this->args as $fieldArgument) {
-            $fieldArgument->assertValid($this, $type);
+            $fieldArgument->assertValid($this, $parentType);
         }
     }
 }
