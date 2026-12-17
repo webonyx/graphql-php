@@ -57,7 +57,7 @@ class SchemaBench
         Parser::parse($this->sdl);
     }
 
-    #[Expected(instructions: '306.4M', cycles: '377.4M', memory: '3.018MiB')]
+    #[Expected(instructions: '281.7M', cycles: '341.1M', memory: '3.018MiB')]
     public function benchBuildFromSDL(): void
     {
         BuildSchema::buildAST($this->schemaDocument)->assertValid();
