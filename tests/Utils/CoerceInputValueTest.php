@@ -763,6 +763,14 @@ final class CoerceInputValueTest extends TestCase
         $this->expectGraphQLValue($result, [[1], [2], [3]]);
     }
 
+    public function testReturnsAnErrorAtThePathOfANestedNonListValue(): void
+    {
+        $result = Value::coerceInputValue([1, 'x'], $this->testNestedList, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [
+            CoercionError::make('Int cannot represent non-integer value: "x"', [1], 'x'),
+        ]);
+    }
+
     /** @see it('returns nested null for nested null values', () => { */
     public function testReturnsNestedNullForNestedNullValues(): void
     {

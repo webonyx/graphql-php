@@ -107,7 +107,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
+            $coercedItem = self::coerceInputValue($value, $itemType, $path, $schema, $maxErrors);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
