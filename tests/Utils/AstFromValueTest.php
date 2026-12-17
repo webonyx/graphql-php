@@ -207,6 +207,22 @@ final class AstFromValueTest extends TestCase
             ]),
         ]);
         self::assertEquals($value2, AST::astFromValue(['HELLO', 'GOODBYE'], Type::listOf($this->myEnum())));
+
+        $listGenerator = static function (): \Generator {
+            yield 1;
+            yield 2;
+            yield 3;
+        };
+        self::assertEquals(
+            new ListValueNode([
+                'values' => new NodeList([
+                    new IntValueNode(['value' => '1']),
+                    new IntValueNode(['value' => '2']),
+                    new IntValueNode(['value' => '3']),
+                ]),
+            ]),
+            AST::astFromValue($listGenerator(), Type::listOf(Type::int()))
+        );
     }
 
     /** @see it('converts list singletons') */
