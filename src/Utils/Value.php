@@ -78,8 +78,7 @@ class Value
             assert($itemType instanceof InputType, 'known through schema validation');
 
             // An array with string keys is an input object, so it is coerced as a list of one below.
-            $isInputObject = is_array($value) && is_string(array_key_first($value));
-            if (is_iterable($value) && ! $isInputObject) {
+            if (is_array($value) ? ! is_string(array_key_first($value)) : $value instanceof \Traversable) {
                 $errors = [];
                 $coercedValue = [];
                 foreach ($value as $index => $itemValue) {

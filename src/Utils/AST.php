@@ -174,8 +174,7 @@ class AST
             assert($itemType instanceof InputType, 'proven by schema validation');
 
             // An array with string keys is an input object, so it is converted using the list's item type below.
-            $isInputObject = is_array($value) && is_string(array_key_first($value));
-            if (is_iterable($value) && ! $isInputObject) {
+            if (is_array($value) ? ! is_string(array_key_first($value)) : $value instanceof \Traversable) {
                 $valuesNodes = [];
                 foreach ($value as $item) {
                     $itemNode = self::astFromValue($item, $itemType);
