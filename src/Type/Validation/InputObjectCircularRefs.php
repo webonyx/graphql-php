@@ -83,10 +83,10 @@ class InputObjectCircularRefs
                             $fieldNodes
                         );
                     }
+
+                    array_pop($this->fieldPath);
                 }
             }
-
-            array_pop($this->fieldPath);
         }
 
         unset($this->fieldPathIndexByTypeName[$inputObj->name]);
