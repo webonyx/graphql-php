@@ -70,7 +70,7 @@ class KnownDirectives extends ValidationRule
             : $schema->getDirectives();
 
         foreach ($definedDirectives as $directive) {
-            $locationsMap[$directive->name] = $directive->locations;
+            $locationsMap[$directive->name] = array_fill_keys($directive->locations, true);
         }
 
         $astDefinition = $context->getDocument()->definitions;
@@ -79,7 +79,7 @@ class KnownDirectives extends ValidationRule
             if ($def instanceof DirectiveDefinitionNode) {
                 $locationNames = [];
                 foreach ($def->locations as $location) {
-                    $locationNames[] = $location->value;
+                    $locationNames[$location->value] = true;
                 }
 
                 $locationsMap[$def->name->value] = $locationNames;
@@ -111,7 +111,7 @@ class KnownDirectives extends ValidationRule
 
                 $candidateLocation = $this->getDirectiveLocationForASTPath($ancestors);
 
-                if ($candidateLocation === '' || in_array($candidateLocation, $locations, true)) {
+                if ($candidateLocation === '' || isset($locations[$candidateLocation])) {
                     return;
                 }
 

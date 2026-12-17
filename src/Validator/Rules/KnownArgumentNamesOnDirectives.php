@@ -9,7 +9,6 @@ use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Visitor;
 use GraphQL\Language\VisitorOperation;
-use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Utils\Utils;
 use GraphQL\Validator\QueryValidationContext;
@@ -64,30 +63,32 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
             : Directive::getInternalDirectives();
 
         foreach ($definedDirectives as $directive) {
-            $directiveArgs[$directive->name] = array_map(
-                static fn (Argument $arg): string => $arg->name,
-                $directive->args
-            );
+            $argNames = [];
+            foreach ($directive->args as $arg) {
+                $argNames[$arg->name] = true;
+            }
+
+            $directiveArgs[$directive->name] = $argNames;
         }
 
-        $suggestableDirectiveArgs = $directiveArgs;
+        $unsuggestableDirectives = [];
         foreach ($context->getDocument()->definitions as $def) {
             if ($def instanceof DirectiveDefinitionNode) {
                 $argNames = [];
                 foreach ($def->arguments as $arg) {
-                    $argNames[] = $arg->name->value;
+                    $argNames[$arg->name->value] = true;
                 }
 
                 $directiveArgs[$def->name->value] = $argNames;
                 // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
-                $suggestableDirectiveArgs[$def->name->value] = $context instanceof SDLValidationContext
-                    ? $argNames
-                    : [];
+                if (! $context instanceof SDLValidationContext) {
+                    $unsuggestableDirectives[$def->name->value] = true;
+                }
             }
         }
 
         return [
-            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $suggestableDirectiveArgs, $context): VisitorOperation {
+            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $unsuggestableDirectives, $context): VisitorOperation {
                 $directiveName = $directiveNode->name->value;
 
                 if (! isset($directiveArgs[$directiveName])) {
@@ -97,8 +98,10 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
 
                 foreach ($directiveNode->arguments as $argNode) {
                     $argName = $argNode->name->value;
-                    if (! in_array($argName, $knownArgs, true)) {
-                        $suggestions = Utils::suggestionList($argName, $suggestableDirectiveArgs[$directiveName]);
+                    if (! isset($knownArgs[$argName])) {
+                        $suggestions = isset($unsuggestableDirectives[$directiveName])
+                            ? []
+                            : Utils::suggestionList($argName, array_keys($knownArgs));
                         $context->reportError(new Error(
                             static::unknownDirectiveArgMessage($argName, $directiveName, $suggestions),
                             [$argNode]
