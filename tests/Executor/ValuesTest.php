@@ -6,6 +6,7 @@ use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\SyntaxError;
+use GraphQL\Executor\Executor;
 use GraphQL\Executor\Values;
 use GraphQL\Language\AST\NamedTypeNode;
 use GraphQL\Language\AST\NameNode;
@@ -14,6 +15,8 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\VariableDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
 use GraphQL\Language\Parser;
+use GraphQL\Type\Definition\EnumType;
+use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
@@ -23,6 +26,57 @@ use PHPUnit\Framework\TestCase;
 final class ValuesTest extends TestCase
 {
     private static Schema $schema;
+
+    public function testMutatingAnArgumentDefaultDoesNotAffectLaterExecutions(): void
+    {
+        $input = new InputObjectType([
+            'name' => 'Counter',
+            'fields' => ['count' => Type::int()],
+        ]);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'increment' => [
+                        'type' => Type::int(),
+                        'args' => [
+                            'counter' => ['type' => Type::nonNull($input), 'defaultValue' => (object) ['count' => 0]],
+                        ],
+                        'resolve' => static fn ($_, array $args): int => ++$args['counter']->count,
+                    ],
+                ],
+            ]),
+        ]);
+        $document = Parser::parse('{ increment }');
+
+        $expected = ['data' => ['increment' => 1]];
+        self::assertSame($expected, Executor::execute($schema, $document)->toArray());
+        self::assertSame($expected, Executor::execute($schema, $document)->toArray());
+    }
+
+    public function testPreservesUncloneableAndEnumArgumentDefaults(): void
+    {
+        $uncloneable = new class {
+            private function __clone() {}
+        };
+        $enumValue = new \stdClass();
+        $field = new FieldDefinition([
+            'name' => 'test',
+            'type' => Type::boolean(),
+            'args' => [
+                'input' => [
+                    'type' => new InputObjectType(['name' => 'Input', 'fields' => ['value' => Type::int()]]),
+                    'defaultValue' => $uncloneable,
+                ],
+                'enum' => [
+                    'type' => new EnumType(['name' => 'Enum', 'values' => ['A' => $enumValue]]),
+                    'defaultValue' => $enumValue,
+                ],
+            ],
+        ]);
+
+        self::assertSame(['input' => $uncloneable, 'enum' => $enumValue], Values::getArgumentValuesForMap($field, []));
+    }
 
     public function testCollectsInputObjectParseValueErrorsFromMultipleVariableDefaults(): void
     {

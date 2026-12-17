@@ -34,6 +34,7 @@ use GraphQL\Language\AST\VariableNode;
 use GraphQL\Language\Printer;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\FieldDefinition;
+use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
@@ -255,8 +256,13 @@ class Values
             }
 
             if (! $hasValue && $argumentDefinition->defaultValueExists()) {
-                // If no argument was provided where the definition has a default value, use the default value.
-                $coercedValues[$name] = $argumentDefinition->defaultValue;
+                // Isolate input objects from resolver mutations while preserving the identity of enum values.
+                $defaultValue = $argumentDefinition->defaultValue;
+                $coercedValues[$name] = is_object($defaultValue)
+                    && Type::getNullableType($argType) instanceof InputObjectType
+                    && (new \ReflectionObject($defaultValue))->isCloneable()
+                    ? clone $defaultValue
+                    : $defaultValue;
             } elseif ((! $hasValue || $isNull) && ($argType instanceof NonNull)) {
                 // If no argument or a null value was provided to an argument with a non-null type (required), produce a field error.
                 $safeArgType = Utils::printSafe($argType);
