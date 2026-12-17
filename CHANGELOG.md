@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.4
+
+### Fixed
+
+- Accept an input object given as an associative array for a list type as a list of one, in `Value::coerceInputValue()` and `AST::astFromValue()` https://github.com/webonyx/graphql-php/pull/2078
+- Keep the input path in errors for a non-list value coerced as a list of one https://github.com/webonyx/graphql-php/pull/2078
+
 ## v15.54.3
 
 ### Fixed
