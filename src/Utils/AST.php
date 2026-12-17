@@ -326,6 +326,25 @@ class AST
             return $undefined;
         }
 
+        if ($valueNode instanceof VariableNode) {
+            $variableName = $valueNode->name->value;
+
+            if ($variables === null || ! array_key_exists($variableName, $variables)) {
+                // No valid return value.
+                return $undefined;
+            }
+
+            $variableValue = $variables[$variableName];
+            if ($variableValue === null && $type instanceof NonNull) {
+                // Invalid: intentionally return no value.
+                return $undefined;
+            }
+
+            // Note: This does no further checking that this variable is correct.
+            // This assumes that this query has been validated and the variable usage here is of the correct type.
+            return $variableValue;
+        }
+
         if ($type instanceof NonNull) {
             if ($valueNode instanceof NullValueNode) {
                 // Invalid: intentionally return no value.
@@ -338,19 +357,6 @@ class AST
         if ($valueNode instanceof NullValueNode) {
             // This is explicitly returning the value null.
             return null;
-        }
-
-        if ($valueNode instanceof VariableNode) {
-            $variableName = $valueNode->name->value;
-
-            if ($variables === null || ! array_key_exists($variableName, $variables)) {
-                // No valid return value.
-                return $undefined;
-            }
-
-            // Note: This does no further checking that this variable is correct.
-            // This assumes that this query has been validated and the variable usage here is of the correct type.
-            return $variables[$variableName];
         }
 
         if ($type instanceof ListOfType) {
