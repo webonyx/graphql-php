@@ -9,7 +9,6 @@ use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\Visitor;
 use GraphQL\Language\VisitorOperation;
-use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Utils\Utils;
 use GraphQL\Validator\QueryValidationContext;
@@ -64,23 +63,26 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
             : Directive::getInternalDirectives();
 
         foreach ($definedDirectives as $directive) {
-            $directiveArgs[$directive->name] = array_map(
-                static fn (Argument $arg): string => $arg->name,
-                $directive->args
-            );
+            $argNames = [];
+            foreach ($directive->args as $arg) {
+                $argNames[$arg->name] = true;
+            }
+
+            $directiveArgs[$directive->name] = $argNames;
         }
 
         $suggestableDirectiveArgs = $directiveArgs;
         foreach ($context->getDocument()->definitions as $def) {
             if ($def instanceof DirectiveDefinitionNode) {
+                $directiveName = $def->name->value;
                 $argNames = [];
                 foreach ($def->arguments as $arg) {
-                    $argNames[] = $arg->name->value;
+                    $argNames[$arg->name->value] = true;
                 }
 
-                $directiveArgs[$def->name->value] = $argNames;
+                $directiveArgs[$directiveName] = $argNames;
                 // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
-                $suggestableDirectiveArgs[$def->name->value] = $context instanceof SDLValidationContext
+                $suggestableDirectiveArgs[$directiveName] = $context instanceof SDLValidationContext
                     ? $argNames
                     : [];
             }
@@ -97,8 +99,9 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
 
                 foreach ($directiveNode->arguments as $argNode) {
                     $argName = $argNode->name->value;
-                    if (! in_array($argName, $knownArgs, true)) {
-                        $suggestions = Utils::suggestionList($argName, $suggestableDirectiveArgs[$directiveName]);
+                    if (! isset($knownArgs[$argName])) {
+                        $suggestableArgNames = array_map('strval', array_keys($suggestableDirectiveArgs[$directiveName]));
+                        $suggestions = Utils::suggestionList($argName, $suggestableArgNames);
                         $context->reportError(new Error(
                             static::unknownDirectiveArgMessage($argName, $directiveName, $suggestions),
                             [$argNode]

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.53.2
+
+### Fixed
+
+- Denial of Service via quadratic validation time from repeated directive locations, directive arguments and type definitions in `KnownDirectives`, `KnownArgumentNamesOnDirectives` and `KnownTypeNames`, fixed by looking up request-defined names in sets https://github.com/webonyx/graphql-php/security/advisories/GHSA-xvw9-jpc5-m6cj
+
 ## v15.53.1
 
 ### Changed
