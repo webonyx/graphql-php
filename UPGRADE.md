@@ -1,3 +1,26 @@
+## v15.x.x > v16.x.x
+
+### BREAKING: `LeafType::serialize()` must not return `null`
+
+Following the [GraphQL specification](<https://spec.graphql.org/September2025/#CoerceResult()>) and [graphql-js](https://github.com/graphql/graphql-js/pull/3231), the executor now raises a field error when `serialize()` returns `null` for a non-null value.
+This reverses the v0.12 rule that treated `null` as a valid result.
+
+Throw on invalid values, and return `null` from the resolver for fields that should be `null`:
+
+```diff
+ public function serialize($value)
+ {
+-    if (empty($value)) {
+-        return null;
+-    }
++    if (! is_numeric($value)) {
++        throw new InvariantViolation('Cannot serialize value as Number: ' . Utils::printSafe($value));
++    }
+
+     return $value;
+ }
+```
+
 ## v14.x.x > v15.x.x
 
 ### BREAKING: Removed error extension field `category`
