@@ -57,12 +57,8 @@ class Value
             return self::ofValue(null);
         }
 
-        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
-        // Resolve the actual type from the schema to ensure the correct parseValue() is called.
-        if ($schema !== null && Type::isBuiltInScalar($type)) {
-            $schemaType = $schema->getType($type->name);
-            assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$type->name}\".");
-            $type = $schemaType;
+        if ($schema !== null && $type instanceof ScalarType) {
+            $type = $schema->getScalarType($type);
         }
 
         if ($type instanceof ScalarType || $type instanceof EnumType) {
