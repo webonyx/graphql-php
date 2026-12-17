@@ -421,6 +421,29 @@ GRAPHQL,
         );
     }
 
+    public function testKeepsDeprecationReasonOfNewInputFields(): void
+    {
+        $schema = BuildSchema::build('
+          type Query {
+            someInput(arg: SomeInput): String
+          }
+
+          input SomeInput {
+            oldField: String
+          }
+        ');
+        $extendAST = Parser::parse('
+          extend input SomeInput {
+            newField: String @deprecated(reason: "redundant")
+          }
+        ');
+        $extendedSchema = SchemaExtender::extend($schema, $extendAST);
+
+        $someInput = $extendedSchema->getType('SomeInput');
+        self::assertInstanceOf(InputObjectType::class, $someInput);
+        self::assertSame('redundant', $someInput->getField('newField')->deprecationReason);
+    }
+
     /** @see it('extends scalars by adding new directives') */
     public function testExtendsScalarsByAddingNewDirectives(): void
     {

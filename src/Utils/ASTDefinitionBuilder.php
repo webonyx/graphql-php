@@ -49,7 +49,6 @@ use GraphQL\Type\Definition\UnionType;
  *
  * @phpstan-import-type UnnamedFieldDefinitionConfig from FieldDefinition
  * @phpstan-import-type InputObjectFieldConfig from InputObjectField
- * @phpstan-import-type UnnamedInputObjectFieldConfig from InputObjectField
  *
  * @phpstan-type ResolveType callable(string, Node|null): (Type&NamedType)
  * @phpstan-type TypeConfigDecorator callable(array<string, mixed>, Node&TypeDefinitionNode, array<string, Node&TypeDefinitionNode>): array<string, mixed>
@@ -141,31 +140,14 @@ class ASTDefinitionBuilder
      *
      * @throws \Exception
      *
-     * @return array<string, UnnamedInputObjectFieldConfig>
+     * @return array<string, InputObjectFieldConfig>
      */
     protected function makeInputValues(NodeList $values): array
     {
-        /** @var array<string, UnnamedInputObjectFieldConfig> $map */
+        /** @var array<string, InputObjectFieldConfig> $map */
         $map = [];
         foreach ($values as $value) {
-            // Note: This could make assertions to get the correctly typed value.
-            // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
-            /** @var Type&InputType $type */
-            $type = $this->buildWrappedType($value->type);
-
-            $config = [
-                'name' => $value->name->value,
-                'type' => $type,
-                'description' => $value->description->value ?? null,
-                'deprecationReason' => $this->getDeprecationReason($value),
-                'astNode' => $value,
-            ];
-
-            if ($value->defaultValue !== null) {
-                $config['defaultValue'] = AST::valueFromAST($value->defaultValue, $type);
-            }
-
-            $map[$value->name->value] = $config;
+            $map[$value->name->value] = $this->buildInputField($value);
         }
 
         return $map;
@@ -176,7 +158,7 @@ class ASTDefinitionBuilder
      *
      * @throws \Exception
      *
-     * @return array<string, UnnamedInputObjectFieldConfig>
+     * @return array<string, InputObjectFieldConfig>
      */
     protected function makeInputFields(array $nodes): array
     {
@@ -650,18 +632,24 @@ class ASTDefinitionBuilder
      */
     public function buildInputField(InputValueDefinitionNode $value): array
     {
+        // Note: This could make assertions to get the correctly typed value.
+        // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
+        /** @var Type&InputType $type */
         $type = $this->buildWrappedType($value->type);
-        assert($type instanceof InputType, 'proven by schema validation');
 
         $config = [
             'name' => $value->name->value,
             'type' => $type,
             'description' => $value->description->value ?? null,
+            'deprecationReason' => $this->getDeprecationReason($value),
             'astNode' => $value,
         ];
 
         if ($value->defaultValue !== null) {
-            $config['defaultValue'] = AST::valueFromAST($value->defaultValue, $type);
+            $defaultValue = AST::valueFromAST($value->defaultValue, $type);
+            if ($defaultValue !== Utils::undefined()) {
+                $config['defaultValue'] = $defaultValue;
+            }
         }
 
         return $config;

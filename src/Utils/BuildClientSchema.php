@@ -524,10 +524,13 @@ class BuildClientSchema
         ];
 
         if (isset($inputValueIntrospection['defaultValue'])) {
-            $inputValue['defaultValue'] = AST::valueFromAST(
+            $defaultValue = AST::valueFromAST(
                 Parser::parseValue($inputValueIntrospection['defaultValue']),
                 $type
             );
+            if ($defaultValue !== Utils::undefined()) {
+                $inputValue['defaultValue'] = $defaultValue;
+            }
         }
 
         return $inputValue;
