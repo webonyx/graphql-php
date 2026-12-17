@@ -5,7 +5,12 @@ namespace GraphQL\Validator\Rules;
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Language\AST\DirectiveDefinitionNode;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\Node;
+use GraphQL\Language\AST\SchemaDefinitionNode;
+use GraphQL\Language\AST\SchemaExtensionNode;
+use GraphQL\Language\AST\TypeDefinitionNode;
+use GraphQL\Language\AST\TypeExtensionNode;
 use GraphQL\Language\Visitor;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Validator\QueryValidationContext;
@@ -62,13 +67,27 @@ class UniqueDirectivesPerLocation extends ValidationRule
             }
         }
 
+        // the schema and each type are one location with their extensions
+        /** @var array<string, DirectiveNode> $schemaDirectives */
+        $schemaDirectives = [];
+        /** @var array<string, array<string, DirectiveNode>> $typeDirectivesMap */
+        $typeDirectivesMap = [];
+
         return [
-            'enter' => static function (Node $node) use ($uniqueDirectiveMap, $context): void {
+            'enter' => static function (Node $node) use ($uniqueDirectiveMap, $context, &$schemaDirectives, &$typeDirectivesMap): void {
                 if (! property_exists($node, 'directives')) {
                     return;
                 }
 
-                $knownDirectives = [];
+                if ($node instanceof SchemaDefinitionNode || $node instanceof SchemaExtensionNode) {
+                    $knownDirectives = &$schemaDirectives;
+                } elseif ($node instanceof TypeDefinitionNode || $node instanceof TypeExtensionNode) {
+                    $typeName = $node->getName()->value;
+                    $typeDirectivesMap[$typeName] ??= [];
+                    $knownDirectives = &$typeDirectivesMap[$typeName];
+                } else {
+                    $knownDirectives = [];
+                }
 
                 foreach ($node->directives as $directive) {
                     $directiveName = $directive->name->value;

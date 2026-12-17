@@ -218,4 +218,79 @@ final class UniqueDirectivesPerLocationTest extends ValidatorTestCase
             ]
         );
     }
+
+    /** @see it('duplicate directives on SDL extensions') */
+    public function testDuplicateDirectivesOnSDLExtensions(): void
+    {
+        $this->expectSDLErrors(
+            '
+      directive @nonRepeatable on
+        SCHEMA | SCALAR | OBJECT | INTERFACE | UNION | INPUT_OBJECT
+
+      extend schema @nonRepeatable @nonRepeatable
+
+      extend scalar TestScalar @nonRepeatable @nonRepeatable
+      extend type TestObject @nonRepeatable @nonRepeatable
+      extend interface TestInterface @nonRepeatable @nonRepeatable
+      extend union TestUnion @nonRepeatable @nonRepeatable
+      extend input TestInput @nonRepeatable @nonRepeatable
+    ',
+            null,
+            [
+                $this->duplicateDirective('nonRepeatable', 5, 21, 5, 36),
+                $this->duplicateDirective('nonRepeatable', 7, 32, 7, 47),
+                $this->duplicateDirective('nonRepeatable', 8, 30, 8, 45),
+                $this->duplicateDirective('nonRepeatable', 9, 38, 9, 53),
+                $this->duplicateDirective('nonRepeatable', 10, 30, 10, 45),
+                $this->duplicateDirective('nonRepeatable', 11, 30, 11, 45),
+            ]
+        );
+    }
+
+    /** @see it('duplicate directives between SDL definitions and extensions') */
+    public function testDuplicateDirectivesBetweenSDLDefinitionsAndExtensions(): void
+    {
+        $this->expectSDLErrors(
+            '
+      directive @nonRepeatable on SCHEMA
+
+      schema @nonRepeatable { query: Dummy }
+      extend schema @nonRepeatable
+    ',
+            null,
+            [
+                $this->duplicateDirective('nonRepeatable', 4, 14, 5, 21),
+            ]
+        );
+
+        $this->expectSDLErrors(
+            '
+      directive @nonRepeatable on SCALAR
+
+      scalar TestScalar @nonRepeatable
+      extend scalar TestScalar @nonRepeatable
+      scalar TestScalar @nonRepeatable
+    ',
+            null,
+            [
+                $this->duplicateDirective('nonRepeatable', 4, 25, 5, 32),
+                $this->duplicateDirective('nonRepeatable', 4, 25, 6, 25),
+            ]
+        );
+
+        $this->expectSDLErrors(
+            '
+      directive @nonRepeatable on OBJECT
+
+      extend type TestObject @nonRepeatable
+      type TestObject @nonRepeatable
+      extend type TestObject @nonRepeatable
+    ',
+            null,
+            [
+                $this->duplicateDirective('nonRepeatable', 4, 30, 5, 23),
+                $this->duplicateDirective('nonRepeatable', 4, 30, 6, 30),
+            ]
+        );
+    }
 }
