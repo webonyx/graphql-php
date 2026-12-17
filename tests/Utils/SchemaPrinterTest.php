@@ -1050,6 +1050,28 @@ final class SchemaPrinterTest extends TestCase
         );
     }
 
+    public function testPreservesWhitespaceInMultiLineDescriptions(): void
+    {
+        $sdl = <<<'GRAPHQL'
+        type Query {
+          "first\nlast\n"
+          trailing: String
+
+          "\nfirst\nlast"
+          leading: String
+
+          "  first\n  last"
+          indented: String
+
+          "first\r\nlast"
+          windows: String
+        }
+
+        GRAPHQL;
+
+        self::assertPrintedSchemaEquals($sdl, BuildSchema::build($sdl));
+    }
+
     public function testPrintsMultiLineDescriptionWithUnicode(): void
     {
         $schema = $this->buildSingleFieldSchema([
