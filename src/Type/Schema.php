@@ -325,6 +325,23 @@ class Schema
         return null;
     }
 
+    /**
+     * Returns this schema's override of a built-in scalar, or the given scalar otherwise.
+     *
+     * @throws InvariantViolation
+     */
+    public function resolveScalar(ScalarType $scalar): ScalarType
+    {
+        if (! Type::isBuiltInScalarName($scalar->name)) {
+            return $scalar;
+        }
+
+        $schemaScalar = $this->getType($scalar->name);
+        assert($schemaScalar instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$scalar->name}\".");
+
+        return $schemaScalar;
+    }
+
     /** @throws InvariantViolation */
     public function hasType(string $name): bool
     {

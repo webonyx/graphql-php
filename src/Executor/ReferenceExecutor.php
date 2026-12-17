@@ -27,6 +27,7 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ResolveInfo;
+use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
 use GraphQL\Type\Schema;
@@ -909,11 +910,9 @@ class ReferenceExecutor implements ExecutorImplementation
 
         if ($returnType instanceof LeafType) {
             if (! isset($this->schemaLeafTypes[$returnType])) {
-                $schemaType = Type::isBuiltInScalar($returnType)
-                    ? $this->exeContext->schema->getType($returnType->name)
+                $this->schemaLeafTypes[$returnType] = $returnType instanceof ScalarType
+                    ? $this->exeContext->schema->resolveScalar($returnType)
                     : $returnType;
-                assert($schemaType instanceof LeafType, "Schema must provide a LeafType for built-in scalar \"{$returnType->name}\".");
-                $this->schemaLeafTypes[$returnType] = $schemaType;
             }
 
             return $this->completeLeafValue($this->schemaLeafTypes[$returnType], $result);
