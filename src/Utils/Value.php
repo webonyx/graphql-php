@@ -77,7 +77,9 @@ class Value
             $itemType = $type->getWrappedType();
             assert($itemType instanceof InputType, 'known through schema validation');
 
-            if (is_iterable($value)) {
+            // An array with string keys is an input object, so it is coerced as a list of one below.
+            $isInputObject = is_array($value) && is_string(array_key_first($value));
+            if (is_iterable($value) && ! $isInputObject) {
                 $errors = [];
                 $coercedValue = [];
                 foreach ($value as $index => $itemValue) {

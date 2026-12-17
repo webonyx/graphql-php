@@ -218,6 +218,25 @@ final class AstFromValueTest extends TestCase
         );
     }
 
+    public function testConvertsInputObjectListSingletons(): void
+    {
+        $inputObj = new InputObjectType([
+            'name' => 'MyInputObj',
+            'fields' => [
+                'foo' => Type::float(),
+            ],
+        ]);
+
+        self::assertEquals(
+            new ObjectValueNode([
+                'fields' => new NodeList([
+                    $this->objectField('foo', new IntValueNode(['value' => '3'])),
+                ]),
+            ]),
+            AST::astFromValue(['foo' => 3], Type::listOf($inputObj))
+        );
+    }
+
     /** @see it('converts input objects') */
     public function testConvertsInputObjects(): void
     {

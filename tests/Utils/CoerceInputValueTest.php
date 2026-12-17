@@ -693,8 +693,23 @@ final class CoerceInputValueTest extends TestCase
             ])
         );
 
+        $result = Value::coerceInputValue(['length' => 100500], $TestListOfObjects, null, null, PHP_INT_MAX);
+        $this->expectGraphQLValue($result, [['length' => 100500]]);
+
         $result = Value::coerceInputValue((object) ['length' => 100500], $TestListOfObjects, null, null, PHP_INT_MAX);
         $this->expectGraphQLValue($result, [['length' => 100500]]);
+    }
+
+    public function testReturnsAnErrorForAnAssociativeArrayAsAListOfScalars(): void
+    {
+        $result = Value::coerceInputValue(['length' => 100500], $this->testList, null, null, PHP_INT_MAX);
+        $this->expectGraphQLError($result, [
+            CoercionError::make(
+                'Int cannot represent non-integer value: {"length":100500}',
+                null,
+                ['length' => 100500],
+            ),
+        ]);
     }
 
     /** @see it('returns an error for a non-list invalid value', () => { */
