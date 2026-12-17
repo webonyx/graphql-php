@@ -289,4 +289,39 @@ GRAPHQL, SchemaPrinter::printType($enumType));
         self::expectExceptionObject(new SerializationError('Cannot serialize value as enum: "A", expected instance or valid value of GraphQL\\Tests\\Type\\PhpEnumType\\IntPhpEnum.'));
         $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
     }
+
+    public function testOmitsSuggestionsFromVariableValues(): void
+    {
+        $enumType = new PhpEnumType(PhpEnum::class);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'foo' => [
+                        'type' => Type::string(),
+                        'args' => [
+                            'bar' => [
+                                'type' => $enumType,
+                            ],
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $result = GraphQL::executeQuery(
+            $schema,
+            'query ($bar: PhpEnum) { foo(bar: $bar) }',
+            null,
+            null,
+            ['bar' => 'a'],
+            null,
+            null,
+            null,
+            ['hideSuggestions' => true],
+        );
+
+        self::assertCount(1, $result->errors);
+        self::assertSame('Variable "$bar" got invalid value "a"; Value "a" does not exist in "PhpEnum" enum.', $result->errors[0]->getMessage());
+    }
 }

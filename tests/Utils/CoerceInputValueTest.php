@@ -173,6 +173,24 @@ final class CoerceInputValueTest extends TestCase
         )]);
     }
 
+    public function testReturnsAnErrorForANonStringEnumValueWithoutSuggestions(): void
+    {
+        $flag = new EnumType([
+            'name' => 'Flag',
+            'values' => [
+                'TRUE' => 1,
+                'FALSE' => 0,
+            ],
+        ]);
+
+        $result = Value::coerceInputValue(true, $flag, null, null, PHP_INT_MAX, true);
+        $this->expectGraphQLError($result, [CoercionError::make(
+            'Enum "Flag" cannot represent non-string value: true.',
+            null,
+            true,
+        )]);
+    }
+
     /** @see it('returns an error for incorrect value type', () => { */
     public function testReturnsErrorForIncorrectValueType(): void
     {
