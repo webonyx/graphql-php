@@ -47,12 +47,12 @@ class NodeList implements \ArrayAccess, \IteratorAggregate, \Countable
     {
         $item = $this->nodes[$offset];
 
-        if (is_array($item)) {
-            // @phpstan-ignore-next-line not really possible to express the correctness of this in PHP
-            return $this->nodes[$offset] = AST::fromArray($item);
+        if ($item instanceof Node) {
+            return $item;
         }
 
-        return $item;
+        // @phpstan-ignore-next-line not really possible to express the correctness of this in PHP
+        return $this->nodes[$offset] = AST::fromArray($item);
     }
 
     /**
@@ -89,6 +89,7 @@ class NodeList implements \ArrayAccess, \IteratorAggregate, \Countable
         unset($this->nodes[$offset]);
     }
 
+    /** @return \Traversable<array-key, T> */
     public function getIterator(): \Traversable
     {
         foreach ($this->nodes as $key => $_) {

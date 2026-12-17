@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="8"
+    phpVersion="8.1"
+    findUnusedCode="false"
+>
+    <projectFiles>
+        <directory name="src"/>
+    </projectFiles>
+
+    <stubs>
+        <file name="psalm/amp-v2.php"/>
+    </stubs>
+</psalm>

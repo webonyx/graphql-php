@@ -258,16 +258,8 @@ class GraphQL
      */
     protected static function recordComplexity(array $complexityRules, int $complexity): void
     {
-        if ($complexityRules === []) {
-            return;
-        }
-
-        $record = \Closure::bind(static function (QueryComplexity $rule) use ($complexity): void {
-            $rule->queryComplexity = $complexity;
-        }, null, QueryComplexity::class);
-
         foreach ($complexityRules as $rule) {
-            $record($rule);
+            $rule->setQueryComplexity($complexity);
         }
     }
 

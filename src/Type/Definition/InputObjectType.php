@@ -4,6 +4,7 @@ namespace GraphQL\Type\Definition;
 
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
 use GraphQL\Language\AST\InputObjectTypeExtensionNode;
 use GraphQL\Utils\Utils;
@@ -21,6 +22,7 @@ use GraphQL\Utils\Utils;
  *   isOneOf?: bool|null,
  *   fields: iterable<FieldConfig>|callable(): iterable<FieldConfig>,
  *   parseValue?: ParseValueFn|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: InputObjectTypeDefinitionNode|null,
  *   extensionASTNodes?: array<InputObjectTypeExtensionNode>|null
  * }
@@ -53,7 +55,6 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
      * @phpstan-param InputObjectConfig $config
      *
      * @throws InvariantViolation
-     * @throws InvariantViolation
      */
     public function __construct(array $config)
     {
@@ -63,7 +64,7 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         // $this->fields is initialized lazily
         $this->parseValue = $config['parseValue'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
+        $this->extensionASTNodes = array_values($config['extensionASTNodes'] ?? []);
 
         $this->config = $config;
     }

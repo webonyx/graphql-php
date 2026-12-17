@@ -372,6 +372,12 @@ class Lexer
             }
 
             $value .= $this->readDigits();
+            [$char, $code] = $this->readChar();
+        }
+
+        // Numbers cannot be followed by . or NameStart
+        if ($code === self::TOKEN_DOT || ($code >= 65 && $code <= 90) || $code === 95 || ($code >= 97 && $code <= 122)) {
+            throw new SyntaxError($this->source, $this->position, 'Invalid number, expected digit but got: ' . Utils::printCharCode($code));
         }
 
         return new Token(

@@ -6,6 +6,86 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.53.1
+
+### Changed
+
+- Print source lines longer than 120 characters in chunks of 80 in `FormattedError::printError()`, up to the chunk after the error column https://github.com/webonyx/graphql-php/pull/2057
+
+## v15.53.0
+
+### Added
+
+- Applied directives on code-first schema elements through the `directives` config option, and on the schema through `SchemaConfig::setSchemaDirectives()` https://github.com/webonyx/graphql-php/pull/1857
+- `includeAppliedDirectives` option of `SchemaPrinter` to print applied directives https://github.com/webonyx/graphql-php/pull/1857
+
+## v15.52.16
+
+### Fixed
+
+- Accept `extensionASTNodes` with string keys on PHP < 8.1 https://github.com/webonyx/graphql-php/pull/2076
+
+## v15.52.15
+
+### Fixed
+
+- Fix PHPDoc of `PromiseAdapter::then()` that Psalm 5 rejects https://github.com/webonyx/graphql-php/pull/2074
+- Declare the element type of `NodeList::getIterator()` https://github.com/webonyx/graphql-php/pull/2074
+
+## v15.52.14
+
+### Fixed
+
+- Settle sibling field promises when a non-null field fails synchronously in `ReferenceExecutor::executeFields()` https://github.com/webonyx/graphql-php/pull/2070
+
+## v15.52.13
+
+### Fixed
+
+- Reject numbers followed by `.` or a name start character, such as `1.23.4` or `123abc` https://github.com/webonyx/graphql-php/pull/2072
+
+## v15.52.12
+
+### Fixed
+
+- Print the closing parenthesis of directive definitions with argument descriptions https://github.com/webonyx/graphql-php/pull/2067
+
+## v15.52.11
+
+### Fixed
+
+- Report field conflicts within inline fragments only once https://github.com/webonyx/graphql-php/pull/2066
+
+## v15.52.10
+
+### Fixed
+
+- Report duplicate input field names in nested input objects https://github.com/webonyx/graphql-php/pull/2065
+
+## v15.52.9
+
+### Fixed
+
+- Order `Executor` type aliases so Psalm resolves `ExecutionOptions` in `ImplementationFactory` https://github.com/webonyx/graphql-php/pull/2062
+
+## v15.52.8
+
+### Fixed
+
+- Reject non-empty list values when coercing input object types with `Expected type "<Type>" to be an object.` https://github.com/webonyx/graphql-php/pull/2061
+
+## v15.52.7
+
+### Fixed
+
+- Name the operation in `NoUndefinedVariables` errors when it has a name, and omit it when it has none https://github.com/webonyx/graphql-php/pull/2056
+
+## v15.52.6
+
+### Fixed
+
+- Stack overflow in execution, validation and `ResolveInfo` through deep chains of fragment spreads, fixed by counting the parser `recursionLimit` through fragment spreads. Documents nested deeper than 256 levels this way now fail to parse. Flush caches of parsed documents that may hold such chains. https://github.com/webonyx/graphql-php/security/advisories/GHSA-cm98-c8j7-cfgv
+
 ## v15.52.5
 
 ### Fixed

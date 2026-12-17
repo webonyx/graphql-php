@@ -112,4 +112,44 @@ final class UniqueInputFieldNamesTest extends ValidatorTestCase
             ]
         );
     }
+
+    /** @see it('nested duplicate input object fields') */
+    public function testNestedDuplicateInputObjectFields(): void
+    {
+        $this->expectFailsRule(
+            new UniqueInputFieldNames(),
+            '
+      {
+        field(arg: { f1: {f2: "value", f2: "value" }})
+      }
+        ',
+            [$this->duplicateField('f2', 3, 27, 3, 40)]
+        );
+    }
+
+    public function testDuplicateInputObjectFieldsAroundNestedObject(): void
+    {
+        $this->expectFailsRule(
+            new UniqueInputFieldNames(),
+            '
+      {
+        field(arg: { f1: "value", f2: { f1: "value" }, f1: "value" })
+      }
+        ',
+            [$this->duplicateField('f1', 3, 22, 3, 56)]
+        );
+    }
+
+    public function testDuplicateInputObjectFieldsInNestedList(): void
+    {
+        $this->expectFailsRule(
+            new UniqueInputFieldNames(),
+            '
+      {
+        field(arg: { f1: [{ f2: "value", f2: "value" }] })
+      }
+        ',
+            [$this->duplicateField('f2', 3, 29, 3, 42)]
+        );
+    }
 }

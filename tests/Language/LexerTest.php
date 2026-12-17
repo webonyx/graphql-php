@@ -698,6 +698,13 @@ line"', 'Unterminated string.', self::loc(1, 7)];
         yield ['-A', 'Invalid number, expected digit but got: "A"', self::loc(1, 2)];
         yield ['1.0e', 'Invalid number, expected digit but got: <EOF>', self::loc(1, 5)];
         yield ['1.0eA', 'Invalid number, expected digit but got: "A"', self::loc(1, 5)];
+        yield ['1.2e3e', 'Invalid number, expected digit but got: "e"', self::loc(1, 6)];
+        yield ['1.2e3.4', 'Invalid number, expected digit but got: "."', self::loc(1, 6)];
+        yield ['1.23.4', 'Invalid number, expected digit but got: "."', self::loc(1, 5)];
+        yield ['0xF1', 'Invalid number, expected digit but got: "x"', self::loc(1, 2)];
+        yield ['0b10', 'Invalid number, expected digit but got: "b"', self::loc(1, 2)];
+        yield ['123abc', 'Invalid number, expected digit but got: "a"', self::loc(1, 4)];
+        yield ['1_234', 'Invalid number, expected digit but got: "_"', self::loc(1, 2)];
     }
 
     /**
