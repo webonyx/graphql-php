@@ -8,6 +8,7 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use Tally\Attribute\Before;
+use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
 #[Warmup(1)]
@@ -50,6 +51,7 @@ class VariablesBench
         ];
     }
 
+    #[Expected(instructions: '9.056M', cycles: '9.861M', memory: '85.02KiB')]
     public function benchListVariables(): void
     {
         GraphQL::executeQuery(
