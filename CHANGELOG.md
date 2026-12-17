@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.1
+
+### Fixed
+
+- Report the whole field path of an input object cycle when a nullable field comes before the field that closes it https://github.com/webonyx/graphql-php/pull/2080
+
 ## v15.54.0
 
 ### Added
