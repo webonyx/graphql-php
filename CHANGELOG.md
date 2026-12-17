@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.3
+
+### Fixed
+
+- Report a non-repeatable directive used both on a type or the schema and on one of its extensions https://github.com/webonyx/graphql-php/pull/2081
+
 ## v15.54.2
 
 ### Fixed
