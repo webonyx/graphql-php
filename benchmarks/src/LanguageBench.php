@@ -34,6 +34,7 @@ class LanguageBench
         }
 
         $blockString = str_repeat("\n  é", 1000);
+        $escapedString = str_repeat('caf\u00e9 \uD83C\uDF7A \u{1F37A}\n', 200);
 
         $introspectionQuery = Introspection::getIntrospectionQuery();
         $this->query = new Source(<<<GRAPHQL
@@ -41,6 +42,7 @@ class LanguageBench
             query DeeplyIndented {
             {$deeplyIndentedFields}}
             query BlockString { f(a: """{$blockString}""") }
+            query EscapedString { f(a: "{$escapedString}") }
             GRAPHQL);
         $this->introspectionQuery = Parser::parse($introspectionQuery);
         $this->cachedIntrospectionQuery = AST::toArray($this->introspectionQuery);
