@@ -45,7 +45,7 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
 
     public ?InputObjectTypeDefinitionNode $astNode;
 
-    /** @var array<InputObjectTypeExtensionNode> */
+    /** @var list<InputObjectTypeExtensionNode> */
     public array $extensionASTNodes;
 
     /** @phpstan-var InputObjectConfig */

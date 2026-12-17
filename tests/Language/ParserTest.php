@@ -212,7 +212,7 @@ HEREDOC;
         ]);
 
         /** @var OperationDefinitionNode $operationDefinition */
-        $operationDefinition = $result->definitions[0];
+        $operationDefinition = $result->definitions->get(0);
         self::assertEquals($expected, $operationDefinition->selectionSet);
     }
 
