@@ -196,6 +196,26 @@ final class ScalarOverridesTest extends TestCase
         self::assertSame('abc-123', $data['identifier']);
     }
 
+    public function testTypesOverrideSerializesEveryListItem(): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'greetings' => [
+                        'type' => Type::listOf(Type::string()),
+                        'resolve' => static fn (): array => ['hello', 'world'],
+                    ],
+                ],
+            ]),
+            'types' => [self::createUppercaseString()],
+        ]);
+
+        $result = GraphQL::executeQuery($schema, '{ greetings }');
+
+        self::assertSame(['data' => ['greetings' => ['HELLO', 'WORLD']]], $result->toArray());
+    }
+
     public function testTypesOverrideWithVariableOfOverriddenBuiltInScalarType(): void
     {
         $customID = self::createCustomID(static fn ($value): string => (string) $value);

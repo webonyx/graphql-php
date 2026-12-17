@@ -64,7 +64,7 @@ class LargeResultBench
         $this->query = Parser::parse('{ products { id name description price stock active tags rating } }');
     }
 
-    #[Expected(instructions: '211.7M', cycles: '296.2M', memory: '612.8KiB')]
+    #[Expected(instructions: '200.2M', cycles: '273.6M', memory: '613.4KiB')]
     public function benchExecute(): void
     {
         GraphQL::executeQuery($this->schema, $this->query);

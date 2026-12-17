@@ -70,6 +70,9 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected \SplObjectStorage $fieldArgsCache;
 
+    /** @var \SplObjectStorage<LeafType, LeafType> */
+    protected \SplObjectStorage $schemaLeafTypes;
+
     protected FieldDefinition $schemaMetaFieldDef;
 
     protected FieldDefinition $typeMetaFieldDef;
@@ -85,6 +88,7 @@ class ReferenceExecutor implements ExecutorImplementation
         $this->exeContext = $context;
         $this->subFieldCache = new \SplObjectStorage();
         $this->fieldArgsCache = new \SplObjectStorage();
+        $this->schemaLeafTypes = new \SplObjectStorage();
     }
 
     /**
@@ -904,13 +908,15 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         if ($returnType instanceof LeafType) {
-            if (Type::isBuiltInScalar($returnType)) {
-                $schemaType = $this->exeContext->schema->getType($returnType->name);
+            if (! isset($this->schemaLeafTypes[$returnType])) {
+                $schemaType = Type::isBuiltInScalar($returnType)
+                    ? $this->exeContext->schema->getType($returnType->name)
+                    : $returnType;
                 assert($schemaType instanceof LeafType, "Schema must provide a LeafType for built-in scalar \"{$returnType->name}\".");
-                $returnType = $schemaType;
+                $this->schemaLeafTypes[$returnType] = $schemaType;
             }
 
-            return $this->completeLeafValue($returnType, $result);
+            return $this->completeLeafValue($this->schemaLeafTypes[$returnType], $result);
         }
 
         if ($returnType instanceof AbstractType) {
