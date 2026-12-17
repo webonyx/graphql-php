@@ -61,31 +61,6 @@ class StarWarsBench
         ');
     }
 
-    #[Expected(instructions: '2.879M', cycles: '3.616M', memory: '86.27KiB')]
-    public function benchVariables(): void
-    {
-        GraphQL::executeQuery(
-            $this->schema,
-            /** @lang GraphQL */
-            '
-            query Variables($episode: Episode, $id: String!) {
-              hero(episode: $episode) {
-                name
-              }
-              human(id: $id) {
-                name
-              }
-            }
-            ',
-            null,
-            null,
-            [
-                'episode' => 'EMPIRE',
-                'id' => '1000',
-            ]
-        );
-    }
-
     #[Expected(instructions: '38.98M', cycles: '53.08M', memory: '222.7KiB')]
     public function benchIntrospectionQuery(): void
     {

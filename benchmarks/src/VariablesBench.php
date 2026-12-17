@@ -3,12 +3,12 @@
 namespace GraphQL\Benchmarks;
 
 use GraphQL\GraphQL;
+use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use Tally\Attribute\Before;
-use Tally\Attribute\Expected;
 use Tally\Attribute\Warmup;
 
 #[Warmup(1)]
@@ -29,6 +29,10 @@ class VariablesBench
                 'values' => Type::listOf(Type::nonNull(Type::int())),
             ],
         ]);
+        $order = new EnumType([
+            'name' => 'Order',
+            'values' => ['ASC', 'DESC'],
+        ]);
         $this->schema = new Schema([
             'query' => new ObjectType([
                 'name' => 'Query',
@@ -36,6 +40,8 @@ class VariablesBench
                     'search' => [
                         'type' => Type::int(),
                         'args' => [
+                            'query' => Type::nonNull(Type::string()),
+                            'order' => $order,
                             'filters' => Type::listOf(Type::nonNull($filter)),
                         ],
                         'resolve' => static fn (): int => 0,
@@ -44,6 +50,8 @@ class VariablesBench
             ]),
         ]);
         $this->variables = [
+            'query' => 'foo',
+            'order' => 'DESC',
             'filters' => array_map(
                 static fn (int $i): array => ['field' => "field{$i}", 'values' => range($i, $i + 9)],
                 range(1, 100),
@@ -51,12 +59,11 @@ class VariablesBench
         ];
     }
 
-    #[Expected(instructions: '9.056M', cycles: '9.861M', memory: '85.02KiB')]
-    public function benchListVariables(): void
+    public function benchExecute(): void
     {
         GraphQL::executeQuery(
             $this->schema,
-            'query ($filters: [Filter!]) { search(filters: $filters) }',
+            'query ($query: String!, $order: Order, $filters: [Filter!]) { search(query: $query, order: $order, filters: $filters) }',
             null,
             null,
             $this->variables,
