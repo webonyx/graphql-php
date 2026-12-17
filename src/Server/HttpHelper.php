@@ -2,7 +2,14 @@
 
 namespace GraphQL\Server;
 
+use GraphQL\Error\SyntaxError;
 use GraphQL\Executor\ExecutionResult;
+use GraphQL\Server\Exception\CannotParseJsonBody;
+use GraphQL\Server\Exception\CannotReadBody;
+use GraphQL\Server\Exception\GetMethodSupportsOnlyQueryOperation;
+use GraphQL\Server\Exception\HttpMethodNotSupported;
+use GraphQL\Server\Exception\MissingContentTypeHeader;
+use GraphQL\Server\Exception\UnexpectedContentType;
 
 /**
  * @internal
@@ -82,13 +89,87 @@ final class HttpHelper
         return array_keys($rank);
     }
 
-    /** @param ExecutionResult|array<ExecutionResult> $result */
-    public function createResponse($result, string $mediaType): HttpResponse
+    public function notAcceptable(): HttpResponse
     {
-        $body = $result instanceof ExecutionResult
-            ? $result->toArray()
-            : array_map(static fn (ExecutionResult $operation) => $operation->toArray(), $result);
+        return new HttpResponse(
+            ['errors' => [['message' => 'No acceptable response media type.']]],
+            406,
+            self::JSON
+        );
+    }
 
-        return new HttpResponse($body, 200, $mediaType);
+    /**
+     * @param ExecutionResult|array<ExecutionResult> $result
+     * @param non-empty-list<string> $mediaTypes
+     */
+    public function createResponse($result, array $mediaTypes, bool $serverFailure = false): HttpResponse
+    {
+        if (is_array($result)) {
+            return new HttpResponse(array_map([$this, 'serializeResult'], $result), 200, self::JSON);
+        }
+
+        $body = $this->serializeResult($result);
+        $statusCode = $serverFailure
+            ? 500
+            : 200;
+        $headers = [];
+        if (! $serverFailure && ! array_key_exists('data', $body)) {
+            $statusCode = 422;
+            foreach ($result->errors as $error) {
+                $cause = $error->getPrevious();
+                if ($error instanceof SyntaxError || $cause instanceof CannotParseJsonBody) {
+                    $statusCode = 400;
+                    break;
+                }
+
+                if ($cause instanceof GetMethodSupportsOnlyQueryOperation) {
+                    $statusCode = 405;
+                    $headers['Allow'] = 'POST';
+                    break;
+                }
+
+                if ($cause instanceof HttpMethodNotSupported) {
+                    $statusCode = 405;
+                    $headers['Allow'] = 'GET, POST';
+                    break;
+                }
+
+                if ($cause instanceof MissingContentTypeHeader || $cause instanceof UnexpectedContentType) {
+                    $statusCode = 415;
+                    break;
+                }
+
+                if ($cause instanceof CannotReadBody) {
+                    $statusCode = 500;
+                    break;
+                }
+            }
+        }
+
+        // The specification recommends the GraphQL media type for request errors when the client accepts only JSON.
+        $mediaType = $statusCode >= 400 && $mediaTypes === [self::JSON]
+            ? self::GRAPHQL_JSON
+            : $mediaTypes[0];
+
+        return new HttpResponse($body, $statusCode, $mediaType, $headers);
+    }
+
+    /** @return array<mixed> */
+    private function serializeResult(ExecutionResult $result): array
+    {
+        $body = $result->toArray();
+        if ($result->executed || $result->data !== null) {
+            // A null execution result must not look like a pre-execution request error.
+            $body['data'] = $result->data === []
+                ? new \stdClass()
+                : $result->data;
+        }
+
+        // A custom handler can redact errors, but the result still needs an errors entry when execution raised errors or did not run.
+        if (! isset($body['errors']) && ($result->errors !== [] || $result->data === null)) {
+            $body['errors'] = [['message' => 'GraphQL request failed.']];
+        }
+
+        return $body;
     }
 }

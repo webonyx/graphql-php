@@ -2,6 +2,11 @@
 
 namespace GraphQL\Tests\Server;
 
+use GraphQL\Error\Error;
+use GraphQL\Error\InvariantViolation;
+use GraphQL\Executor\ExecutionResult;
+use GraphQL\Executor\Executor;
+use GraphQL\Executor\ExecutorImplementation;
 use GraphQL\Executor\Promise\Adapter\ReactPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Server\OperationParams;
@@ -89,6 +94,278 @@ final class HttpServerTest extends ServerTestCase
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertFalse($response->hasHeader('Vary'));
         self::assertSame('{"data":{"f1":"f1"}}', $response->getBody()->__toString());
+    }
+
+    /**
+     * @dataProvider provideRequestFailures
+     *
+     * @phpstan-param list<array<string, mixed>>|null $expectedErrors
+     */
+    public function testRequestFailureStatus(
+        Request $request,
+        int $statusCode,
+        ?string $allow,
+        ?ServerConfig $config = null,
+        ?array $expectedErrors = null,
+        string $mediaType = 'application/graphql-response+json'
+    ): void {
+        $server = new StandardServer(($config ?? ServerConfig::create())
+            ->setSchema($this->buildSchema())
+            ->setGraphQLOverHttp(true));
+        $response = $server->processPsrRequest($request, new Response(), Stream::create());
+
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame($statusCode, $response->getStatusCode());
+        self::assertSame("{$mediaType}; charset=utf-8", $response->getHeaderLine('Content-Type'));
+        self::assertSame($allow ?? '', $response->getHeaderLine('Allow'));
+        $body = json_decode($response->getBody()->__toString(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayNotHasKey('data', $body);
+        if ($expectedErrors === null) {
+            self::assertNotEmpty($body['errors']);
+        } else {
+            self::assertSame($expectedErrors, $body['errors']);
+        }
+    }
+
+    /**
+     * @throws InvariantViolation
+     *
+     * @phpstan-return \Generator<string, array{
+     *     Request,
+     *     int,
+     *     ?string,
+     *     3?: ServerConfig|null,
+     *     4?: list<array<string, mixed>>|null,
+     *     5?: string
+     * }>
+     */
+    public static function provideRequestFailures(): \Generator
+    {
+        $headers = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
+        yield 'document syntax' => [new Request('POST', '/graphql', $headers, '{"query":"{"}'), 400, null];
+        yield 'validation' => [new Request('POST', '/graphql', $headers, '{"query":"{ missing }"}'), 422, null];
+        yield 'validation respects a JSON preference when both types are accepted' => [
+            new Request('POST', '/graphql', ['Content-Type' => 'application/json', 'Accept' => 'application/json, application/graphql-response+json;q=0.5'], '{"query":"{ missing }"}'),
+            422,
+            null,
+            null,
+            null,
+            'application/json',
+        ];
+        yield 'operation selection' => [new Request('POST', '/graphql', $headers, '{"query":"query A {f1} query B {f1}"}'), 422, null];
+        yield 'variable coercion' => [new Request('POST', '/graphql', $headers, '{"query":"query($v:String!){fieldWithArg(arg:$v)}"}'), 422, null];
+        yield 'unsupported method' => [new Request('PUT', '/graphql', $headers, '{"query":"{f1}"}'), 405, 'GET, POST'];
+        yield 'unsupported method without content type' => [new Request('DELETE', '/graphql'), 405, 'GET, POST'];
+        yield 'unsupported method with malformed JSON' => [new Request('DELETE', '/graphql', $headers, '{'), 405, 'GET, POST'];
+        yield 'missing content type' => [new Request('POST', '/graphql', ['Accept' => 'application/json'], '{"query":"{f1}"}'), 415, null];
+        yield 'malformed JSON' => [new Request('POST', '/graphql', $headers, '{'), 400, null];
+        yield 'batching disabled' => [new Request('POST', '/graphql', $headers, '[{"query":"{f1}"}]'), 422, null];
+        yield 'context callback failure is masked' => [
+            new Request('POST', '/graphql', $headers, '{"query":"{f1}"}'),
+            500,
+            null,
+            ServerConfig::create()->setContext(static function (): void {
+                throw new Error('Context could not be created.');
+            }),
+            [['message' => 'Internal server error']],
+        ];
+        yield 'filtered malformed JSON errors' => [
+            new Request('POST', '/graphql', $headers, '{'),
+            400,
+            null,
+            ServerConfig::create()->setErrorsHandler(static fn () => []),
+            [['message' => 'GraphQL request failed.']],
+        ];
+        yield 'filtered validation errors' => [
+            new Request('POST', '/graphql', $headers, '{"query":"{ missing }"}'),
+            422,
+            null,
+            ServerConfig::create()->setErrorsHandler(static fn () => []),
+            [['message' => 'GraphQL request failed.']],
+        ];
+        $formattedError = ['message' => 'Custom request error.', 'extensions' => ['code' => 'BAD_REQUEST']];
+        yield 'formatted malformed JSON error' => [
+            new Request('POST', '/graphql', $headers, '{'),
+            400,
+            null,
+            ServerConfig::create()->setErrorFormatter(static fn () => $formattedError),
+            [$formattedError],
+        ];
+    }
+
+    public function testBatchRequiresAnAcceptableJsonResponseBeforeExecution(): void
+    {
+        $executions = 0;
+        $server = new StandardServer(ServerConfig::create()
+            ->setSchema($this->buildSchema())
+            ->setGraphQLOverHttp(true)
+            ->setQueryBatching(true)
+            ->setContext(static function () use (&$executions): void {
+                ++$executions;
+            }));
+        $response = $server->processPsrRequest(
+            new Request('POST', '/graphql', [
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json;q=0, */*',
+            ], '[{"query":"{f1}"}]'),
+            new Response(),
+            Stream::create()
+        );
+
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame(406, $response->getStatusCode());
+        self::assertSame(0, $executions);
+    }
+
+    public function testGetCannotExecuteAMutation(): void
+    {
+        $writes = 0;
+        $schema = new Schema([
+            'query' => new ObjectType(['name' => 'Query', 'fields' => ['value' => Type::string()]]),
+            'mutation' => new ObjectType([
+                'name' => 'Mutation',
+                'fields' => [
+                    'write' => [
+                        'type' => Type::int(),
+                        'resolve' => static function () use (&$writes): int {
+                            return ++$writes;
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+        $server = new StandardServer(ServerConfig::create()->setSchema($schema)->setGraphQLOverHttp(true));
+        $get = $server->processPsrRequest(
+            new Request('GET', '/graphql?query=mutation%7Bwrite%7D'),
+            new Response(),
+            Stream::create()
+        );
+        self::assertInstanceOf(Response::class, $get);
+        self::assertSame(405, $get->getStatusCode());
+        self::assertSame('POST', $get->getHeaderLine('Allow'));
+        self::assertSame(0, $writes);
+
+        $post = $server->processPsrRequest(
+            new Request('POST', '/graphql', ['Content-Type' => 'application/json'], '{"query":"mutation{write}"}'),
+            new Response(),
+            Stream::create()
+        );
+        self::assertInstanceOf(Response::class, $post);
+        self::assertSame(200, $post->getStatusCode());
+        self::assertSame('{"data":{"write":1}}', $post->getBody()->__toString());
+    }
+
+    /** @dataProvider provideErrorFiltering */
+    public function testNullExecutionDataIsNotARequestFailure(bool $filterErrors): void
+    {
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'required' => [
+                        'type' => Type::nonNull(Type::string()),
+                        'resolve' => static fn () => null,
+                    ],
+                ],
+            ]),
+        ]);
+        $config = ServerConfig::create()->setSchema($schema)->setGraphQLOverHttp(true);
+        if ($filterErrors) {
+            $config->setErrorsHandler(static fn () => []);
+        }
+
+        $response = (new StandardServer($config))->processPsrRequest(
+            new Request('POST', '/graphql', ['Content-Type' => 'application/json'], '{"query":"{ required }"}'),
+            new Response(),
+            Stream::create()
+        );
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame(200, $response->getStatusCode());
+        $body = json_decode($response->getBody()->__toString(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayHasKey('data', $body);
+        self::assertNull($body['data']);
+        self::assertSame(
+            $filterErrors ? 'GraphQL request failed.' : 'Internal server error',
+            $body['errors'][0]['message']
+        );
+    }
+
+    /** @return \Generator<string, array{bool}> */
+    public static function provideErrorFiltering(): \Generator
+    {
+        yield 'default masking' => [false];
+        yield 'custom filtering preserves a well-formed result' => [true];
+    }
+
+    /** @dataProvider provideCustomExecutorOutcomes */
+    public function testCustomExecutorOutcomeReachesHttpResponse(bool $reject, int $status, string $body): void
+    {
+        $adapter = new ReactPromiseAdapter();
+        $result = $reject
+            ? $adapter->createRejected(new \RuntimeException('Execution service unavailable.'))
+            : $adapter->createFulfilled(new ExecutionResult(null, [new Error('A field failed.')], [], true));
+        $previousFactory = Executor::getImplementationFactory();
+        Executor::setImplementationFactory(static fn () => new class($result) implements ExecutorImplementation {
+            private Promise $result;
+
+            public function __construct(Promise $result)
+            {
+                $this->result = $result;
+            }
+
+            public function doExecute(): Promise
+            {
+                return $this->result;
+            }
+        });
+
+        try {
+            $server = new StandardServer(ServerConfig::create()
+                ->setSchema($this->buildSchema())
+                ->setGraphQLOverHttp(true)
+                ->setPromiseAdapter($adapter));
+            $promise = $server->processPsrRequest(
+                new Request('GET', '/graphql?query=%7Bf1%7D'),
+                new Response(),
+                Stream::create()
+            );
+        } finally {
+            Executor::setImplementationFactory($previousFactory);
+        }
+
+        self::assertInstanceOf(Promise::class, $promise);
+        $response = null;
+        $promise->then(static function ($resolved) use (&$response): void {
+            $response = $resolved;
+        });
+
+        /** @var Response|null $response The promise callback sets this value. */
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame($body, $response->getBody()->__toString());
+    }
+
+    /** @return \Generator<string, array{bool, int, string}> */
+    public static function provideCustomExecutorOutcomes(): \Generator
+    {
+        yield 'null after execution' => [false, 200, '{"errors":[{"message":"A field failed."}],"data":null}'];
+        yield 'rejected execution promise' => [true, 500, '{"errors":[{"message":"Internal server error"}]}'];
+    }
+
+    public function testEmptyExecutionDataIsAnObject(): void
+    {
+        $server = new StandardServer(ServerConfig::create()
+            ->setSchema($this->buildSchema())
+            ->setGraphQLOverHttp(true));
+        $response = $server->processPsrRequest(
+            new Request('POST', '/graphql', ['Content-Type' => 'application/json'], '{"query":"{ f1 @skip(if: true) }"}'),
+            new Response(),
+            Stream::create()
+        );
+
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('{"data":{}}', $response->getBody()->__toString());
     }
 
     public function testNegotiationIsRetainedUntilAsyncExecutionCompletes(): void

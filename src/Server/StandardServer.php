@@ -2,9 +2,13 @@
 
 namespace GraphQL\Server;
 
+use GraphQL\Error\Error;
+use GraphQL\Error\FormattedError;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Promise\Promise;
+use GraphQL\Server\Exception\BatchedQueriesAreNotSupported;
+use GraphQL\Server\Exception\HttpMethodNotSupported;
 use GraphQL\Utils\Utils;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -82,7 +86,7 @@ class StandardServer
         if ($this->config->getGraphQLOverHttp()) {
             $response = $this->executeHttpRequest(
                 $_SERVER['HTTP_ACCEPT'] ?? '',
-                fn () => $this->executeRequest($parsedBody)
+                fn () => $parsedBody ?? $this->helper->parseHttpRequest()
             );
             if ($response instanceof Promise) {
                 $response->then(static function (HttpResponse $resolved): void {
@@ -124,6 +128,16 @@ class StandardServer
         }
 
         if (is_array($parsedBody)) {
+            if ($this->config->getGraphQLOverHttp()) {
+                if (! $this->config->getQueryBatching()) {
+                    throw new BatchedQueriesAreNotSupported('Batched queries are not supported by this server');
+                }
+
+                if ($parsedBody === []) {
+                    throw new RequestError('A batch must contain at least one operation');
+                }
+            }
+
             return $this->helper->executeBatch($this->config, $parsedBody);
         }
 
@@ -154,7 +168,7 @@ class StandardServer
         if ($this->config->getGraphQLOverHttp()) {
             $result = $this->executeHttpRequest(
                 $request->getHeaderLine('Accept'),
-                fn () => $this->executePsrRequest($request)
+                fn () => $this->parseHttpPsrRequest($request)
             );
 
             return $result instanceof Promise
@@ -181,34 +195,72 @@ class StandardServer
      */
     public function executePsrRequest(RequestInterface $request)
     {
-        $parsedBody = $this->helper->parsePsrRequest($request);
+        $parsedBody = $this->config->getGraphQLOverHttp()
+            ? $this->parseHttpPsrRequest($request)
+            : $this->helper->parsePsrRequest($request);
 
         return $this->executeRequest($parsedBody);
     }
 
     /**
-     * @param callable(): (ExecutionResult|array<ExecutionResult>|Promise) $execute
+     * @throws RequestError
      *
-     * @throws \Exception
+     * @return OperationParams|array<OperationParams>
+     */
+    protected function parseHttpPsrRequest(RequestInterface $request)
+    {
+        $method = $request->getMethod();
+        if ($method !== 'GET' && $method !== 'POST') {
+            throw new HttpMethodNotSupported("HTTP Method \"{$method}\" is not supported");
+        }
+
+        return $this->helper->parsePsrRequest($request);
+    }
+
+    /**
+     * @param callable(): (OperationParams|array<OperationParams>) $parse
      *
      * @return HttpResponse|Promise
      */
-    private function executeHttpRequest(string $accept, callable $execute)
+    protected function executeHttpRequest(string $accept, callable $parse)
     {
         $helper = new HttpHelper();
-        $mediaType = $helper->acceptableMediaTypes($accept)[0] ?? null;
-        if ($mediaType === null) {
-            return new HttpResponse(
-                ['errors' => [['message' => 'No acceptable response media type.']]],
-                406,
-                'application/json'
-            );
+        $mediaTypes = $helper->acceptableMediaTypes($accept);
+        if ($mediaTypes === []) {
+            return $helper->notAcceptable();
         }
 
-        $result = $execute();
+        $errorResponse = function (\Throwable $error) use ($helper, $mediaTypes): HttpResponse {
+            $serverFailure = ! $error instanceof RequestError;
+            if ($serverFailure) {
+                // A server-side failure can occur before GraphQL considers it a client-safe error.
+                $error = new \RuntimeException($error->getMessage(), 0, $error);
+            }
+
+            $result = new ExecutionResult(null, [Error::createLocatedError($error)]);
+            $result->setErrorFormatter(FormattedError::prepareFormatter($this->config->getErrorFormatter(), $this->config->getDebugFlag()));
+            $result->setErrorsHandler($this->config->getErrorsHandler());
+
+            return $helper->createResponse($result, $mediaTypes, $serverFailure);
+        };
+
+        try {
+            $parsedBody = $parse();
+            if (is_array($parsedBody)
+                && $parsedBody !== []
+                && $this->config->getQueryBatching()
+                && ! in_array(HttpHelper::JSON, $mediaTypes, true)
+            ) {
+                return $helper->notAcceptable();
+            }
+
+            $result = $this->executeRequest($parsedBody);
+        } catch (\Throwable $error) {
+            return $errorResponse($error);
+        }
 
         return $result instanceof Promise
-            ? $result->then(static fn ($resolved) => $helper->createResponse($resolved, $mediaType))
-            : $helper->createResponse($result, $mediaType);
+            ? $result->then(static fn ($resolved) => $helper->createResponse($resolved, $mediaTypes), $errorResponse)
+            : $helper->createResponse($result, $mediaTypes);
     }
 }
