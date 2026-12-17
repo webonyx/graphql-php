@@ -435,6 +435,20 @@ class AST
                 $coercedObj[$fieldName] = $fieldValue;
             }
 
+            if ($type->isOneOf()) {
+                // Variables are resolved at this point, so a field backed by a missing variable is not provided and a field backed by a null variable is null.
+                if (count($coercedObj) !== 1) {
+                    // Invalid: intentionally return no value.
+                    return $undefined;
+                }
+
+                $oneOfFieldName = array_key_first($coercedObj);
+                if ($coercedObj[$oneOfFieldName] === null) {
+                    // Invalid: intentionally return no value.
+                    return $undefined;
+                }
+            }
+
             return $type->parseValue($coercedObj);
         }
 
