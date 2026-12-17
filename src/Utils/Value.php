@@ -58,7 +58,7 @@ class Value
         }
 
         if ($schema !== null && $type instanceof ScalarType) {
-            $type = $schema->getScalarType($type);
+            $type = $schema->resolveScalar($type);
         }
 
         if ($type instanceof ScalarType || $type instanceof EnumType) {

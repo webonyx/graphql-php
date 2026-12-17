@@ -461,7 +461,7 @@ class AST
         assert($type instanceof ScalarType, 'only remaining option');
 
         if ($schema !== null) {
-            $type = $schema->getScalarType($type);
+            $type = $schema->resolveScalar($type);
         }
 
         // Scalars fulfill parsing a literal value via parseLiteral().

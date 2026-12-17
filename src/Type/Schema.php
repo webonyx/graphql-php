@@ -332,7 +332,7 @@ class Schema
      *
      * @throws InvariantViolation
      */
-    public function getScalarType(ScalarType $scalar): ScalarType
+    public function resolveScalar(ScalarType $scalar): ScalarType
     {
         if (! Type::isBuiltInScalarName($scalar->name)) {
             return $scalar;
