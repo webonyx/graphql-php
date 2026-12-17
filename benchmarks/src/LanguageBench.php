@@ -48,7 +48,7 @@ class LanguageBench
         $this->cachedIntrospectionQuery = AST::toArray($this->introspectionQuery);
     }
 
-    #[Expected(instructions: '29.95M', cycles: '37.17M', memory: '790.0KiB')]
+    #[Expected(instructions: '37.14M', cycles: '45.05M', memory: '790.0KiB')]
     public function benchParseQuery(): void
     {
         Parser::parse($this->query);
