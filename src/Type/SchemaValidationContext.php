@@ -183,6 +183,8 @@ class SchemaValidationContext
                         $this->getDirectiveArgTypeNode($directive, $argName)
                     );
                 }
+
+                $this->validateDefaultValue($arg, "@{$directive->name}({$argName}:)");
             }
         }
 
@@ -395,6 +397,7 @@ class SchemaValidationContext
                 }
 
                 $this->validateTypeIsSingleton($argType, $argPath);
+                $this->validateDefaultValue($arg, $argPath);
 
                 if (isset($arg->astNode->directives)) {
                     $this->validateDirectivesAtLocation($arg->astNode->directives, DirectiveLocation::ARGUMENT_DEFINITION);
@@ -840,6 +843,8 @@ class SchemaValidationContext
                 );
             }
 
+            $this->validateDefaultValue($field, "{$inputObj->name}.{$fieldName}");
+
             // Ensure valid directives
             if (isset($field->astNode, $field->astNode->directives)) {
                 $this->validateDirectivesAtLocation(
@@ -847,6 +852,16 @@ class SchemaValidationContext
                     DirectiveLocation::INPUT_FIELD_DEFINITION
                 );
             }
+        }
+    }
+
+    /** @param Argument|InputObjectField $inputValue */
+    protected function validateDefaultValue(object $inputValue, string $path): void
+    {
+        $defaultValueNode = $inputValue->astNode->defaultValue ?? null;
+        // ASTDefinitionBuilder leaves out default values that do not match their type.
+        if ($defaultValueNode !== null && ! $inputValue->defaultValueExists()) {
+            $this->reportError("{$path} has invalid default value.", $defaultValueNode);
         }
     }
 

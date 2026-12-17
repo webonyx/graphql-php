@@ -1056,6 +1056,29 @@ final class ValidationTest extends TestCaseBase
         $schema->assertValid();
     }
 
+    public function testRejectsAnInputObjectFieldWithInvalidDefaultValues(): void
+    {
+        $schema = BuildSchema::build('
+      type Query {
+        field(arg: SomeInputObject): Int
+      }
+
+      input SomeInputObject {
+        field: Int = 3.14
+      }
+        ');
+
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                [
+                    'message' => 'SomeInputObject.field has invalid default value.',
+                    'locations' => [['line' => 7, 'column' => 22]],
+                ],
+            ]
+        );
+    }
+
     /** @see it('rejects an Enum type without values') */
     public function testRejectsAnEnumTypeWithoutValues(): void
     {
@@ -1616,6 +1639,31 @@ final class ValidationTest extends TestCaseBase
         $this->expectException(InvariantViolation::class);
         $this->expectExceptionMessage('Required argument String.test(badArg:) cannot be deprecated.');
         $schema->assertValid();
+    }
+
+    public function testRejectsAnArgumentWithInvalidDefaultValues(): void
+    {
+        $schema = BuildSchema::build('
+      type Query {
+        field(arg: Int = 3.14): Int
+      }
+
+      directive @bad(arg: Int = 2.718) on FIELD
+        ');
+
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                [
+                    'message' => '@bad(arg:) has invalid default value.',
+                    'locations' => [['line' => 6, 'column' => 33]],
+                ],
+                [
+                    'message' => 'Query.field(arg:) has invalid default value.',
+                    'locations' => [['line' => 3, 'column' => 26]],
+                ],
+            ]
+        );
     }
 
     /** @see it('rejects a non-input type as a field arg with locations') */
