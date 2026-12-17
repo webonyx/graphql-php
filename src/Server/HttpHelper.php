@@ -4,12 +4,8 @@ namespace GraphQL\Server;
 
 use GraphQL\Error\SyntaxError;
 use GraphQL\Executor\ExecutionResult;
-use GraphQL\Server\Exception\CannotParseJsonBody;
 use GraphQL\Server\Exception\CannotReadBody;
 use GraphQL\Server\Exception\GetMethodSupportsOnlyQueryOperation;
-use GraphQL\Server\Exception\HttpMethodNotSupported;
-use GraphQL\Server\Exception\MissingContentTypeHeader;
-use GraphQL\Server\Exception\UnexpectedContentType;
 
 /**
  * @internal
@@ -117,7 +113,13 @@ final class HttpHelper
             $statusCode = 422;
             foreach ($result->errors as $error) {
                 $cause = $error->getPrevious();
-                if ($error instanceof SyntaxError || $cause instanceof CannotParseJsonBody) {
+                if ($cause instanceof HttpRequestError) {
+                    $statusCode = $cause->statusCode;
+                    $headers = $cause->headers;
+                    break;
+                }
+
+                if ($error instanceof SyntaxError) {
                     $statusCode = 400;
                     break;
                 }
@@ -125,17 +127,6 @@ final class HttpHelper
                 if ($cause instanceof GetMethodSupportsOnlyQueryOperation) {
                     $statusCode = 405;
                     $headers['Allow'] = 'POST';
-                    break;
-                }
-
-                if ($cause instanceof HttpMethodNotSupported) {
-                    $statusCode = 405;
-                    $headers['Allow'] = 'GET, POST';
-                    break;
-                }
-
-                if ($cause instanceof MissingContentTypeHeader || $cause instanceof UnexpectedContentType) {
-                    $statusCode = 415;
                     break;
                 }
 
