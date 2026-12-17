@@ -46,7 +46,7 @@ class KnownTypeNames extends ValidationRule
 
         // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
         $suggestableDefinedTypes = $context instanceof SDLValidationContext
-            ? array_keys($definedTypes)
+            ? array_map('strval', array_keys($definedTypes))
             : [];
 
         return [

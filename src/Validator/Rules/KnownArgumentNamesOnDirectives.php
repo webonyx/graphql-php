@@ -71,24 +71,25 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
             $directiveArgs[$directive->name] = $argNames;
         }
 
-        $unsuggestableDirectives = [];
+        $suggestableDirectiveArgs = $directiveArgs;
         foreach ($context->getDocument()->definitions as $def) {
             if ($def instanceof DirectiveDefinitionNode) {
+                $directiveName = $def->name->value;
                 $argNames = [];
                 foreach ($def->arguments as $arg) {
                     $argNames[$arg->name->value] = true;
                 }
 
-                $directiveArgs[$def->name->value] = $argNames;
+                $directiveArgs[$directiveName] = $argNames;
                 // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
-                if (! $context instanceof SDLValidationContext) {
-                    $unsuggestableDirectives[$def->name->value] = true;
-                }
+                $suggestableDirectiveArgs[$directiveName] = $context instanceof SDLValidationContext
+                    ? $argNames
+                    : [];
             }
         }
 
         return [
-            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $unsuggestableDirectives, $context): VisitorOperation {
+            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $suggestableDirectiveArgs, $context): VisitorOperation {
                 $directiveName = $directiveNode->name->value;
 
                 if (! isset($directiveArgs[$directiveName])) {
@@ -99,9 +100,8 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
                 foreach ($directiveNode->arguments as $argNode) {
                     $argName = $argNode->name->value;
                     if (! isset($knownArgs[$argName])) {
-                        $suggestions = isset($unsuggestableDirectives[$directiveName])
-                            ? []
-                            : Utils::suggestionList($argName, array_keys($knownArgs));
+                        $suggestableArgNames = array_map('strval', array_keys($suggestableDirectiveArgs[$directiveName]));
+                        $suggestions = Utils::suggestionList($argName, $suggestableArgNames);
                         $context->reportError(new Error(
                             static::unknownDirectiveArgMessage($argName, $directiveName, $suggestions),
                             [$argNode]
