@@ -1272,6 +1272,95 @@ final class IntrospectionTest extends TestCase
         self::assertEquals($expected, GraphQL::executeQuery($schema, $request)->toArray());
     }
 
+    public function testIdentifiesDeprecationsWithAnEmptyReason(): void
+    {
+        $schema = BuildSchema::build('
+          type Query {
+            field(arg: String @deprecated(reason: ""), other: String): String @deprecated(reason: "")
+            enum(input: Input): Enum
+          }
+
+          input Input {
+            inputField: String @deprecated(reason: "")
+          }
+
+          enum Enum {
+            VALUE @deprecated(reason: "")
+          }
+        ');
+        $request = '
+          {
+            query: __type(name: "Query") {
+              fields(includeDeprecated: true) {
+                name
+                isDeprecated
+                args(includeDeprecated: true) {
+                  name
+                  isDeprecated
+                }
+              }
+            }
+            input: __type(name: "Input") {
+              inputFields(includeDeprecated: true) {
+                name
+                isDeprecated
+              }
+            }
+            enum: __type(name: "Enum") {
+              enumValues(includeDeprecated: true) {
+                name
+                isDeprecated
+              }
+            }
+            withoutDeprecated: __type(name: "Query") {
+              fields {
+                name
+              }
+            }
+          }
+        ';
+
+        $expected = [
+            'data' => [
+                'query' => [
+                    'fields' => [
+                        [
+                            'name' => 'field',
+                            'isDeprecated' => true,
+                            'args' => [
+                                ['name' => 'arg', 'isDeprecated' => true],
+                                ['name' => 'other', 'isDeprecated' => false],
+                            ],
+                        ],
+                        [
+                            'name' => 'enum',
+                            'isDeprecated' => false,
+                            'args' => [
+                                ['name' => 'input', 'isDeprecated' => false],
+                            ],
+                        ],
+                    ],
+                ],
+                'input' => [
+                    'inputFields' => [
+                        ['name' => 'inputField', 'isDeprecated' => true],
+                    ],
+                ],
+                'enum' => [
+                    'enumValues' => [
+                        ['name' => 'VALUE', 'isDeprecated' => true],
+                    ],
+                ],
+                'withoutDeprecated' => [
+                    'fields' => [
+                        ['name' => 'enum'],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame($expected, GraphQL::executeQuery($schema, $request)->toArray());
+    }
+
     /** @see it('respects the includeDeprecated parameter for fields') */
     public function testRespectsTheIncludeDeprecatedParameterForFields(): void
     {
