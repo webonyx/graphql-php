@@ -75,4 +75,19 @@ final class NodeListTest extends TestCase
         self::assertSame($baz, $nodeList->get(1));
         self::assertFalse($nodeList->has(2));
     }
+
+    public function testUnsetIgnoresMissingOffsets(): void
+    {
+        $foo = new NameNode(['value' => 'foo']);
+        $bar = new NameNode(['value' => 'bar']);
+
+        $nodeList = new NodeList([$foo, $bar]);
+        $nodeList->unset(-1);
+        $nodeList->unset(-10);
+        $nodeList->unset(2);
+
+        self::assertCount(2, $nodeList);
+        self::assertSame($foo, $nodeList->get(0));
+        self::assertSame($bar, $nodeList->get(1));
+    }
 }

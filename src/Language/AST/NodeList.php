@@ -64,6 +64,10 @@ class NodeList implements \IteratorAggregate, \Countable
 
     public function unset(int $offset): void
     {
+        if (! $this->has($offset)) {
+            return;
+        }
+
         array_splice($this->nodes, $offset, 1);
     }
 
