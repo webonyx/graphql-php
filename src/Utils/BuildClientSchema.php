@@ -528,7 +528,6 @@ class BuildClientSchema
                 Parser::parseValue($inputValueIntrospection['defaultValue']),
                 $type
             );
-            // A default value that does not match the type has no value, so it is left out.
             if ($defaultValue !== Utils::undefined()) {
                 $inputValue['defaultValue'] = $defaultValue;
             }
