@@ -26,7 +26,8 @@ class ScalarLeafs extends ValidationRule
                             [$node->selectionSet]
                         ));
                     }
-                } elseif ($node->selectionSet === null) {
+                } elseif ($node->selectionSet === null || count($node->selectionSet->selections) === 0) {
+                    // The parser rejects empty selection sets, but programmatically edited ASTs may contain them.
                     $context->reportError(new Error(
                         static::requiredSubselectionMessage($node->name->value, $type->toString()),
                         [$node]

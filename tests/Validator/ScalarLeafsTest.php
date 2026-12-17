@@ -2,9 +2,18 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Error\FormattedError;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\NodeKind;
+use GraphQL\Language\AST\NodeList;
+use GraphQL\Language\Parser;
 use GraphQL\Language\SourceLocation;
+use GraphQL\Language\Visitor;
 use GraphQL\Tests\ErrorHelper;
+use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\ScalarLeafs;
+use GraphQL\Validator\Rules\ValidationRule;
 
 /**
  * @phpstan-import-type ErrorArray from ErrorHelper
@@ -153,5 +162,93 @@ final class ScalarLeafsTest extends ValidatorTestCase
         ',
             [$this->noScalarSubselection('doesKnowCommand', 'Boolean', 3, 61)]
         );
+    }
+
+    public function testObjectTypeWithEmptySelection(): void
+    {
+        $document = Parser::parse('
+      query directQueryOnObjectWithEmptySubFields {
+        human { name }
+      }
+        ');
+        self::emptySelectionSetOfField($document, 'human');
+
+        $this->expectFailsRuleOnDocument(
+            new ScalarLeafs(),
+            $document,
+            [$this->missingObjSubselection('human', 'Human', 3, 9)]
+        );
+    }
+
+    public function testInterfaceTypeWithEmptySelection(): void
+    {
+        $document = Parser::parse('
+      {
+        human { pets { name } }
+      }
+        ');
+        self::emptySelectionSetOfField($document, 'pets');
+
+        $this->expectFailsRuleOnDocument(
+            new ScalarLeafs(),
+            $document,
+            [$this->missingObjSubselection('pets', '[Pet]', 3, 17)]
+        );
+    }
+
+    public function testScalarSelectionWithEmptySelectionNotAllowedOnBoolean(): void
+    {
+        $document = Parser::parse('
+      {
+        dog { barks { sinceWhen } }
+      }
+        ');
+        self::emptySelectionSetOfField($document, 'barks');
+
+        $this->expectFailsRuleOnDocument(
+            new ScalarLeafs(),
+            $document,
+            [$this->noScalarSubselection('barks', 'Boolean', 3, 21)]
+        );
+    }
+
+    /**
+     * Empties the selection set of the first field with the given name.
+     *
+     * The parser rejects empty selection sets, so they can only occur in programmatically edited ASTs.
+     *
+     * @throws \Exception
+     */
+    private static function emptySelectionSetOfField(DocumentNode $document, string $fieldName): void
+    {
+        $emptied = false;
+        Visitor::visit($document, [
+            NodeKind::FIELD => static function (FieldNode $node) use ($fieldName, &$emptied): void {
+                if ($emptied || $node->name->value !== $fieldName) {
+                    return;
+                }
+
+                $emptied = true;
+                self::assertNotNull($node->selectionSet);
+                $node->selectionSet->selections = new NodeList([]);
+            },
+        ]);
+
+        self::assertTrue($emptied, "Field \"{$fieldName}\" not found");
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $expectedErrors
+     *
+     * @throws \Exception
+     * @throws \JsonException
+     * @throws \ReflectionException
+     */
+    private function expectFailsRuleOnDocument(ValidationRule $rule, DocumentNode $document, array $expectedErrors): void
+    {
+        $errors = DocumentValidator::validate(self::getTestSchema(), $document, [$rule]);
+
+        self::assertNotEmpty($errors, 'GraphQL should not validate');
+        self::assertEquals($expectedErrors, array_map([FormattedError::class, 'createFromException'], $errors));
     }
 }
