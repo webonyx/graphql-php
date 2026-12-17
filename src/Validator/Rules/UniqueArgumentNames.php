@@ -13,12 +13,16 @@ use GraphQL\Validator\SDLValidationContext;
 use GraphQL\Validator\ValidationContext;
 
 /**
+ * @phpstan-import-type NodeVisitor from Visitor
  * @phpstan-import-type VisitorArray from Visitor
  */
 class UniqueArgumentNames extends ValidationRule
 {
-    /** @var array<string, NameNode> */
+    /** @var array<string, list<NameNode>> */
     protected array $knownArgNames;
+
+    /** @var array<array<string, list<NameNode>>> */
+    protected array $knownArgNamesStack;
 
     public function getSDLVisitor(SDLValidationContext $context): array
     {
@@ -34,26 +38,45 @@ class UniqueArgumentNames extends ValidationRule
     public function getASTVisitor(ValidationContext $context): array
     {
         $this->knownArgNames = [];
+        $this->knownArgNamesStack = [];
 
         return [
-            NodeKind::FIELD => function (): void {
-                $this->knownArgNames = [];
-            },
-            NodeKind::DIRECTIVE => function (): void {
-                $this->knownArgNames = [];
-            },
-            NodeKind::ARGUMENT => function (ArgumentNode $node) use ($context): VisitorOperation {
-                $argName = $node->name->value;
-                if (isset($this->knownArgNames[$argName])) {
-                    $context->reportError(new Error(
-                        static::duplicateArgMessage($argName),
-                        [$this->knownArgNames[$argName], $node->name]
-                    ));
-                } else {
-                    $this->knownArgNames[$argName] = $node->name;
-                }
+            NodeKind::FIELD => $this->collectAndReportArgNames($context),
+            NodeKind::DIRECTIVE => $this->collectAndReportArgNames($context),
+            NodeKind::ARGUMENT => function (ArgumentNode $node): VisitorOperation {
+                $this->knownArgNames[$node->name->value][] = $node->name;
 
                 return Visitor::skipNode();
+            },
+        ];
+    }
+
+    /**
+     * Collects the arguments of a field or directive and reports each duplicated argument name once, with all of its occurrences.
+     *
+     * @phpstan-return array<string, NodeVisitor>
+     */
+    protected function collectAndReportArgNames(ValidationContext $context): array
+    {
+        return [
+            'enter' => function (): void {
+                $this->knownArgNamesStack[] = $this->knownArgNames;
+                $this->knownArgNames = [];
+            },
+            'leave' => function () use ($context): void {
+                foreach ($this->knownArgNames as $argName => $nameNodes) {
+                    if (count($nameNodes) > 1) {
+                        $context->reportError(new Error(
+                            static::duplicateArgMessage($argName),
+                            $nameNodes
+                        ));
+                    }
+                }
+
+                $knownArgNames = array_pop($this->knownArgNamesStack);
+                assert(is_array($knownArgNames), 'should not happen if the visitor works correctly');
+
+                $this->knownArgNames = $knownArgNames;
             },
         ];
     }

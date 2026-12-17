@@ -145,12 +145,21 @@ final class UniqueArgumentNamesTest extends ValidatorTestCase
         );
     }
 
-    /** @phpstan-return ErrorArray */
-    private function duplicateArg(string $argName, int $l1, int $c1, int $l2, int $c2): array
+    /**
+     * @param int ...$lineColumns line and column of each occurrence, in pairs
+     *
+     * @phpstan-return ErrorArray
+     */
+    private function duplicateArg(string $argName, int ...$lineColumns): array
     {
+        $locations = [];
+        for ($i = 0; $i < count($lineColumns); $i += 2) {
+            $locations[] = new SourceLocation($lineColumns[$i], $lineColumns[$i + 1]);
+        }
+
         return ErrorHelper::create(
             UniqueArgumentNames::duplicateArgMessage($argName),
-            [new SourceLocation($l1, $c1), new SourceLocation($l2, $c2)]
+            $locations
         );
     }
 
@@ -164,10 +173,7 @@ final class UniqueArgumentNamesTest extends ValidatorTestCase
         field(arg1: "value", arg1: "value", arg1: "value")
       }
         ',
-            [
-                $this->duplicateArg('arg1', 3, 15, 3, 30),
-                $this->duplicateArg('arg1', 3, 15, 3, 45),
-            ]
+            [$this->duplicateArg('arg1', 3, 15, 3, 30, 3, 45)]
         );
     }
 
@@ -195,9 +201,39 @@ final class UniqueArgumentNamesTest extends ValidatorTestCase
         field @directive(arg1: "value", arg1: "value", arg1: "value")
       }
         ',
+            [$this->duplicateArg('arg1', 3, 26, 3, 41, 3, 56)]
+        );
+    }
+
+    public function testManyDuplicateFieldArgumentsWithDifferentNames(): void
+    {
+        $this->expectFailsRule(
+            new UniqueArgumentNames(),
+            '
+      {
+        field(arg1: "value", arg2: "value", arg2: "value", arg1: "value", arg1: "value")
+      }
+        ',
             [
-                $this->duplicateArg('arg1', 3, 26, 3, 41),
-                $this->duplicateArg('arg1', 3, 26, 3, 56),
+                $this->duplicateArg('arg1', 3, 15, 3, 60, 3, 75),
+                $this->duplicateArg('arg2', 3, 30, 3, 45),
+            ]
+        );
+    }
+
+    public function testDuplicateArgumentsOnFieldAndItsDirectives(): void
+    {
+        $this->expectFailsRule(
+            new UniqueArgumentNames(),
+            '
+      {
+        field(arg1: "value", arg1: "value", arg1: "value") @directive(arg1: "value", arg1: "value", arg1: "value")
+      }
+        ',
+            [
+                // The directive is left before the field, so its error comes first.
+                $this->duplicateArg('arg1', 3, 71, 3, 86, 3, 101),
+                $this->duplicateArg('arg1', 3, 15, 3, 30, 3, 45),
             ]
         );
     }
