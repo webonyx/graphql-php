@@ -1614,7 +1614,7 @@ final class ValidationTest extends TestCaseBase
         ');
 
         $this->expectException(InvariantViolation::class);
-        $this->expectExceptionMessage('Required argument String.test(badArg:) cannot be deprecated.');
+        $this->expectExceptionMessage('Required argument Query.test(badArg:) cannot be deprecated.');
         $schema->assertValid();
     }
 
