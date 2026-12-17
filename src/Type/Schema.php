@@ -326,9 +326,7 @@ class Schema
     }
 
     /**
-     * Returns the scalar this schema uses in place of the given one.
-     *
-     * A schema may override a built-in scalar, every other scalar stands for itself.
+     * Returns this schema's override of a built-in scalar, or the given scalar otherwise.
      *
      * @throws InvariantViolation
      */
