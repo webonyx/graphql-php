@@ -74,10 +74,13 @@ values. Int can represent values between -(2^31) and 2^31 - 1. ';
     public function parseLiteral(Node $valueNode, ?array $variables = null): int
     {
         if ($valueNode instanceof IntValueNode) {
+            // A value beyond the range of PHP integers is clamped to it, which is out of range too
             $val = (int) $valueNode->value;
-            if ($valueNode->value === (string) $val && $val >= self::MIN_INT && $val <= self::MAX_INT) {
+            if ($val >= self::MIN_INT && $val <= self::MAX_INT) {
                 return $val;
             }
+
+            throw new Error("Int cannot represent non 32-bit signed integer value: {$valueNode->value}", $valueNode);
         }
 
         $notInt = Printer::doPrint($valueNode);

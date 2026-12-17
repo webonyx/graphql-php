@@ -329,7 +329,7 @@ final class ValuesOfCorrectTypeTest extends ValidatorTestCase
         }
         ',
             [
-                $this->badValueWithMessage('Int cannot represent non-integer value: 829384293849283498239482938', 4, 33),
+                $this->badValueWithMessage('Int cannot represent non 32-bit signed integer value: 829384293849283498239482938', 4, 33),
             ]
         );
 
