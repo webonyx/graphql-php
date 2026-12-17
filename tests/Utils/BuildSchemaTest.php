@@ -81,7 +81,7 @@ final class BuildSchemaTest extends TestCaseBase
         return Printer::doPrint(new DocumentNode([
             'definitions' => new NodeList([
                 $obj->astNode,
-                ...array_values($obj->extensionASTNodes),
+                ...$obj->extensionASTNodes,
             ]),
         ]));
     }

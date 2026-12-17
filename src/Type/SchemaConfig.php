@@ -93,7 +93,7 @@ class SchemaConfig
 
     public ?SchemaDefinitionNode $astNode = null;
 
-    /** @var array<SchemaExtensionNode> */
+    /** @var list<SchemaExtensionNode> */
     public array $extensionASTNodes = [];
 
     /**

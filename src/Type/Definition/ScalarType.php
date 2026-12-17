@@ -46,7 +46,7 @@ abstract class ScalarType extends Type implements OutputType, InputType, LeafTyp
 
     public ?string $specifiedByURL;
 
-    /** @var array<ScalarTypeExtensionNode> */
+    /** @var list<ScalarTypeExtensionNode> */
     public array $extensionASTNodes;
 
     /** @phpstan-var ScalarConfig */

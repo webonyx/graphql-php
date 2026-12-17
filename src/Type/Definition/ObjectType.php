@@ -69,7 +69,7 @@ class ObjectType extends Type implements OutputType, CompositeType, NullableType
 
     public ?ObjectTypeDefinitionNode $astNode;
 
-    /** @var array<ObjectTypeExtensionNode> */
+    /** @var list<ObjectTypeExtensionNode> */
     public array $extensionASTNodes;
 
     /**

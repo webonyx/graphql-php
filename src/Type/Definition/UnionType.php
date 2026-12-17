@@ -31,7 +31,7 @@ class UnionType extends Type implements AbstractType, OutputType, CompositeType,
 
     public ?UnionTypeDefinitionNode $astNode;
 
-    /** @var array<UnionTypeExtensionNode> */
+    /** @var list<UnionTypeExtensionNode> */
     public array $extensionASTNodes;
 
     /** @phpstan-var UnionConfig */

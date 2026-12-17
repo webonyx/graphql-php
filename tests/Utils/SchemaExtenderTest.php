@@ -676,7 +676,7 @@ GRAPHQL,
         self::assertNotNull($testDirective->astNode);
 
         $restoredExtensionAST = new DocumentNode([
-            'definitions' => new NodeList(array_values([
+            'definitions' => new NodeList([
                 $testInput->astNode,
                 $testEnum->astNode,
                 $testUnion->astNode,
@@ -689,7 +689,7 @@ GRAPHQL,
                 ...$someUnion->extensionASTNodes,
                 ...$someInput->extensionASTNodes,
                 ...$someInterface->extensionASTNodes,
-            ])),
+            ]),
         ]);
 
         self::assertSchemaEquals(

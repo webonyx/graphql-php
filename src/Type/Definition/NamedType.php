@@ -19,7 +19,7 @@ use GraphQL\Language\AST\TypeExtensionNode;
  * @property string $name
  * @property string|null $description
  * @property (Node&TypeDefinitionNode)|null $astNode
- * @property array<Node&TypeExtensionNode> $extensionASTNodes
+ * @property list<Node&TypeExtensionNode> $extensionASTNodes
  */
 interface NamedType
 {

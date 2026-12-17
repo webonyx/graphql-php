@@ -1787,9 +1787,9 @@ final class DefinitionTest extends TestCaseBase
 
     public function testAcceptsExtensionASTNodesWithStringKeys(): void
     {
-        $queryExtension = Parser::parse('extend type Query { b: Int }')->definitions[0];
+        $queryExtension = Parser::parse('extend type Query { b: Int }')->definitions->get(0);
         self::assertInstanceOf(ObjectTypeExtensionNode::class, $queryExtension);
-        $schemaExtension = Parser::parse('extend schema { query: Query }')->definitions[0];
+        $schemaExtension = Parser::parse('extend schema { query: Query }')->definitions->get(0);
         self::assertInstanceOf(SchemaExtensionNode::class, $schemaExtension);
 
         $query = new ObjectType([

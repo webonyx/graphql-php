@@ -425,12 +425,12 @@ final class KnownTypeNamesTest extends ValidatorTestCase
     public function testSuggestsNumericTypeNameOfDocumentBuiltInCode(): void
     {
         $document = Parser::parse('scalar A type Query { f: B }');
-        $scalar = $document->definitions[0];
+        $scalar = $document->definitions->get(0);
         self::assertInstanceOf(ScalarTypeDefinitionNode::class, $scalar);
         $scalar->name->value = '7';
-        $query = $document->definitions[1];
+        $query = $document->definitions->get(1);
         self::assertInstanceOf(ObjectTypeDefinitionNode::class, $query);
-        $fieldType = $query->fields[0]->type;
+        $fieldType = $query->fields->get(0)->type;
         self::assertInstanceOf(NamedTypeNode::class, $fieldType);
         $fieldType->name->value = '8';
 
