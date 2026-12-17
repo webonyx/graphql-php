@@ -922,6 +922,36 @@ final class ValidationTest extends TestCaseBase
         );
     }
 
+    public function testRejectsInputObjectsWithNonBreakableCircularReferenceAfterANullableField(): void
+    {
+        $schema = BuildSchema::build('
+      type Query {
+        field(arg: SomeInputObject): String
+      }
+      
+      input SomeInputObject {
+        startLoop: AnotherInputObject!
+      }
+      
+      input AnotherInputObject {
+        name: String
+        closeLoop: SomeInputObject!
+      }
+        ');
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                [
+                    'message' => 'Cannot reference Input Object "SomeInputObject" within itself through a series of non-null fields: "startLoop.closeLoop".',
+                    'locations' => [
+                        ['line' => 7, 'column' => 9],
+                        ['line' => 12, 'column' => 9],
+                    ],
+                ],
+            ]
+        );
+    }
+
     /** @see it('rejects Input Objects with multiple non-breakable circular reference') */
     public function testRejectsInputObjectsWithMultipleNonBreakableCircularReferences(): void
     {

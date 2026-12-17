@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.4
+
+### Fixed
+
+- Accept an input object given as an associative array for a list type as a list of one, in `Value::coerceInputValue()` and `AST::astFromValue()` https://github.com/webonyx/graphql-php/pull/2078
+- Keep the input path in errors for a non-list value coerced as a list of one https://github.com/webonyx/graphql-php/pull/2078
+
+## v15.54.3
+
+### Fixed
+
+- Report a non-repeatable directive used both on a type or the schema and on one of its extensions https://github.com/webonyx/graphql-php/pull/2081
+
+## v15.54.2
+
+### Fixed
+
+- Leave out default values in SDL and introspection results that do not match their type, instead of passing an internal placeholder object to resolvers, introspection and `SchemaPrinter` https://github.com/webonyx/graphql-php/pull/2079
+- Keep `deprecationReason` of input fields added through `extend input` in `SchemaExtender` https://github.com/webonyx/graphql-php/pull/2079
+
+## v15.54.1
+
+### Fixed
+
+- Report the whole field path of an input object cycle when a nullable field comes before the field that closes it https://github.com/webonyx/graphql-php/pull/2080
+
+## v15.54.0
+
+### Added
+
+- Support Unicode escape sequences in braces, e.g. `"\u{1F37A}"` https://github.com/webonyx/graphql-php/pull/2069
+
+### Fixed
+
+- Accept escaped control characters in strings https://github.com/webonyx/graphql-php/pull/2069
+- Reject invalid UTF-16 surrogate pairs in strings instead of replacing them with `?` https://github.com/webonyx/graphql-php/pull/2069
+
+## v15.53.3
+
+### Fixed
+
+- Reject variables with the runtime value `null` in non-null input object fields and list items https://github.com/webonyx/graphql-php/pull/2077
+
 ## v15.53.2
 
 ### Fixed

@@ -21,7 +21,11 @@ use GraphQL\Utils\Utils;
  *     public $name = 'Odd',
  *     public function serialize($value)
  *     {
- *         return $value % 2 === 1 ? $value : null;
+ *         if ($value % 2 !== 1) {
+ *             throw new InvariantViolation("Cannot serialize value as Odd: {$value}");
+ *         }
+ *
+ *         return $value;
  *     }
  * }
  *
