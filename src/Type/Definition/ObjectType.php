@@ -6,6 +6,7 @@ use GraphQL\Deferred;
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Executor\Executor;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\ObjectTypeDefinitionNode;
 use GraphQL\Language\AST\ObjectTypeExtensionNode;
 use GraphQL\Utils\Utils;
@@ -55,6 +56,7 @@ use GraphQL\Utils\Utils;
  *   fields: (callable(): iterable<mixed>)|iterable<mixed>,
  *   interfaces?: iterable<InterfaceTypeReference>|callable(): iterable<InterfaceTypeReference>,
  *   isTypeOf?: (callable(mixed $objectValue, mixed $context, ResolveInfo $resolveInfo): (bool|Deferred|null))|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: ObjectTypeDefinitionNode|null,
  *   extensionASTNodes?: array<ObjectTypeExtensionNode>|null
  * }
@@ -99,7 +101,7 @@ class ObjectType extends Type implements OutputType, CompositeType, NullableType
         $this->resolveFieldFn = $config['resolveField'] ?? null;
         $this->argsMapper = $config['argsMapper'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
+        $this->extensionASTNodes = array_values($config['extensionASTNodes'] ?? []);
 
         $this->config = $config;
     }

@@ -2,6 +2,7 @@
 
 namespace GraphQL\Type\Definition;
 
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\EnumValueDefinitionNode;
 
 /**
@@ -10,6 +11,7 @@ use GraphQL\Language\AST\EnumValueDefinitionNode;
  *   value?: mixed,
  *   deprecationReason?: string|null,
  *   description?: string|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: EnumValueDefinitionNode|null
  * }
  */

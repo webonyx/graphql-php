@@ -5,6 +5,7 @@ namespace GraphQL\Type\Definition;
 use GraphQL\Error\Error;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\SerializationError;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\EnumTypeDefinitionNode;
 use GraphQL\Language\AST\EnumTypeExtensionNode;
 use GraphQL\Language\AST\EnumValueDefinitionNode;
@@ -22,6 +23,7 @@ use GraphQL\Utils\Utils;
  *   value?: mixed,
  *   deprecationReason?: string|null,
  *   description?: string|null,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: EnumValueDefinitionNode|null
  * }
  * @phpstan-type EnumValues iterable<string, PartialEnumValueConfig>|iterable<string, mixed>|iterable<int, string>
@@ -29,6 +31,7 @@ use GraphQL\Utils\Utils;
  *   name?: string|null,
  *   description?: string|null,
  *   values: EnumValues|callable(): EnumValues,
+ *   directives?: array<DirectiveNode>|null,
  *   astNode?: EnumTypeDefinitionNode|null,
  *   extensionASTNodes?: array<EnumTypeExtensionNode>|null
  * }
@@ -72,7 +75,7 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
         $this->name = $config['name'] ?? $this->inferName();
         $this->description = $config['description'] ?? null;
         $this->astNode = $config['astNode'] ?? null;
-        $this->extensionASTNodes = $config['extensionASTNodes'] ?? [];
+        $this->extensionASTNodes = array_values($config['extensionASTNodes'] ?? []);
 
         $this->config = $config;
     }

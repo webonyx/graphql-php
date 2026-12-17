@@ -2,7 +2,12 @@
 
 namespace GraphQL\Tests\Validator;
 
+use GraphQL\Language\AST\NamedTypeNode;
+use GraphQL\Language\AST\ObjectTypeDefinitionNode;
+use GraphQL\Language\AST\ScalarTypeDefinitionNode;
+use GraphQL\Language\Parser;
 use GraphQL\Utils\BuildSchema;
+use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\KnownTypeNames;
 
 final class KnownTypeNamesTest extends ValidatorTestCase
@@ -415,5 +420,23 @@ final class KnownTypeNamesTest extends ValidatorTestCase
                 ],
             ]
         );
+    }
+
+    public function testSuggestsNumericTypeNameOfDocumentBuiltInCode(): void
+    {
+        $document = Parser::parse('scalar A type Query { f: B }');
+        $scalar = $document->definitions[0];
+        self::assertInstanceOf(ScalarTypeDefinitionNode::class, $scalar);
+        $scalar->name->value = '7';
+        $query = $document->definitions[1];
+        self::assertInstanceOf(ObjectTypeDefinitionNode::class, $query);
+        $fieldType = $query->fields[0]->type;
+        self::assertInstanceOf(NamedTypeNode::class, $fieldType);
+        $fieldType->name->value = '8';
+
+        $errors = DocumentValidator::validateSDL($document, null, [new KnownTypeNames()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame('Unknown type "8". Did you mean "7"?', $errors[0]->getMessage());
     }
 }

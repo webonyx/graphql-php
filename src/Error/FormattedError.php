@@ -78,8 +78,14 @@ class FormattedError
         $nextLineNum = (string) ($contextLine + 1);
         $padLen = strlen($nextLineNum);
 
-        $previousLineText = $line >= 2 ? self::lineText($source, $line - 1) : null;
         $lineText = self::lineText($source, $line) ?? '';
+
+        // Special case for minified documents
+        if (mb_strlen($lineText, 'UTF-8') > 120) {
+            return static::highlightSubLines($source->name, $contextLine, $contextColumn, $lineText);
+        }
+
+        $previousLineText = $line >= 2 ? self::lineText($source, $line - 1) : null;
         $nextLineText = self::lineText($source, $line + 1);
 
         $outputLines = [
@@ -91,6 +97,37 @@ class FormattedError
         ];
 
         return implode("\n", array_filter($outputLines));
+    }
+
+    /**
+     * Print a line longer than 120 characters in chunks of 80, up to the one after the chunk with the column.
+     *
+     * @see https://github.com/graphql/graphql-js/blob/v17.1.0/src/language/printLocation.ts#L62-L88
+     */
+    protected static function highlightSubLines(string $sourceName, int $contextLine, int $contextColumn, string $lineText): string
+    {
+        $subLines = mb_str_split($lineText, 80, 'UTF-8');
+
+        // At the end of the line, point just after the last character, even in a full chunk.
+        $subLineIndex = min(intdiv($contextColumn - 1, 80), count($subLines) - 1);
+        $subLineColumn = $contextColumn - $subLineIndex * 80;
+
+        $lineNum = (string) $contextLine;
+        $subLinePrefix = static::spaces(strlen($lineNum)) . ': ';
+
+        $outputLines = ["{$sourceName} ({$contextLine}:{$contextColumn})"];
+        foreach (array_slice($subLines, 0, $subLineIndex + 1) as $i => $subLine) {
+            $prefix = $i === 0
+                ? "{$lineNum}: "
+                : $subLinePrefix;
+            $outputLines[] = $prefix . $subLine;
+        }
+        $outputLines[] = static::spaces(strlen($subLinePrefix) + $subLineColumn - 1) . '^';
+        if (isset($subLines[$subLineIndex + 1])) {
+            $outputLines[] = $subLinePrefix . $subLines[$subLineIndex + 1];
+        }
+
+        return implode("\n", $outputLines);
     }
 
     protected static function lineText(Source $source, int $line): ?string

@@ -36,17 +36,17 @@ class KnownTypeNames extends ValidationRule
     /** @phpstan-return VisitorArray */
     public function getASTVisitor(ValidationContext $context): array
     {
-        /** @var array<int, string> $definedTypes */
+        /** @var array<string, true> $definedTypes */
         $definedTypes = [];
         foreach ($context->getDocument()->definitions as $def) {
             if ($def instanceof TypeDefinitionNode) {
-                $definedTypes[] = $def->getName()->value;
+                $definedTypes[$def->getName()->value] = true;
             }
         }
 
         // Suggesting names an executable document defines would let a request choose the cost of suggestionList()
         $suggestableDefinedTypes = $context instanceof SDLValidationContext
-            ? $definedTypes
+            ? array_map('strval', array_keys($definedTypes))
             : [];
 
         return [
@@ -54,7 +54,7 @@ class KnownTypeNames extends ValidationRule
                 $typeName = $node->name->value;
                 $schema = $context->getSchema();
 
-                if (in_array($typeName, $definedTypes, true)) {
+                if (isset($definedTypes[$typeName])) {
                     return;
                 }
 

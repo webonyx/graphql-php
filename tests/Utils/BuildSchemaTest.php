@@ -24,6 +24,7 @@ use GraphQL\Language\AST\UnionTypeDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Printer;
 use GraphQL\Tests\TestCaseBase;
+use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\EnumType;
@@ -638,6 +639,40 @@ final class BuildSchemaTest extends TestCaseBase
             
             GRAPHQL;
         self::assertCycle($sdl);
+    }
+
+    public function testOmitsDefaultValuesThatDoNotMatchTheType(): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            enum Status {
+              ACTIVE
+            }
+
+            input Filter {
+              status: Status = "ACTIVE"
+            }
+
+            type Query {
+              users(status: Status = "ACTIVE", limit: Int! = null, filter: Filter): String
+            }
+
+            GRAPHQL);
+
+        $query = $schema->getQueryType();
+        self::assertInstanceOf(ObjectType::class, $query);
+        $users = $query->getField('users');
+
+        $status = $users->getArg('status');
+        self::assertInstanceOf(Argument::class, $status);
+        self::assertFalse($status->defaultValueExists());
+
+        $limit = $users->getArg('limit');
+        self::assertInstanceOf(Argument::class, $limit);
+        self::assertFalse($limit->defaultValueExists());
+
+        $filter = $schema->getType('Filter');
+        self::assertInstanceOf(InputObjectType::class, $filter);
+        self::assertFalse($filter->getField('status')->defaultValueExists());
     }
 
     /** @see it('Simple type with mutation') */

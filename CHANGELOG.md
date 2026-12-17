@@ -6,6 +6,67 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0), 
 
 You can find and compare releases at the [GitHub release page](https://github.com/webonyx/graphql-php/releases).
 
+## v15.54.3
+
+### Fixed
+
+- Report a non-repeatable directive used both on a type or the schema and on one of its extensions https://github.com/webonyx/graphql-php/pull/2081
+
+## v15.54.2
+
+### Fixed
+
+- Leave out default values in SDL and introspection results that do not match their type, instead of passing an internal placeholder object to resolvers, introspection and `SchemaPrinter` https://github.com/webonyx/graphql-php/pull/2079
+- Keep `deprecationReason` of input fields added through `extend input` in `SchemaExtender` https://github.com/webonyx/graphql-php/pull/2079
+
+## v15.54.1
+
+### Fixed
+
+- Report the whole field path of an input object cycle when a nullable field comes before the field that closes it https://github.com/webonyx/graphql-php/pull/2080
+
+## v15.54.0
+
+### Added
+
+- Support Unicode escape sequences in braces, e.g. `"\u{1F37A}"` https://github.com/webonyx/graphql-php/pull/2069
+
+### Fixed
+
+- Accept escaped control characters in strings https://github.com/webonyx/graphql-php/pull/2069
+- Reject invalid UTF-16 surrogate pairs in strings instead of replacing them with `?` https://github.com/webonyx/graphql-php/pull/2069
+
+## v15.53.3
+
+### Fixed
+
+- Reject variables with the runtime value `null` in non-null input object fields and list items https://github.com/webonyx/graphql-php/pull/2077
+
+## v15.53.2
+
+### Fixed
+
+- Denial of Service via quadratic validation time from repeated directive locations, directive arguments and type definitions in `KnownDirectives`, `KnownArgumentNamesOnDirectives` and `KnownTypeNames`, fixed by looking up request-defined names in sets https://github.com/webonyx/graphql-php/security/advisories/GHSA-xvw9-jpc5-m6cj
+
+## v15.53.1
+
+### Changed
+
+- Print source lines longer than 120 characters in chunks of 80 in `FormattedError::printError()`, up to the chunk after the error column https://github.com/webonyx/graphql-php/pull/2057
+
+## v15.53.0
+
+### Added
+
+- Applied directives on code-first schema elements through the `directives` config option, and on the schema through `SchemaConfig::setSchemaDirectives()` https://github.com/webonyx/graphql-php/pull/1857
+- `includeAppliedDirectives` option of `SchemaPrinter` to print applied directives https://github.com/webonyx/graphql-php/pull/1857
+
+## v15.52.16
+
+### Fixed
+
+- Accept `extensionASTNodes` with string keys on PHP < 8.1 https://github.com/webonyx/graphql-php/pull/2076
+
 ## v15.52.15
 
 ### Fixed

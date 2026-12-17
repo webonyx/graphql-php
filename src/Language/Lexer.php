@@ -45,6 +45,8 @@ class Lexer
     /** Ignored single-byte characters that never start or end a line, so runs of them can be skipped in bulk. */
     protected const HORIZONTAL_WHITESPACE_BYTES = "\t ,";
 
+    protected const HEX_DIGITS = '0123456789abcdefABCDEF';
+
     public Source $source;
 
     /** @phpstan-var ParserOptions */
@@ -515,31 +517,7 @@ class Lexer
                     $value .= "\t";
                     break;
                 case 117:
-                    $position = $this->position;
-                    [$hex] = $this->readChars(4);
-                    if (preg_match('/[0-9a-fA-F]{4}/', $hex) !== 1) {
-                        throw new SyntaxError($this->source, $position - 1, "Invalid character escape sequence: \\u{$hex}");
-                    }
-
-                    $code = hexdec($hex);
-                    assert(is_int($code), 'Since only a single char is read');
-
-                    // UTF-16 surrogate pair detection and handling.
-                    $highOrderByte = $code >> 8;
-                    if ($highOrderByte >= 0xD8 && $highOrderByte <= 0xDF) {
-                        [$utf16Continuation] = $this->readChars(6);
-                        if (preg_match('/^\\\u[0-9a-fA-F]{4}$/', $utf16Continuation) !== 1) {
-                            throw new SyntaxError($this->source, $this->position - 5, 'Invalid UTF-16 trailing surrogate: ' . $utf16Continuation);
-                        }
-
-                        $surrogatePairHex = $hex . substr($utf16Continuation, 2, 4);
-                        $value .= mb_convert_encoding(pack('H*', $surrogatePairHex), 'UTF-8', 'UTF-16');
-                        break;
-                    }
-
-                    $this->assertValidStringCharacterCode($code, $position - 2);
-
-                    $value .= Utils::chr($code);
+                    $value .= $this->readEscapedUnicode();
                     break;
                 default:
                     $chr = Utils::chr($code);
@@ -548,6 +526,87 @@ class Lexer
         }
 
         throw new SyntaxError($this->source, $this->position, 'Unterminated string.');
+    }
+
+    /**
+     * Reads the rest of a Unicode escape sequence after `\u`.
+     *
+     * @throws SyntaxError
+     */
+    protected function readEscapedUnicode(): string
+    {
+        $start = $this->position - 1;
+        $body = $this->source->body;
+
+        if (($body[$this->byteStreamPosition] ?? null) === '{') {
+            return $this->readEscapedUnicodeVariableWidth($start);
+        }
+
+        $code = $this->read16BitHexCode($this->byteStreamPosition);
+        if ($code === null) {
+            [$hex] = $this->readChars(4);
+            throw new SyntaxError($this->source, $start, "Invalid character escape sequence: \\u{$hex}");
+        }
+
+        $this->moveStringCursor(4, 4);
+
+        if ($code < 0xD800 || $code > 0xDFFF) {
+            return mb_chr($code, 'UTF-8');
+        }
+
+        // Supplementary characters can be written as a UTF-16 surrogate pair, like in JSON.
+        if ($code > 0xDBFF) {
+            $hex = substr($body, $this->byteStreamPosition - 4, 4);
+            throw new SyntaxError($this->source, $start, "Invalid character escape sequence: \\u{$hex}");
+        }
+
+        $trailingCode = substr($body, $this->byteStreamPosition, 2) === '\\u'
+            ? $this->read16BitHexCode($this->byteStreamPosition + 2)
+            : null;
+        if ($trailingCode === null || $trailingCode < 0xDC00 || $trailingCode > 0xDFFF) {
+            [$utf16Continuation] = $this->readChars(6);
+            throw new SyntaxError($this->source, $this->position - 5, "Invalid UTF-16 trailing surrogate: {$utf16Continuation}");
+        }
+
+        $this->moveStringCursor(6, 6);
+
+        return mb_chr(0x10000 + (($code - 0xD800) << 10) + ($trailingCode - 0xDC00), 'UTF-8');
+    }
+
+    protected function read16BitHexCode(int $byteStreamPosition): ?int
+    {
+        if (strspn($this->source->body, self::HEX_DIGITS, $byteStreamPosition, 4) !== 4) {
+            return null;
+        }
+
+        return (int) hexdec(substr($this->source->body, $byteStreamPosition, 4));
+    }
+
+    /**
+     * Reads the rest of a Unicode escape sequence in braces, such as `\u{1F37A}`.
+     *
+     * @throws SyntaxError
+     */
+    protected function readEscapedUnicodeVariableWidth(int $start): string
+    {
+        $hexStart = $this->byteStreamPosition + 1;
+        // graphql-js does not accept more than 8 digits either.
+        $hexLength = strspn($this->source->body, self::HEX_DIGITS, $hexStart, 8);
+        $hex = substr($this->source->body, $hexStart, $hexLength);
+        [$closingBrace] = $this->readChar(false, $hexStart + $hexLength);
+
+        if ($hexLength > 0 && $closingBrace === '}') {
+            $code = hexdec($hex);
+            $isSurrogate = $code >= 0xD800 && $code <= 0xDFFF;
+
+            if (is_int($code) && $code <= 0x10FFFF && ! $isSurrogate) {
+                $this->moveStringCursor($hexLength + 2, $hexLength + 2);
+
+                return mb_chr($code, 'UTF-8');
+            }
+        }
+
+        throw new SyntaxError($this->source, $start, "Invalid character escape sequence: \\u{{$hex}{$closingBrace}");
     }
 
     /**

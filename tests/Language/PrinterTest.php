@@ -5,6 +5,7 @@ namespace GraphQL\Tests\Language;
 use GraphQL\Language\AST\FieldNode;
 use GraphQL\Language\AST\NameNode;
 use GraphQL\Language\AST\NodeList;
+use GraphQL\Language\AST\StringValueNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Printer;
 use GraphQL\Tests\TestCaseBase;
@@ -290,6 +291,17 @@ GRAPHQL, Printer::doPrint($ast));
     {
         self::assertASTMatches('3', AST::astFromValue(3, Type::int()));
         self::assertASTMatches('3.14', AST::astFromValue(3.14, Type::float()));
+    }
+
+    public function testPrintsControlCharactersThatCanBeParsedAgain(): void
+    {
+        $value = "bell \x07, escape \x1B";
+        $printed = Printer::doPrint(new StringValueNode(['value' => $value]));
+        self::assertSame('"bell \u0007, escape \u001b"', $printed);
+
+        $parsed = Parser::valueLiteral($printed);
+        self::assertInstanceOf(StringValueNode::class, $parsed);
+        self::assertSame($value, $parsed->value);
     }
 
     public function testDoNotEscapeForwardSlash(): void
