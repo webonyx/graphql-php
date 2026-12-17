@@ -1039,12 +1039,20 @@ class ReferenceExecutor implements ExecutorImplementation
     protected function completeLeafValue(LeafType $returnType, $result)
     {
         try {
-            return $returnType->serialize($result);
+            $serialized = $returnType->serialize($result);
         } catch (\Throwable $error) {
             $safeReturnType = Utils::printSafe($returnType);
             $safeResult = Utils::printSafe($result);
             throw new InvariantViolation("Expected a value of type {$safeReturnType} but received: {$safeResult}. {$error->getMessage()}", 0, $error);
         }
+
+        if ($serialized === null) {
+            $safeReturnType = Utils::printSafe($returnType);
+            $safeResult = Utils::printSafe($result);
+            throw new InvariantViolation("Expected `{$safeReturnType}.serialize({$safeResult})` to return non-nullable value, returned: null");
+        }
+
+        return $serialized;
     }
 
     /**
