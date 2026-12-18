@@ -86,7 +86,7 @@ class QueryValidationContext implements ValidationContext
         $this->ast = $ast;
         $this->typeInfo = $typeInfo;
         $this->maxErrors = $options['maxErrors'] ?? DocumentValidator::DEFAULT_MAX_ERRORS;
-        $this->hideSuggestions = $options['hideSuggestions'] ?? false;
+        $this->hideSuggestions = $options['hideSuggestions'] ?? DocumentValidator::DEFAULT_HIDE_SUGGESTIONS;
         $this->remainingFragmentWork = $options['maxFragmentWork'] ?? DocumentValidator::DEFAULT_MAX_FRAGMENT_WORK;
         $this->remainingFieldComparisonWork = $options['maxFieldComparisonWork'] ?? DocumentValidator::DEFAULT_MAX_FIELD_COMPARISON_WORK;
         $this->remainingFieldConflicts = $options['maxFieldConflicts'] ?? DocumentValidator::DEFAULT_MAX_FIELD_CONFLICTS;

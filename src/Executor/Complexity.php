@@ -68,7 +68,7 @@ class Complexity
 
         $errors = DocumentValidator::validate($schema, $document, [$rule], null, [
             'maxErrors' => PHP_INT_MAX,
-            'hideSuggestions' => $options['hideSuggestions'] ?? false,
+            'hideSuggestions' => $options['hideSuggestions'] ?? DocumentValidator::DEFAULT_HIDE_SUGGESTIONS,
         ]);
 
         return [$errors, $rule->getQueryComplexity()];

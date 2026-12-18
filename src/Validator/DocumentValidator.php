@@ -92,6 +92,7 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  */
 class DocumentValidator
 {
+    public const DEFAULT_HIDE_SUGGESTIONS = false;
     public const DEFAULT_MAX_ERRORS = 100;
     public const DEFAULT_MAX_FRAGMENT_WORK = 50000;
     /** TODO lower to 500_000 like graphql-js in v16 */

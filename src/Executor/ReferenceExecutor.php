@@ -33,6 +33,7 @@ use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaValidationContext;
 use GraphQL\Utils\AST;
 use GraphQL\Utils\Utils;
+use GraphQL\Validator\DocumentValidator;
 
 /**
  * @phpstan-import-type FieldResolver from Executor
@@ -210,7 +211,7 @@ class ReferenceExecutor implements ExecutorImplementation
                 $operation->variableDefinitions,
                 $rawVariableValues,
                 $options['maxCoercionErrors'] ?? Values::DEFAULT_MAX_ERRORS,
-                $options['hideSuggestions'] ?? false
+                $options['hideSuggestions'] ?? DocumentValidator::DEFAULT_HIDE_SUGGESTIONS
             );
             if ($coercionErrors === null) {
                 $variableValues = $coercedVariableValues;
