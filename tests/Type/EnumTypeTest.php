@@ -19,6 +19,9 @@ use GraphQL\Type\Schema;
 use GraphQL\Utils\BuildSchema;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * @phpstan-import-type RequestOptions from GraphQL
+ */
 final class EnumTypeTest extends TestCase
 {
     use ArraySubsetAsserts;
@@ -293,12 +296,13 @@ final class EnumTypeTest extends TestCase
     /**
      * @param array<string, mixed>|null $vars
      * @param array{message: string, locations: array<int, SourceLocation>}|string $err
+     * @param RequestOptions $executionOptions
      *
      * @throws \Exception
      */
-    private function expectFailure(string $query, ?array $vars, $err): void
+    private function expectFailure(string $query, ?array $vars, $err, array $executionOptions = []): void
     {
-        $result = GraphQL::executeQuery($this->schema, $query, null, null, $vars);
+        $result = GraphQL::executeQuery($this->schema, $query, null, null, $vars, null, null, null, $executionOptions);
         self::assertCount(1, $result->errors);
 
         if (is_array($err)) {
@@ -328,6 +332,20 @@ final class EnumTypeTest extends TestCase
                 'message' => 'Value "GREENISH" does not exist in "Color" enum. Did you mean the enum value "GREEN"?',
                 'locations' => [new SourceLocation(1, 23)],
             ]
+        );
+    }
+
+    /** @see it('does not accept values not in the enum (no suggestions)') */
+    public function testDoesNotAcceptValuesNotInTheEnumNoSuggestions(): void
+    {
+        $this->expectFailure(
+            '{ colorEnum(fromEnum: GREENISH) }',
+            null,
+            [
+                'message' => 'Value "GREENISH" does not exist in "Color" enum.',
+                'locations' => [new SourceLocation(1, 23)],
+            ],
+            ['hideSuggestions' => true]
         );
     }
 

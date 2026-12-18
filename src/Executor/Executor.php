@@ -19,12 +19,16 @@ use GraphQL\Utils\Utils;
  * @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
  * @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
  * @phpstan-type ExecutionOptions array{
+ *   hideSuggestions?: bool,
  *   maxCoercionErrors?: int,
  *   maxLookAheadFields?: int,
  *   maxQueryComplexity?: int,
  * }
  * @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
  *
+ * - **hideSuggestions**:
+ *   Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+ *   Defaults to false.
  * - **maxCoercionErrors**:
  *   Variable coercion aborts with an additional error once it finds more errors than this.
  *   Defaults to 50.

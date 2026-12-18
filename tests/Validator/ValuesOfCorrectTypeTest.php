@@ -666,6 +666,26 @@ final class ValuesOfCorrectTypeTest extends ValidatorTestCase
         self::assertTrue($errors[0]->isClientSafe());
     }
 
+    /** @see it('String into Enum (no suggestion)') */
+    public function testStringIntoEnumNoSuggestion(): void
+    {
+        $this->expectFailsRule(
+            new ValuesOfCorrectType(),
+            '
+        {
+          dog {
+            doesKnowCommand(dogCommand: "SIT")
+          }
+        }
+        ',
+            [
+                $this->badValueWithMessage('Enum "DogCommand" cannot represent non-enum value: "SIT".', 4, 41),
+            ],
+            [],
+            ['hideSuggestions' => true]
+        );
+    }
+
     /** @see it('Boolean into Enum') */
     public function testBooleanIntoEnum(): void
     {
@@ -724,6 +744,26 @@ final class ValuesOfCorrectTypeTest extends ValidatorTestCase
         );
 
         self::assertTrue($errors[0]->isClientSafe());
+    }
+
+    /** @see it('Different case Enum Value into Enum (no suggestion)') */
+    public function testDifferentCaseEnumValueIntoEnumNoSuggestion(): void
+    {
+        $this->expectFailsRule(
+            new ValuesOfCorrectType(),
+            '
+        {
+          dog {
+            doesKnowCommand(dogCommand: sit)
+          }
+        }
+        ',
+            [
+                $this->badValueWithMessage('Value "sit" does not exist in "DogCommand" enum.', 4, 41),
+            ],
+            [],
+            ['hideSuggestions' => true]
+        );
     }
 
     /** @see it('Good list value') */
@@ -1243,6 +1283,32 @@ final class ValuesOfCorrectTypeTest extends ValidatorTestCase
         );
 
         self::assertTrue($errors[0]->isClientSafe());
+    }
+
+    /** @see it('Partial object, unknown field arg (no suggestions)') */
+    public function testPartialObjectUnknownFieldArgNoSuggestions(): void
+    {
+        $this->expectFailsRule(
+            new ValuesOfCorrectType(),
+            '
+        {
+          complicatedArgs {
+            complexArgField(complexArg: {
+              requiredField: true,
+              invalidField: "value"
+            })
+          }
+        }
+        ',
+            [
+                [
+                    'message' => 'Field "invalidField" is not defined by type "ComplexInput".',
+                    'locations' => [['line' => 6, 'column' => 15]],
+                ],
+            ],
+            [],
+            ['hideSuggestions' => true]
+        );
     }
 
     /** @see it('reports original error for custom scalar which throws') */

@@ -67,12 +67,16 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  * Do not reuse a TypeInfo after validation aborted.
  *
  * @phpstan-type ValidationOptions array{
+ *   hideSuggestions?: bool,
  *   maxErrors?: int,
  *   maxFragmentWork?: int,
  *   maxFieldComparisonWork?: int,
  *   maxFieldConflicts?: int,
  * }
  *
+ * - **hideSuggestions**:
+ *   Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+ *   Defaults to false.
  * - **maxErrors**:
  *   Validation aborts with an additional error once it finds more errors than this.
  *   Defaults to 100.
@@ -88,6 +92,7 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  */
 class DocumentValidator
 {
+    public const DEFAULT_HIDE_SUGGESTIONS = false;
     public const DEFAULT_MAX_ERRORS = 100;
     public const DEFAULT_MAX_FRAGMENT_WORK = 50000;
     /** TODO lower to 500_000 like graphql-js in v16 */

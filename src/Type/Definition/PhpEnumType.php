@@ -7,6 +7,7 @@ use GraphQL\Language\AST\EnumTypeDefinitionNode;
 use GraphQL\Language\AST\EnumTypeExtensionNode;
 use GraphQL\Utils\PhpDoc;
 use GraphQL\Utils\Utils;
+use GraphQL\Validator\DocumentValidator;
 
 /**
  * @phpstan-import-type PartialEnumValueConfig from EnumType
@@ -80,14 +81,14 @@ class PhpEnumType extends EnumType
         throw new SerializationError("Cannot serialize value as enum: {$notEnum}, expected instance of {$this->enumClass}.");
     }
 
-    public function parseValue($value)
+    public function parseValue($value, bool $hideSuggestions = DocumentValidator::DEFAULT_HIDE_SUGGESTIONS)
     {
         // Can happen when variable values undergo a serialization cycle before execution
         if ($value instanceof $this->enumClass) {
             return $value;
         }
 
-        return parent::parseValue($value);
+        return parent::parseValue($value, $hideSuggestions);
     }
 
     /** @param class-string $class */

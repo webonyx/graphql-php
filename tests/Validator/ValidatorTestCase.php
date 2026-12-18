@@ -23,6 +23,9 @@ use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\ValidationRule;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * @phpstan-import-type ValidationOptions from DocumentValidator
+ */
 abstract class ValidatorTestCase extends TestCase
 {
     /**
@@ -432,6 +435,7 @@ abstract class ValidatorTestCase extends TestCase
     /**
      * @param array<int, array<string, mixed>> $errors
      * @param array<string, mixed> $options
+     * @param ValidationOptions $validationOptions
      *
      * @throws \Exception
      * @throws \ReflectionException
@@ -443,15 +447,17 @@ abstract class ValidatorTestCase extends TestCase
         ValidationRule $rule,
         string $queryString,
         array $errors,
-        array $options = []
+        array $options = [],
+        array $validationOptions = []
     ): array {
-        return $this->expectInvalid(self::getTestSchema(), [$rule], $queryString, $errors, $options);
+        return $this->expectInvalid(self::getTestSchema(), [$rule], $queryString, $errors, $options, $validationOptions);
     }
 
     /**
      * @param array<ValidationRule>|null $rules
      * @param array<int, array<string, mixed>> $expectedErrors
      * @param array<string, mixed> $options
+     * @param ValidationOptions $validationOptions
      *
      * @throws \Exception
      * @throws \JsonException
@@ -459,9 +465,9 @@ abstract class ValidatorTestCase extends TestCase
      *
      * @return array<int, Error>
      */
-    protected function expectInvalid(Schema $schema, ?array $rules, string $queryString, array $expectedErrors, array $options = []): array
+    protected function expectInvalid(Schema $schema, ?array $rules, string $queryString, array $expectedErrors, array $options = [], array $validationOptions = []): array
     {
-        $errors = DocumentValidator::validate($schema, Parser::parse($queryString, $options), $rules);
+        $errors = DocumentValidator::validate($schema, Parser::parse($queryString, $options), $rules, null, $validationOptions);
 
         self::assertNotEmpty($errors, 'GraphQL should not validate');
         self::assertEquals($expectedErrors, array_map([FormattedError::class, 'createFromException'], $errors));

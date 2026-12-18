@@ -88,8 +88,10 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
             }
         }
 
+        $hideSuggestions = $context instanceof QueryValidationContext && $context->hideSuggestions();
+
         return [
-            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $suggestableDirectiveArgs, $context): VisitorOperation {
+            NodeKind::DIRECTIVE => static function (DirectiveNode $directiveNode) use ($directiveArgs, $suggestableDirectiveArgs, $hideSuggestions, $context): VisitorOperation {
                 $directiveName = $directiveNode->name->value;
 
                 if (! isset($directiveArgs[$directiveName])) {
@@ -100,8 +102,9 @@ class KnownArgumentNamesOnDirectives extends ValidationRule
                 foreach ($directiveNode->arguments as $argNode) {
                     $argName = $argNode->name->value;
                     if (! isset($knownArgs[$argName])) {
-                        $suggestableArgNames = array_map('strval', array_keys($suggestableDirectiveArgs[$directiveName]));
-                        $suggestions = Utils::suggestionList($argName, $suggestableArgNames);
+                        $suggestions = $hideSuggestions
+                            ? []
+                            : Utils::suggestionList($argName, array_map('strval', array_keys($suggestableDirectiveArgs[$directiveName])));
                         $context->reportError(new Error(
                             static::unknownDirectiveArgMessage($argName, $directiveName, $suggestions),
                             [$argNode]

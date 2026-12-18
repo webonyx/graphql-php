@@ -14,6 +14,7 @@ See [related documentation](executing-queries.md).
   allowLegacySDLEmptyFields?: bool,
   allowLegacySDLImplementsInterfaces?: bool,
   experimentalFragmentVariables?: bool,
+  hideSuggestions?: bool,
   recursionLimit?: int<0, max>,
   maxTokens?: int<1, max>|null,
   maxErrors?: int,
@@ -27,7 +28,8 @@ See [related documentation](executing-queries.md).
 ```
 
 Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
-Each step reads its own keys, so the steps must not share a key name.
+Each step reads its own keys.
+Validation and execution both read hideSuggestions.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -1750,6 +1752,7 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
 @phpstan-type ExecutionOptions array{
+  hideSuggestions?: bool,
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
@@ -1757,6 +1760,9 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 ```
 
+- **hideSuggestions**:
+  Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 - **maxCoercionErrors**:
   Variable coercion aborts with an additional error once it finds more errors than this.
   Defaults to 50.
@@ -2183,6 +2189,7 @@ Do not reuse a TypeInfo after validation aborted.
 
 ```php
 @phpstan-type ValidationOptions array{
+  hideSuggestions?: bool,
   maxErrors?: int,
   maxFragmentWork?: int,
   maxFieldComparisonWork?: int,
@@ -2190,6 +2197,9 @@ Do not reuse a TypeInfo after validation aborted.
 }
 ```
 
+- **hideSuggestions**:
+  Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 - **maxErrors**:
   Validation aborts with an additional error once it finds more errors than this.
   Defaults to 100.

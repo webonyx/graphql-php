@@ -34,6 +34,7 @@ use GraphQL\Validator\Rules\ValidationRule;
  *   allowLegacySDLEmptyFields?: bool,
  *   allowLegacySDLImplementsInterfaces?: bool,
  *   experimentalFragmentVariables?: bool,
+ *   hideSuggestions?: bool,
  *   recursionLimit?: int<0, max>,
  *   maxTokens?: int<1, max>|null,
  *   maxErrors?: int,
@@ -46,7 +47,8 @@ use GraphQL\Validator\Rules\ValidationRule;
  * }
  *
  * Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
- * Each step reads its own keys, so the steps must not share a key name.
+ * Each step reads its own keys.
+ * Validation and execution both read hideSuggestions.
  *
  * @see \GraphQL\Tests\GraphQLTest
  */

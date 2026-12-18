@@ -43,6 +43,8 @@ class QueryValidationContext implements ValidationContext
 
     protected TypeInfo $typeInfo;
 
+    protected bool $hideSuggestions;
+
     protected int $maxErrors;
 
     protected bool $aborted = false;
@@ -83,6 +85,7 @@ class QueryValidationContext implements ValidationContext
         $this->schema = $schema;
         $this->ast = $ast;
         $this->typeInfo = $typeInfo;
+        $this->hideSuggestions = $options['hideSuggestions'] ?? DocumentValidator::DEFAULT_HIDE_SUGGESTIONS;
         $this->maxErrors = $options['maxErrors'] ?? DocumentValidator::DEFAULT_MAX_ERRORS;
         $this->remainingFragmentWork = $options['maxFragmentWork'] ?? DocumentValidator::DEFAULT_MAX_FRAGMENT_WORK;
         $this->remainingFieldComparisonWork = $options['maxFieldComparisonWork'] ?? DocumentValidator::DEFAULT_MAX_FIELD_COMPARISON_WORK;
@@ -91,6 +94,12 @@ class QueryValidationContext implements ValidationContext
         $this->fragmentSpreads = new \SplObjectStorage();
         $this->variableUsages = new \SplObjectStorage();
         $this->recursiveVariableUsages = new \SplObjectStorage();
+    }
+
+    /** Whether errors omit their "Did you mean ...?" suggestions. */
+    public function hideSuggestions(): bool
+    {
+        return $this->hideSuggestions;
     }
 
     /** @throws ValidationAborted */
