@@ -2,6 +2,7 @@
 
 namespace GraphQL\Type\Definition;
 
+use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\SerializationError;
 use GraphQL\Language\AST\EnumTypeDefinitionNode;
 use GraphQL\Language\AST\EnumTypeExtensionNode;
@@ -57,6 +58,30 @@ class PhpEnumType extends EnumType
             'astNode' => $astNode,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
+    }
+
+    /**
+     * @throws InvariantViolation
+     *
+     * @internal
+     */
+    public function withExtensions(EnumType $extended): EnumType
+    {
+        $values = $extended->getValues();
+        foreach ($values as $value) {
+            // New SDL values have no corresponding PHP enum case.
+            if (! $value->value instanceof $this->enumClass) {
+                return $extended;
+            }
+        }
+
+        $copy = clone $this;
+        $copy->config = $extended->config;
+        $copy->extensionASTNodes = $extended->extensionASTNodes;
+        $copy->values = $values;
+        $copy->initializeNameLookup();
+
+        return $copy;
     }
 
     public function serialize($value): string
