@@ -30,6 +30,7 @@ use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\PhpEnumType;
 use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
@@ -301,7 +302,7 @@ class SchemaExtender
         /** @var array<EnumTypeExtensionNode> $extensionASTNodes */
         $extensionASTNodes = $this->extensionASTNodes($type);
 
-        return new EnumType([
+        $extended = new EnumType([
             'name' => $type->name,
             'description' => $type->description,
             'values' => $this->extendEnumValueMap($type),
@@ -309,6 +310,10 @@ class SchemaExtender
             'directives' => $type->config['directives'] ?? null,
             'extensionASTNodes' => $extensionASTNodes,
         ]);
+
+        return $type instanceof PhpEnumType
+            ? $type->withExtensions($extended)
+            : $extended;
     }
 
     /** @throws InvariantViolation */

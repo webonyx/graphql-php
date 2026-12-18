@@ -13,11 +13,13 @@ use GraphQL\Tests\Type\PhpEnumType\MultipleDeprecationsPhpEnum;
 use GraphQL\Tests\Type\PhpEnumType\MultipleDescriptionsCasePhpEnum;
 use GraphQL\Tests\Type\PhpEnumType\MultipleDescriptionsPhpEnum;
 use GraphQL\Tests\Type\PhpEnumType\PhpEnum;
+use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\PhpEnumType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Utils\SchemaExtender;
 use GraphQL\Utils\SchemaPrinter;
 
 final class PhpEnumTypeTest extends TestCaseBase
@@ -188,6 +190,35 @@ GRAPHQL, SchemaPrinter::printType($enumType));
                 'foo' => 'A',
             ],
         ], GraphQL::executeQuery($schema, '{ foo }')->toArray());
+    }
+
+    public function testPreservesEnumCoercionWhenExtendingTheSchema(): void
+    {
+        $enum = new PhpEnumType(IntPhpEnum::class);
+        $originalValue = $enum->getValue('A');
+        self::assertNotNull($originalValue);
+        $originalValue->description = 'Updated';
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => ['foo' => $enum],
+            ]),
+        ]);
+
+        $extended = SchemaExtender::extend($schema, Parser::parse('extend type Query { bar: String }'));
+        $type = $extended->getType('IntPhpEnum');
+        self::assertInstanceOf(EnumType::class, $type);
+        self::assertSame('A', $type->serialize(1));
+        self::assertSame(IntPhpEnum::A, $type->parseValue(IntPhpEnum::A));
+        $value = $type->getValue('A');
+        self::assertNotSame($originalValue, $value);
+        self::assertSame('Updated', $value->config['description'] ?? null);
+
+        $extendedAgain = SchemaExtender::extend($extended, Parser::parse('extend enum IntPhpEnum { B }'));
+        $extendedEnum = $extendedAgain->getType('IntPhpEnum');
+        self::assertInstanceOf(EnumType::class, $extendedEnum);
+        self::assertSame('B', $extendedEnum->serialize('B'));
+        self::assertNull($enum->getValue('B'));
     }
 
     public function testAcceptsEnumFromVariableValues(): void
