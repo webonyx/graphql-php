@@ -105,8 +105,8 @@ class Visitor
     public const VISITOR_KEYS = [
         NodeKind::NAME => [],
         NodeKind::DOCUMENT => ['definitions'],
-        NodeKind::OPERATION_DEFINITION => ['name', 'variableDefinitions', 'directives', 'selectionSet'],
-        NodeKind::VARIABLE_DEFINITION => ['variable', 'type', 'defaultValue', 'directives'],
+        NodeKind::OPERATION_DEFINITION => ['description', 'name', 'variableDefinitions', 'directives', 'selectionSet'],
+        NodeKind::VARIABLE_DEFINITION => ['description', 'variable', 'type', 'defaultValue', 'directives'],
         NodeKind::VARIABLE => ['name'],
         NodeKind::SELECTION_SET => ['selections'],
         NodeKind::FIELD => ['alias', 'name', 'arguments', 'directives', 'selectionSet'],
@@ -114,6 +114,7 @@ class Visitor
         NodeKind::FRAGMENT_SPREAD => ['name', 'directives'],
         NodeKind::INLINE_FRAGMENT => ['typeCondition', 'directives', 'selectionSet'],
         NodeKind::FRAGMENT_DEFINITION => [
+            'description',
             'name',
             // Note: fragment variable definitions are experimental and may be changed or removed in the future.
             'variableDefinitions',

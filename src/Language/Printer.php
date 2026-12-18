@@ -331,7 +331,7 @@ class Printer
 
             case $node instanceof FragmentDefinitionNode:
                 // Note: fragment variable definitions are experimental and may be changed or removed in the future.
-                return 'fragment ' . static::p($node->name)
+                return static::addDescription($node->description, 'fragment ' . static::p($node->name)
                     . static::wrap(
                         '(',
                         static::printList($node->variableDefinitions ?? new NodeList([]), ', '),
@@ -343,7 +343,7 @@ class Printer
                         static::printList($node->directives, ' '),
                         ' '
                     )
-                    . static::p($node->selectionSet);
+                    . static::p($node->selectionSet));
 
             case $node instanceof FragmentSpreadNode:
                 return '...'
@@ -465,13 +465,19 @@ class Printer
                 $op = $node->operation;
                 $name = static::p($node->name);
                 $varDefs = static::wrap('(', static::printList($node->variableDefinitions, ', '), ')');
+                if (strpos($varDefs, "\n") !== false) {
+                    $varDefs = "(\n" . static::printList($node->variableDefinitions, "\n") . "\n)";
+                }
                 $directives = static::printList($node->directives, ' ');
                 $selectionSet = static::p($node->selectionSet);
 
-                // Anonymous queries with no directives or variable definitions can use the query short form.
-                return $name === '' && $directives === '' && $varDefs === '' && $op === 'query'
+                // Anonymous queries with no description, directives or variable definitions can use the query short form.
+                return $node->description === null && $name === '' && $directives === '' && $varDefs === '' && $op === 'query'
                     ? $selectionSet
-                    : static::join([$op, static::join([$name, $varDefs]), $directives, $selectionSet], ' ');
+                    : static::addDescription(
+                        $node->description,
+                        static::join([$op, static::join([$name, $varDefs]), $directives, $selectionSet], ' ')
+                    );
 
             case $node instanceof OperationTypeDefinitionNode:
                 return $node->operation . ': ' . static::p($node->type);
@@ -555,11 +561,11 @@ class Printer
                 );
 
             case $node instanceof VariableDefinitionNode:
-                return '$' . static::p($node->variable->name)
+                return static::addDescription($node->description, '$' . static::p($node->variable->name)
                     . ': '
                     . static::p($node->type)
                     . static::wrap(' = ', static::p($node->defaultValue))
-                    . static::wrap(' ', static::printList($node->directives, ' '));
+                    . static::wrap(' ', static::printList($node->directives, ' ')));
 
             case $node instanceof VariableNode:
                 return '$' . static::p($node->name);

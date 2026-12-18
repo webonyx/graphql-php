@@ -17,6 +17,8 @@ class VariableDefinitionNode extends Node implements DefinitionNode
     /** @var NodeList<DirectiveNode> */
     public NodeList $directives;
 
+    public ?StringValueNode $description = null;
+
     public function __construct(array $vars)
     {
         parent::__construct($vars);

@@ -461,8 +461,8 @@ extend type Hello {
       }';
         $this->expectSyntaxError(
             $body,
-            'Unexpected Name "extend"',
-            $this->loc(3, 7)
+            'Syntax Error: Unexpected description, only GraphQL definitions support descriptions.',
+            $this->loc(2, 7)
         );
     }
 
@@ -476,8 +476,8 @@ extend type Hello {
       }';
         $this->expectSyntaxError(
             $body,
-            'Unexpected Name "extend"',
-            $this->loc(3, 7)
+            'Syntax Error: Unexpected description, only GraphQL definitions support descriptions.',
+            $this->loc(2, 7)
         );
     }
 
