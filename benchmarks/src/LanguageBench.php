@@ -19,6 +19,8 @@ class LanguageBench
 {
     private Source $query;
 
+    private Source $introspectionSource;
+
     private DocumentNode $introspectionQuery;
 
     /** @var array<string, mixed> */
@@ -44,7 +46,8 @@ class LanguageBench
             query BlockString { f(a: """{$blockString}""") }
             query EscapedString { f(a: "{$escapedString}") }
             GRAPHQL);
-        $this->introspectionQuery = Parser::parse($introspectionQuery);
+        $this->introspectionSource = new Source($introspectionQuery);
+        $this->introspectionQuery = Parser::parse($this->introspectionSource);
         $this->cachedIntrospectionQuery = AST::toArray($this->introspectionQuery);
     }
 
@@ -64,6 +67,15 @@ class LanguageBench
     public function benchVisitCachedQuery(): void
     {
         Visitor::visit(AST::fromArray($this->cachedIntrospectionQuery), [
+            'enter' => static function (Node $node): void {},
+            'leave' => static function (Node $node): void {},
+        ]);
+    }
+
+    #[Expected(instructions: '4.055M', cycles: '4.303M', memory: '80.90KiB')]
+    public function benchVisitCachedQueryWithSource(): void
+    {
+        Visitor::visit(AST::fromArray($this->cachedIntrospectionQuery, $this->introspectionSource), [
             'enter' => static function (Node $node): void {},
             'leave' => static function (Node $node): void {},
         ]);

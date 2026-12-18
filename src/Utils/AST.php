@@ -27,6 +27,7 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\StringValueNode;
 use GraphQL\Language\AST\ValueNode;
 use GraphQL\Language\AST\VariableNode;
+use GraphQL\Language\Source;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\IDType;
 use GraphQL\Type\Definition\InputObjectType;
@@ -66,6 +67,9 @@ class AST
      *
      * This is a reverse operation for AST::toArray($node)
      *
+     * Pass the `Source` to restore it in every `Location`, so errors can compute their `locations`.
+     * The nodes are then converted eagerly.
+     *
      * @param array<string, mixed> $node
      *
      * @api
@@ -73,7 +77,7 @@ class AST
      * @throws \JsonException
      * @throws InvariantViolation
      */
-    public static function fromArray(array $node): Node
+    public static function fromArray(array $node, ?Source $source = null): Node
     {
         $kind = $node['kind'] ?? null;
         if ($kind === null) {
@@ -91,6 +95,7 @@ class AST
 
         if (isset($node['loc']['start'], $node['loc']['end'])) {
             $instance->loc = Location::create($node['loc']['start'], $node['loc']['end']);
+            $instance->loc->source = $source;
         }
 
         foreach ($node as $key => $value) {
@@ -99,9 +104,21 @@ class AST
             }
 
             if (is_array($value)) {
-                $value = isset($value[0]) || $value === []
-                    ? new NodeList($value)
-                    : self::fromArray($value);
+                if (isset($value[0]) || $value === []) {
+                    if ($source === null) {
+                        $value = new NodeList($value);
+                    } else {
+                        $children = [];
+                        foreach ($value as $index => $child) {
+                            $children[$index] = is_array($child)
+                                ? self::fromArray($child, $source)
+                                : $child;
+                        }
+                        $value = new NodeList($children);
+                    }
+                } else {
+                    $value = self::fromArray($value, $source);
+                }
             }
 
             $instance->{$key} = $value;
