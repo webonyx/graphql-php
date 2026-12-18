@@ -1729,7 +1729,7 @@ class Parser
     {
         $start = $this->lexer->token;
         $description = $this->parseDescription();
-        $name = $this->parseName();
+        $name = $this->parseEnumValueName();
         $directives = $this->parseDirectives(true);
 
         return new EnumValueDefinitionNode([
@@ -1738,6 +1738,22 @@ class Parser
             'loc' => $this->loc($start),
             'description' => $description,
         ]);
+    }
+
+    /**
+     * EnumValue : Name but not `true`, `false` or `null`.
+     *
+     * @throws \JsonException
+     * @throws SyntaxError
+     */
+    protected function parseEnumValueName(): NameNode
+    {
+        $token = $this->lexer->token;
+        if ($token->value === 'true' || $token->value === 'false' || $token->value === 'null') {
+            throw new SyntaxError($this->lexer->source, $token->start, "{$token->getDescription()} is reserved and cannot be used for an enum value.");
+        }
+
+        return $this->parseName();
     }
 
     /**
