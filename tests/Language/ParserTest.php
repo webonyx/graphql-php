@@ -181,6 +181,27 @@ fragment MissingOn Type
         );
     }
 
+    /** @see it('does not allow "true", "false", or "null" as enum value') */
+    public function testDoesNotAllowReservedNamesAsEnumValue(): void
+    {
+        foreach (['true', 'false', 'null'] as $name) {
+            $this->expectSyntaxError(
+                "enum Test { VALID, {$name} }",
+                "Name \"{$name}\" is reserved and cannot be used for an enum value.",
+                $this->loc(1, 20)
+            );
+        }
+    }
+
+    public function testDoesNotAllowReservedNamesAsEnumValueInExtension(): void
+    {
+        $this->expectSyntaxError(
+            'extend enum Test { VALID, true }',
+            'Name "true" is reserved and cannot be used for an enum value.',
+            $this->loc(1, 27)
+        );
+    }
+
     /** @see it('parses multi-byte characters') */
     public function testParsesMultiByteCharacters(): void
     {
