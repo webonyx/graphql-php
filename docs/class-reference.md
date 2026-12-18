@@ -14,6 +14,7 @@ See [related documentation](executing-queries.md).
   allowLegacySDLEmptyFields?: bool,
   allowLegacySDLImplementsInterfaces?: bool,
   experimentalFragmentVariables?: bool,
+  hideSuggestions?: bool,
   recursionLimit?: int<0, max>,
   maxTokens?: int<1, max>|null,
   maxErrors?: int,
@@ -23,12 +24,11 @@ See [related documentation](executing-queries.md).
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
-  hideSuggestions?: bool,
 }
 ```
 
 Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
-Each step reads its own keys, so steps may share a key name only when it means the same in each of them, as hideSuggestions does in validation and execution.
+Each step reads its own keys. Validation and execution both read hideSuggestions.
 
 @see \GraphQL\Tests\GraphQLTest
 
@@ -1751,14 +1751,17 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 @phpstan-type ArgsMapper callable(array<string, mixed>, FieldDefinition, FieldNode, mixed): mixed
 @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
 @phpstan-type ExecutionOptions array{
+  hideSuggestions?: bool,
   maxCoercionErrors?: int,
   maxLookAheadFields?: int,
   maxQueryComplexity?: int,
-  hideSuggestions?: bool,
 }
 @phpstan-type ImplementationFactory callable(PromiseAdapter, Schema, DocumentNode, mixed, mixed, array<mixed>, ?string, callable, callable, ExecutionOptions): ExecutorImplementation
 ```
 
+- **hideSuggestions**:
+  Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 - **maxCoercionErrors**:
   Variable coercion aborts with an additional error once it finds more errors than this.
   Defaults to 50.
@@ -1768,9 +1771,6 @@ Implements the "Evaluating requests" section of the GraphQL specification.
 - **maxQueryComplexity**:
   `GraphQL::executeQuery()` and `GraphQL::promiseToExecute()` reject the operation to execute once its complexity exceeds this, see `Complexity::calculate()`.
   Defaults to 0, which disables the check.
-- **hideSuggestions**:
-  Variable coercion errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
-  Defaults to false.
 
 @see \GraphQL\Tests\Executor\ExecutorTest
 
@@ -2188,14 +2188,17 @@ Do not reuse a TypeInfo after validation aborted.
 
 ```php
 @phpstan-type ValidationOptions array{
+  hideSuggestions?: bool,
   maxErrors?: int,
   maxFragmentWork?: int,
   maxFieldComparisonWork?: int,
   maxFieldConflicts?: int,
-  hideSuggestions?: bool,
 }
 ```
 
+- **hideSuggestions**:
+  Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+  Defaults to false.
 - **maxErrors**:
   Validation aborts with an additional error once it finds more errors than this.
   Defaults to 100.
@@ -2208,9 +2211,6 @@ Do not reuse a TypeInfo after validation aborted.
 - **maxFieldConflicts**:
   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
   Defaults to 100.
-- **hideSuggestions**:
-  Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
-  Defaults to false.
 
 ### GraphQL\Validator\DocumentValidator Methods
 

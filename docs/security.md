@@ -251,10 +251,10 @@ GraphQL::executeQuery(/*...*/);
 This will set the rule globally.
 Alternatively, you can provide validation rules [per execution](executing-queries.md#custom-validation-rules).
 
-## Hiding Suggestions
+### Hiding Suggestions
 
-Errors about unknown fields, arguments, types, input fields and enum values end with suggestions such as `Did you mean "name"?`.
-With introspection disabled, these suggestions still reveal names in the schema to anybody who guesses close enough.
+Disabling introspection does not hide every name in the schema.
+Errors about unknown fields, arguments, types, input fields and enum values end with suggestions such as `Did you mean "name"?`, which reveal the names anybody guesses close enough.
 To omit them, pass the `hideSuggestions` option:
 
 ```php

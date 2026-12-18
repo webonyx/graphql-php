@@ -67,13 +67,16 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  * Do not reuse a TypeInfo after validation aborted.
  *
  * @phpstan-type ValidationOptions array{
+ *   hideSuggestions?: bool,
  *   maxErrors?: int,
  *   maxFragmentWork?: int,
  *   maxFieldComparisonWork?: int,
  *   maxFieldConflicts?: int,
- *   hideSuggestions?: bool,
  * }
  *
+ * - **hideSuggestions**:
+ *   Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
+ *   Defaults to false.
  * - **maxErrors**:
  *   Validation aborts with an additional error once it finds more errors than this.
  *   Defaults to 100.
@@ -86,9 +89,6 @@ use GraphQL\Validator\Rules\VariablesInAllowedPosition;
  * - **maxFieldConflicts**:
  *   Validation aborts with the error `Field conflict limit reached. Validation aborted.` once OverlappingFieldsCanBeMerged finds more conflicting fields than this.
  *   Defaults to 100.
- * - **hideSuggestions**:
- *   Validation errors omit their "Did you mean ...?" suggestions, which could reveal names in the schema.
- *   Defaults to false.
  */
 class DocumentValidator
 {
