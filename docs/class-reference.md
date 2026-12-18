@@ -3091,6 +3091,9 @@ Various utilities dealing with AST.
  *
  * This is a reverse operation for AST::toArray($node)
  *
+ * Pass the `Source` to restore it in every `Location`, so errors can compute their `locations`.
+ * The nodes are then converted eagerly.
+ *
  * @param array<string, mixed> $node
  *
  * @api
@@ -3098,7 +3101,7 @@ Various utilities dealing with AST.
  * @throws \JsonException
  * @throws InvariantViolation
  */
-static function fromArray(array $node): GraphQL\Language\AST\Node
+static function fromArray(array $node, ?GraphQL\Language\Source $source = null): GraphQL\Language\AST\Node
 ````
 
 ```php
