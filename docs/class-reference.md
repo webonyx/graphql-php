@@ -28,7 +28,8 @@ See [related documentation](executing-queries.md).
 ```
 
 Combines the keys of ParserOptions in Parser, ValidationOptions in DocumentValidator and ExecutionOptions in Executor.
-Each step reads its own keys. Validation and execution both read hideSuggestions.
+Each step reads its own keys.
+Validation and execution both read hideSuggestions.
 
 @see \GraphQL\Tests\GraphQLTest
 

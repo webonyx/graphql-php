@@ -14,6 +14,7 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Validator\DocumentValidator;
 
 /**
  * @phpstan-type CoercedValue array{errors: null, value: mixed}
@@ -40,7 +41,7 @@ class Value
      *
      * @phpstan-return CoercedValue|CoercedErrors
      */
-    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors, bool $hideSuggestions = false): array
+    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors, bool $hideSuggestions = DocumentValidator::DEFAULT_HIDE_SUGGESTIONS): array
     {
         if ($type instanceof NonNull) {
             if ($value === null) {

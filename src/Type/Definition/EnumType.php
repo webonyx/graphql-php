@@ -14,6 +14,7 @@ use GraphQL\Language\AST\Node;
 use GraphQL\Language\Printer;
 use GraphQL\Utils\MixedStore;
 use GraphQL\Utils\Utils;
+use GraphQL\Validator\DocumentValidator;
 
 /**
  * @see EnumValueDefinitionNode
@@ -176,7 +177,7 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      * @throws Error
      * @throws InvariantViolation
      */
-    public function parseValue($value, bool $hideSuggestions = false)
+    public function parseValue($value, bool $hideSuggestions = DocumentValidator::DEFAULT_HIDE_SUGGESTIONS)
     {
         if (! is_string($value)) {
             $safeValue = Utils::printSafeJson($value);
@@ -207,7 +208,7 @@ class EnumType extends Type implements InputType, OutputType, LeafType, Nullable
      * @throws Error
      * @throws InvariantViolation
      */
-    public function parseLiteral(Node $valueNode, ?array $variables = null, bool $hideSuggestions = false)
+    public function parseLiteral(Node $valueNode, ?array $variables = null, bool $hideSuggestions = DocumentValidator::DEFAULT_HIDE_SUGGESTIONS)
     {
         if (! $valueNode instanceof EnumValueNode) {
             $valueStr = Printer::doPrint($valueNode);

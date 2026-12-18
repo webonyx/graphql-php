@@ -40,6 +40,7 @@ use GraphQL\Type\Schema;
 use GraphQL\Utils\AST;
 use GraphQL\Utils\Utils;
 use GraphQL\Utils\Value;
+use GraphQL\Validator\DocumentValidator;
 
 /**
  * @see ArgumentNode - force IDE import
@@ -67,7 +68,7 @@ class Values
      *
      * @return array{array<int, Error>, null}|array{null, array<string, mixed>}
      */
-    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS, bool $hideSuggestions = false): array
+    public static function getVariableValues(Schema $schema, NodeList $varDefNodes, array $rawVariableValues, int $maxErrors = self::DEFAULT_MAX_ERRORS, bool $hideSuggestions = DocumentValidator::DEFAULT_HIDE_SUGGESTIONS): array
     {
         $errorLimit = max($maxErrors, 0);
         $errors = [];
