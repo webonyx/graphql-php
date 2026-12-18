@@ -66,13 +66,17 @@ class Value
             $type = $schemaType;
         }
 
-        if ($type instanceof ScalarType || $type instanceof EnumType) {
+        if ($type instanceof ScalarType) {
             try {
-                $parsedValue = $type instanceof EnumType
-                    ? $type->parseValue($value, $hideSuggestions)
-                    : $type->parseValue($value);
+                return self::ofValue($type->parseValue($value));
+            } catch (\Throwable $error) {
+                return static::ofParseValueError($error, $type->name, $path, $value);
+            }
+        }
 
-                return self::ofValue($parsedValue);
+        if ($type instanceof EnumType) {
+            try {
+                return self::ofValue($type->parseValue($value, $hideSuggestions));
             } catch (\Throwable $error) {
                 return static::ofParseValueError($error, $type->name, $path, $value);
             }
