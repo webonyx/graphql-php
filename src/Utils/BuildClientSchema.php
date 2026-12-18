@@ -318,7 +318,7 @@ class BuildClientSchema
     {
         return new CustomScalarType([
             'name' => $scalar['name'],
-            'description' => $scalar['description'],
+            'description' => $scalar['description'] ?? null,
             'specifiedByURL' => $scalar['specifiedByURL'] ?? null,
             'serialize' => static fn ($value) => $value,
         ]);
@@ -362,7 +362,7 @@ class BuildClientSchema
     {
         return new ObjectType([
             'name' => $object['name'],
-            'description' => $object['description'],
+            'description' => $object['description'] ?? null,
             'interfaces' => fn (): array => $this->buildImplementationsList($object),
             'fields' => fn (): array => $this->buildFieldDefMap($object),
         ]);
@@ -377,7 +377,7 @@ class BuildClientSchema
     {
         return new InterfaceType([
             'name' => $interface['name'],
-            'description' => $interface['description'],
+            'description' => $interface['description'] ?? null,
             'fields' => fn (): array => $this->buildFieldDefMap($interface),
             'interfaces' => fn (): array => $this->buildImplementationsList($interface),
         ]);
@@ -397,7 +397,7 @@ class BuildClientSchema
 
         return new UnionType([
             'name' => $union['name'],
-            'description' => $union['description'],
+            'description' => $union['description'] ?? null,
             'types' => fn (): array => array_map(
                 [$this, 'getObjectType'],
                 $union['possibleTypes']
@@ -420,14 +420,14 @@ class BuildClientSchema
         $values = [];
         foreach ($enum['enumValues'] as $value) {
             $values[$value['name']] = [
-                'description' => $value['description'],
+                'description' => $value['description'] ?? null,
                 'deprecationReason' => $value['deprecationReason'] ?? null,
             ];
         }
 
         return new EnumType([
             'name' => $enum['name'],
-            'description' => $enum['description'],
+            'description' => $enum['description'] ?? null,
             'values' => $values,
         ]);
     }
@@ -446,7 +446,7 @@ class BuildClientSchema
 
         return new InputObjectType([
             'name' => $inputObject['name'],
-            'description' => $inputObject['description'],
+            'description' => $inputObject['description'] ?? null,
             'fields' => fn (): array => $this->buildInputValueDefMap($inputObject['inputFields']),
             'isOneOf' => $inputObject['isOneOf'] ?? false,
         ]);
@@ -476,7 +476,7 @@ class BuildClientSchema
             }
 
             $map[$field['name']] = [
-                'description' => $field['description'],
+                'description' => $field['description'] ?? null,
                 'deprecationReason' => $field['deprecationReason'] ?? null,
                 'type' => $this->getOutputType($field['type']),
                 'args' => $this->buildInputValueDefMap($field['args']),
@@ -518,7 +518,7 @@ class BuildClientSchema
         $type = $this->getInputType($inputValueIntrospection['type']);
 
         $inputValue = [
-            'description' => $inputValueIntrospection['description'],
+            'description' => $inputValueIntrospection['description'] ?? null,
             'deprecationReason' => $inputValueIntrospection['deprecationReason'] ?? null,
             'type' => $type,
         ];
@@ -556,7 +556,7 @@ class BuildClientSchema
 
         return new Directive([
             'name' => $directive['name'],
-            'description' => $directive['description'],
+            'description' => $directive['description'] ?? null,
             'args' => $this->buildInputValueDefMap($directive['args']),
             'isRepeatable' => $directive['isRepeatable'] ?? false,
             'locations' => $directive['locations'],

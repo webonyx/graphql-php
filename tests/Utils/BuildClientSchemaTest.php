@@ -168,6 +168,22 @@ SDL;
         );
     }
 
+    public function testBuildsSchemaFromIntrospectionWithoutDescriptions(): void
+    {
+        $options = ['descriptions' => false];
+        $introspection = Introspection::fromSchema(self::dummySchema(), $options);
+
+        set_error_handler(static function (int $severity, string $message): bool {
+            throw new \ErrorException($message, 0, $severity);
+        });
+        try {
+            $clientSchema = BuildClientSchema::build($introspection);
+            self::assertSame($introspection, Introspection::fromSchema($clientSchema, $options));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function testBuildsSchemaFromIntrospectionWithoutDeprecatedFields(): void
     {
         $sdl = '
@@ -697,6 +713,8 @@ SDL;
           }
     
           union SomeUnion = Query
+
+          scalar SomeScalar
     
           enum SomeEnum { FOO }
     
