@@ -1547,8 +1547,8 @@ final class BuildSchemaTest extends TestCaseBase
 
         $myScalar = new CustomScalarType([
             'name' => 'MyScalar',
-            'serialize' => static fn ($value) => 'serialized:' . $value,
-            'parseValue' => static fn ($value) => 'parsed:' . $value,
+            'serialize' => static fn ($value): string => 'serialized:' . $value,
+            'parseValue' => static fn ($value): string => 'parsed:' . $value,
         ]);
 
         $myEnum = new EnumType([

@@ -203,9 +203,9 @@ final class LazyDefinitionTest extends TestCaseBase
         ]);
 
         $schema = new Schema([
-            'query' => fn () => $query,
-            'mutation' => fn () => $mutation,
-            'subscription' => fn () => $subscription,
+            'query' => fn (): ObjectType => $query,
+            'mutation' => fn (): ObjectType => $mutation,
+            'subscription' => fn (): ObjectType => $subscription,
         ]);
 
         self::assertSame($schema->getQueryType(), $query);

@@ -66,7 +66,7 @@ class StoryType extends ObjectType
                 ],
                 'likedBy' => [
                     'type' => new ListOfType(TypeRegistry::type(UserType::class)),
-                    'resolve' => static fn (Story $story) => DataSource::findLikes($story->id, 10),
+                    'resolve' => static fn (Story $story): array => DataSource::findLikes($story->id, 10),
                 ],
                 'affordances' => [
                     'type' => new ListOfType(TypeRegistry::type(StoryAffordancesType::class)),
