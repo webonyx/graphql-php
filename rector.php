@@ -7,6 +7,11 @@ return Rector\Config\RectorConfig::configure()
         Rector\PHPUnit\Set\PHPUnitSetList::PHPUNIT_CODE_QUALITY,
         Rector\PHPUnit\Set\PHPUnitSetList::COMPOSER_BASED,
     ])
+    ->withRules([
+        Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
+        Rector\TypeDeclaration\Rector\Closure\AddClosureVoidReturnTypeWhereNoReturnRector::class,
+        Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
+    ])
     ->withSkip([
         Rector\CodeQuality\Rector\Isset_\IssetOnPropertyObjectToPropertyExistsRector::class, // isset() is nice when moving towards typed properties
         Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class, // Unnecessarily complex with PHPStan
