@@ -14,6 +14,13 @@ class InputObjectTypeExtensionNode extends Node implements TypeExtensionNode
     /** @var NodeList<InputValueDefinitionNode> */
     public NodeList $fields;
 
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+        $this->fields ??= new NodeList([]);
+    }
+
     public function getName(): NameNode
     {
         return $this->name;

@@ -25,5 +25,6 @@ class InputObjectTypeDefinitionNode extends Node implements TypeDefinitionNode
     {
         parent::__construct($vars);
         $this->directives ??= new NodeList([]);
+        $this->fields ??= new NodeList([]);
     }
 }

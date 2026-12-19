@@ -16,6 +16,13 @@ class UnionTypeDefinitionNode extends Node implements TypeDefinitionNode
 
     public ?StringValueNode $description = null;
 
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+        $this->types ??= new NodeList([]);
+    }
+
     public function getName(): NameNode
     {
         return $this->name;

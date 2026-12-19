@@ -13,4 +13,10 @@ class SchemaDefinitionNode extends Node implements TypeSystemDefinitionNode
     public NodeList $operationTypes;
 
     public ?StringValueNode $description = null;
+
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+    }
 }
