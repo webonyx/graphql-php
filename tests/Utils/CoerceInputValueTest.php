@@ -194,7 +194,7 @@ final class CoerceInputValueTest extends TestCase
 
         $scalar = new CustomScalarType([
             'name' => 'TestScalar',
-            'parseValue' => function () use ($clientSafeException) {
+            'parseValue' => function () use ($clientSafeException): void {
                 throw $clientSafeException;
             },
             'parseLiteral' => fn () => null,

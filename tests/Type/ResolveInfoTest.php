@@ -480,7 +480,7 @@ final class ResolveInfoTest extends TestCase
     {
         $aliasArgsNbTests = 0;
 
-        $returnResolveInfo = function ($value, array $args, $context, ResolveInfo $info) use (&$aliasArgsNbTests) {
+        $returnResolveInfo = function ($value, array $args, $context, ResolveInfo $info) use (&$aliasArgsNbTests): void {
             $aliasArgs = $info->getFieldSelectionWithAliases(1);
             ++$aliasArgsNbTests;
             switch ($args['testName']) {
