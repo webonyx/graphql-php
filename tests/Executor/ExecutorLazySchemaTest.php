@@ -314,7 +314,7 @@ final class ExecutorLazySchemaTest extends TestCase
             case 'SomeUnion':
                 return $this->someUnionType ??= new UnionType([
                     'name' => 'SomeUnion',
-                    'resolveType' => function () {
+                    'resolveType' => function (): ObjectType {
                         $this->calls[] = 'SomeUnion.resolveType';
 
                         $deeperObject = $this->loadType('DeeperObject');
@@ -335,7 +335,7 @@ final class ExecutorLazySchemaTest extends TestCase
             case 'SomeInterface':
                 return $this->someInterfaceType ??= new InterfaceType([
                     'name' => 'SomeInterface',
-                    'resolveType' => function () {
+                    'resolveType' => function (): ObjectType {
                         $this->calls[] = 'SomeInterface.resolveType';
 
                         $someObject = $this->loadType('SomeObject');

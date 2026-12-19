@@ -1922,7 +1922,7 @@ GRAPHQL,
         };
 
         $resolveFn = static fn (): string => 'coming from field decorated resolver';
-        $fieldConfigDecorator = static function (array $typeConfig, FieldDefinitionNode $fieldDefinitionNode) use ($resolveFn) {
+        $fieldConfigDecorator = static function (array $typeConfig, FieldDefinitionNode $fieldDefinitionNode) use ($resolveFn): array {
             /** @var UnnamedFieldDefinitionConfig $typeConfig */
             if ($fieldDefinitionNode->name->value === 'fieldDecorated') {
                 $typeConfig['resolve'] = $resolveFn;

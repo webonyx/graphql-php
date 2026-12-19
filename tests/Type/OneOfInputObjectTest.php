@@ -114,7 +114,7 @@ final class OneOfInputObjectTest extends TestCaseBase
                     'args' => [
                         'input' => $oneOfInput,
                     ],
-                    'resolve' => static fn () => 'test',
+                    'resolve' => static fn (): string => 'test',
                 ],
             ],
         ]);
@@ -174,7 +174,7 @@ final class OneOfInputObjectTest extends TestCaseBase
             'fields' => [
                 'test' => [
                     'type' => Type::string(),
-                    'resolve' => static fn () => 'test',
+                    'resolve' => static fn (): string => 'test',
                 ],
             ],
         ]);
@@ -341,7 +341,7 @@ final class OneOfInputObjectTest extends TestCaseBase
                     'test' => [
                         'type' => Type::string(),
                         'args' => ['input' => Type::nonNull($testInput)],
-                        'resolve' => static fn () => 'test',
+                        'resolve' => static fn (): string => 'test',
                     ],
                 ],
             ]),

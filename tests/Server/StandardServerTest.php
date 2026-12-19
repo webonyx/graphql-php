@@ -54,7 +54,7 @@ final class StandardServerTest extends ServerTestCase
 
         $helper = new Helper();
 
-        $operationParams = $helper->parseHttpRequest(static fn () => $content);
+        $operationParams = $helper->parseHttpRequest(static fn (): string => $content);
         self::assertInstanceOf(OperationParams::class, $operationParams);
 
         return $operationParams;

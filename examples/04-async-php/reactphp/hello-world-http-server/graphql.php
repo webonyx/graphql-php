@@ -13,6 +13,7 @@ require_once __DIR__ . '/../../../../vendor/autoload.php';
 
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Promise\Adapter\ReactPromiseAdapter;
+use GraphQL\Executor\Promise\Promise;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
@@ -62,7 +63,7 @@ $schema = new Schema([
 ]);
 
 $react = new ReactPromiseAdapter();
-$server = new HttpServer(function (ServerRequestInterface $request) use ($schema, $react) {
+$server = new HttpServer(function (ServerRequestInterface $request) use ($schema, $react): Promise {
     $rawInput = $request->getBody()->__toString();
 
     $input = json_decode($rawInput, true);

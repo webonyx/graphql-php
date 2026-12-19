@@ -104,7 +104,7 @@ final class DeferredFieldsTest extends TestCase
                     'resolve' => function ($user, $args, $context, ResolveInfo $info): Deferred {
                         $this->paths[] = $info->path;
 
-                        return new Deferred(function () use ($user) {
+                        return new Deferred(function () use ($user): ?array {
                             $this->paths[] = 'deferred-for-best-friend-of-' . $user['id'];
 
                             return $this->findUserById($user['bestFriendId']);
@@ -130,7 +130,7 @@ final class DeferredFieldsTest extends TestCase
                     'resolve' => function ($story, $args, $context, ResolveInfo $info): Deferred {
                         $this->paths[] = $info->path;
 
-                        return new Deferred(function () use ($story) {
+                        return new Deferred(function () use ($story): ?array {
                             $this->paths[] = 'deferred-for-story-' . $story['id'] . '-author';
 
                             return $this->findUserById($story['authorId']);
@@ -185,7 +185,7 @@ final class DeferredFieldsTest extends TestCase
 
                             $story = $this->findStoryById($category['topStoryId']);
 
-                            return new Deferred(function () use ($category, $story) {
+                            return new Deferred(function () use ($category, $story): ?array {
                                 $this->paths[] = 'deferred-for-category-' . $category['id'] . '-topStoryAuthor2';
 
                                 if ($story === null) {

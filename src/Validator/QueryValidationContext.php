@@ -15,6 +15,7 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Visitor;
+use GraphQL\Language\VisitorSkipNode;
 use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\CompositeType;
 use GraphQL\Type\Definition\Directive;
@@ -282,7 +283,7 @@ class QueryValidationContext implements ValidationContext
             Visitor::visitWithTypeInfo(
                 $typeInfo,
                 [
-                    NodeKind::VARIABLE_DEFINITION => static fn () => Visitor::skipNode(),
+                    NodeKind::VARIABLE_DEFINITION => static fn (): VisitorSkipNode => Visitor::skipNode(),
                     NodeKind::VARIABLE => static function (VariableNode $variable) use (&$usages, $typeInfo): void {
                         $usages[] = [
                             'node' => $variable,
