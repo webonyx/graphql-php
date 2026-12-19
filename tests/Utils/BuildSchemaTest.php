@@ -1450,7 +1450,7 @@ final class BuildSchemaTest extends TestCaseBase
         /** @var array<int, array{array<string, mixed>, Node&TypeDefinitionNode, array<string, mixed>}> $calls */
         $calls = [];
 
-        $typeConfigDecorator = static function (array $defaultConfig, TypeDefinitionNode $node, array $allNodesMap) use (&$decorated, &$calls) {
+        $typeConfigDecorator = static function (array $defaultConfig, TypeDefinitionNode $node, array $allNodesMap) use (&$decorated, &$calls): array {
             $decorated[] = $defaultConfig['name'];
             $calls[] = [$defaultConfig, $node, $allNodesMap];
 
