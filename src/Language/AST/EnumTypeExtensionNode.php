@@ -18,6 +18,7 @@ class EnumTypeExtensionNode extends Node implements TypeExtensionNode
     {
         parent::__construct($vars);
         $this->directives ??= new NodeList([]);
+        $this->values ??= new NodeList([]);
     }
 
     public function getName(): NameNode

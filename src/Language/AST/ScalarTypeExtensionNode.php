@@ -11,6 +11,12 @@ class ScalarTypeExtensionNode extends Node implements TypeExtensionNode
     /** @var NodeList<DirectiveNode> */
     public NodeList $directives;
 
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+    }
+
     public function getName(): NameNode
     {
         return $this->name;

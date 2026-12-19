@@ -2,10 +2,30 @@
 
 namespace GraphQL\Tests\Language;
 
+use GraphQL\Language\AST\EnumTypeDefinitionNode;
+use GraphQL\Language\AST\EnumTypeExtensionNode;
+use GraphQL\Language\AST\EnumValueDefinitionNode;
+use GraphQL\Language\AST\FieldDefinitionNode;
 use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
+use GraphQL\Language\AST\InputObjectTypeExtensionNode;
+use GraphQL\Language\AST\InputValueDefinitionNode;
+use GraphQL\Language\AST\InterfaceTypeDefinitionNode;
+use GraphQL\Language\AST\InterfaceTypeExtensionNode;
+use GraphQL\Language\AST\NamedTypeNode;
 use GraphQL\Language\AST\NameNode;
+use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeList;
+use GraphQL\Language\AST\ObjectTypeDefinitionNode;
+use GraphQL\Language\AST\ObjectTypeExtensionNode;
+use GraphQL\Language\AST\OperationTypeDefinitionNode;
+use GraphQL\Language\AST\ScalarTypeDefinitionNode;
+use GraphQL\Language\AST\ScalarTypeExtensionNode;
+use GraphQL\Language\AST\SchemaDefinitionNode;
+use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\StringValueNode;
+use GraphQL\Language\AST\UnionTypeDefinitionNode;
+use GraphQL\Language\AST\UnionTypeExtensionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Printer;
 use GraphQL\Tests\TestCaseBase;
@@ -40,6 +60,148 @@ final class PrinterTest extends TestCaseBase
             'directives' => new NodeList([]),
         ]);
         self::assertSame('foo', Printer::doPrint($ast));
+    }
+
+    /** @dataProvider sdlNodesWithoutOptionalLists */
+    public function testPrintsManuallyConstructedSdlNodesWithoutOptionalLists(Node $node, string $expected): void
+    {
+        self::assertSame($expected, Printer::doPrint($node));
+    }
+
+    /**
+     * Each node is constructed without the lists that are optional in the GraphQL grammar.
+     *
+     * @return iterable<string, array{Node, string}>
+     */
+    public static function sdlNodesWithoutOptionalLists(): iterable
+    {
+        $name = static fn (string $value): NameNode => new NameNode(['value' => $value]);
+        $type = static fn (string $value): NamedTypeNode => new NamedTypeNode(['name' => $name($value)]);
+
+        yield 'field definition' => [
+            new FieldDefinitionNode([
+                'name' => $name('id'),
+                'type' => $type('ID'),
+            ]),
+            'id: ID',
+        ];
+
+        yield 'field definition with an argument' => [
+            new FieldDefinitionNode([
+                'name' => $name('user'),
+                'arguments' => new NodeList([
+                    new InputValueDefinitionNode([
+                        'name' => $name('id'),
+                        'type' => $type('ID'),
+                    ]),
+                ]),
+                'type' => $type('User'),
+            ]),
+            'user(id: ID): User',
+        ];
+
+        yield 'input value definition' => [
+            new InputValueDefinitionNode([
+                'name' => $name('id'),
+                'type' => $type('ID'),
+            ]),
+            'id: ID',
+        ];
+
+        yield 'enum value definition' => [
+            new EnumValueDefinitionNode(['name' => $name('RED')]),
+            'RED',
+        ];
+
+        yield 'object type definition' => [
+            new ObjectTypeDefinitionNode(['name' => $name('Foo')]),
+            'type Foo',
+        ];
+
+        yield 'object type definition with a field definition' => [
+            new ObjectTypeDefinitionNode([
+                'name' => $name('Foo'),
+                'fields' => new NodeList([
+                    new FieldDefinitionNode([
+                        'name' => $name('id'),
+                        'type' => $type('ID'),
+                    ]),
+                ]),
+            ]),
+            "type Foo {\n  id: ID\n}",
+        ];
+
+        yield 'object type extension' => [
+            new ObjectTypeExtensionNode(['name' => $name('Foo')]),
+            'extend type Foo',
+        ];
+
+        yield 'interface type definition' => [
+            new InterfaceTypeDefinitionNode(['name' => $name('Foo')]),
+            'interface Foo',
+        ];
+
+        yield 'interface type extension' => [
+            new InterfaceTypeExtensionNode(['name' => $name('Foo')]),
+            'extend interface Foo',
+        ];
+
+        yield 'union type definition' => [
+            new UnionTypeDefinitionNode(['name' => $name('Foo')]),
+            'union Foo',
+        ];
+
+        yield 'union type extension' => [
+            new UnionTypeExtensionNode(['name' => $name('Foo')]),
+            'extend union Foo',
+        ];
+
+        yield 'enum type definition' => [
+            new EnumTypeDefinitionNode(['name' => $name('Foo')]),
+            'enum Foo',
+        ];
+
+        yield 'enum type extension' => [
+            new EnumTypeExtensionNode(['name' => $name('Foo')]),
+            'extend enum Foo',
+        ];
+
+        yield 'input object type definition' => [
+            new InputObjectTypeDefinitionNode(['name' => $name('Foo')]),
+            'input Foo',
+        ];
+
+        yield 'input object type extension' => [
+            new InputObjectTypeExtensionNode(['name' => $name('Foo')]),
+            'extend input Foo',
+        ];
+
+        yield 'scalar type definition' => [
+            new ScalarTypeDefinitionNode(['name' => $name('Foo')]),
+            'scalar Foo',
+        ];
+
+        yield 'scalar type extension' => [
+            new ScalarTypeExtensionNode(['name' => $name('Foo')]),
+            'extend scalar Foo',
+        ];
+
+        yield 'schema definition' => [
+            new SchemaDefinitionNode([
+                'operationTypes' => new NodeList([
+                    new OperationTypeDefinitionNode([
+                        'operation' => 'query',
+                        'type' => $type('Query'),
+                    ]),
+                ]),
+            ]),
+            "schema {\n  query: Query\n}",
+        ];
+
+        yield 'schema extension' => [
+            new SchemaExtensionNode([]),
+            'extend schema',
+        ];
     }
 
     /** @see it('produces helpful error messages', () => { */

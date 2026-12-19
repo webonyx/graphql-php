@@ -19,6 +19,14 @@ class ObjectTypeDefinitionNode extends Node implements TypeDefinitionNode
 
     public ?StringValueNode $description = null;
 
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->interfaces ??= new NodeList([]);
+        $this->directives ??= new NodeList([]);
+        $this->fields ??= new NodeList([]);
+    }
+
     public function getName(): NameNode
     {
         return $this->name;

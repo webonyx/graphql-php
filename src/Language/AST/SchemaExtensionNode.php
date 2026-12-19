@@ -11,4 +11,11 @@ class SchemaExtensionNode extends Node implements TypeSystemExtensionNode
 
     /** @var NodeList<OperationTypeDefinitionNode> */
     public NodeList $operationTypes;
+
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+        $this->operationTypes ??= new NodeList([]);
+    }
 }

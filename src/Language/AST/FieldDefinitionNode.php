@@ -18,4 +18,11 @@ class FieldDefinitionNode extends Node
     public NodeList $directives;
 
     public ?StringValueNode $description = null;
+
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->arguments ??= new NodeList([]);
+        $this->directives ??= new NodeList([]);
+    }
 }

@@ -17,6 +17,14 @@ class ObjectTypeExtensionNode extends Node implements TypeExtensionNode
     /** @var NodeList<FieldDefinitionNode> */
     public NodeList $fields;
 
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->interfaces ??= new NodeList([]);
+        $this->directives ??= new NodeList([]);
+        $this->fields ??= new NodeList([]);
+    }
+
     public function getName(): NameNode
     {
         return $this->name;

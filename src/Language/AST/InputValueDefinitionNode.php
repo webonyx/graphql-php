@@ -18,4 +18,10 @@ class InputValueDefinitionNode extends Node
     public NodeList $directives;
 
     public ?StringValueNode $description = null;
+
+    public function __construct(array $vars)
+    {
+        parent::__construct($vars);
+        $this->directives ??= new NodeList([]);
+    }
 }

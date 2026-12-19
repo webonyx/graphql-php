@@ -25,5 +25,6 @@ class EnumTypeDefinitionNode extends Node implements TypeDefinitionNode
     {
         parent::__construct($vars);
         $this->directives ??= new NodeList([]);
+        $this->values ??= new NodeList([]);
     }
 }
