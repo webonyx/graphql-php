@@ -44,6 +44,7 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\OperationTypeDefinitionNode;
 use GraphQL\Language\AST\ScalarTypeDefinitionNode;
 use GraphQL\Language\AST\ScalarTypeExtensionNode;
+use GraphQL\Language\AST\SchemaCoordinateNode;
 use GraphQL\Language\AST\SchemaDefinitionNode;
 use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\SelectionSetNode;
@@ -214,19 +215,10 @@ class Printer
             case $node instanceof ObjectFieldNode:
                 return static::p($node->name) . ': ' . static::p($node->value);
 
-            case $node instanceof ArgumentCoordinateNode:
-                return static::p($node->name) . '.' . static::p($node->fieldName) . '(' . static::p($node->argumentName) . ':)';
-
             case $node instanceof BooleanValueNode:
                 return $node->value
                     ? 'true'
                     : 'false';
-
-            case $node instanceof DirectiveArgumentCoordinateNode:
-                return '@' . static::p($node->name) . '(' . static::p($node->argumentName) . ':)';
-
-            case $node instanceof DirectiveCoordinateNode:
-                return '@' . static::p($node->name);
 
             case $node instanceof DirectiveDefinitionNode:
                 $argStrings = [];
@@ -437,11 +429,7 @@ class Printer
             case $node instanceof ListValueNode:
                 return '[' . static::printList($node->values, ', ') . ']';
 
-            case $node instanceof MemberCoordinateNode:
-                return static::p($node->name) . '.' . static::p($node->memberName);
-
             case $node instanceof NamedTypeNode:
-            case $node instanceof TypeCoordinateNode:
                 return static::p($node->name);
 
             case $node instanceof NonNullTypeNode:
@@ -581,6 +569,33 @@ class Printer
 
             case $node instanceof VariableNode:
                 return '$' . static::p($node->name);
+
+            case $node instanceof SchemaCoordinateNode:
+                // checked last, so that printing documents doesn't check their nodes against the coordinate nodes
+                return static::printSchemaCoordinate($node);
+        }
+
+        return '';
+    }
+
+    /** @throws \JsonException */
+    protected static function printSchemaCoordinate(SchemaCoordinateNode $node): string
+    {
+        switch (true) {
+            case $node instanceof TypeCoordinateNode:
+                return static::p($node->name);
+
+            case $node instanceof MemberCoordinateNode:
+                return static::p($node->name) . '.' . static::p($node->memberName);
+
+            case $node instanceof ArgumentCoordinateNode:
+                return static::p($node->name) . '.' . static::p($node->fieldName) . '(' . static::p($node->argumentName) . ':)';
+
+            case $node instanceof DirectiveCoordinateNode:
+                return '@' . static::p($node->name);
+
+            case $node instanceof DirectiveArgumentCoordinateNode:
+                return '@' . static::p($node->name) . '(' . static::p($node->argumentName) . ':)';
         }
 
         return '';
