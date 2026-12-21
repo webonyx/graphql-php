@@ -158,6 +158,12 @@ class Visitor
         NodeKind::DIRECTIVE_DEFINITION => ['description', 'name', 'arguments', 'locations'],
 
         NodeKind::SCHEMA_EXTENSION => ['directives', 'operationTypes'],
+
+        NodeKind::TYPE_COORDINATE => ['name'],
+        NodeKind::MEMBER_COORDINATE => ['name', 'memberName'],
+        NodeKind::ARGUMENT_COORDINATE => ['name', 'fieldName', 'argumentName'],
+        NodeKind::DIRECTIVE_COORDINATE => ['name'],
+        NodeKind::DIRECTIVE_ARGUMENT_COORDINATE => ['name', 'argumentName'],
     ];
 
     /**

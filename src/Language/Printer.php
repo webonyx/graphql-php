@@ -3,8 +3,11 @@
 namespace GraphQL\Language;
 
 use GraphQL\Error\SyntaxError;
+use GraphQL\Language\AST\ArgumentCoordinateNode;
 use GraphQL\Language\AST\ArgumentNode;
 use GraphQL\Language\AST\BooleanValueNode;
+use GraphQL\Language\AST\DirectiveArgumentCoordinateNode;
+use GraphQL\Language\AST\DirectiveCoordinateNode;
 use GraphQL\Language\AST\DirectiveDefinitionNode;
 use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\DocumentNode;
@@ -26,6 +29,7 @@ use GraphQL\Language\AST\InterfaceTypeExtensionNode;
 use GraphQL\Language\AST\IntValueNode;
 use GraphQL\Language\AST\ListTypeNode;
 use GraphQL\Language\AST\ListValueNode;
+use GraphQL\Language\AST\MemberCoordinateNode;
 use GraphQL\Language\AST\NamedTypeNode;
 use GraphQL\Language\AST\NameNode;
 use GraphQL\Language\AST\Node;
@@ -44,6 +48,7 @@ use GraphQL\Language\AST\SchemaDefinitionNode;
 use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\AST\StringValueNode;
+use GraphQL\Language\AST\TypeCoordinateNode;
 use GraphQL\Language\AST\UnionTypeDefinitionNode;
 use GraphQL\Language\AST\UnionTypeExtensionNode;
 use GraphQL\Language\AST\VariableDefinitionNode;
@@ -209,10 +214,19 @@ class Printer
             case $node instanceof ObjectFieldNode:
                 return static::p($node->name) . ': ' . static::p($node->value);
 
+            case $node instanceof ArgumentCoordinateNode:
+                return static::p($node->name) . '.' . static::p($node->fieldName) . '(' . static::p($node->argumentName) . ':)';
+
             case $node instanceof BooleanValueNode:
                 return $node->value
                     ? 'true'
                     : 'false';
+
+            case $node instanceof DirectiveArgumentCoordinateNode:
+                return '@' . static::p($node->name) . '(' . static::p($node->argumentName) . ':)';
+
+            case $node instanceof DirectiveCoordinateNode:
+                return '@' . static::p($node->name);
 
             case $node instanceof DirectiveDefinitionNode:
                 $argStrings = [];
@@ -423,7 +437,11 @@ class Printer
             case $node instanceof ListValueNode:
                 return '[' . static::printList($node->values, ', ') . ']';
 
+            case $node instanceof MemberCoordinateNode:
+                return static::p($node->name) . '.' . static::p($node->memberName);
+
             case $node instanceof NamedTypeNode:
+            case $node instanceof TypeCoordinateNode:
                 return static::p($node->name);
 
             case $node instanceof NonNullTypeNode:

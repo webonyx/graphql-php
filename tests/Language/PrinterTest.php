@@ -328,4 +328,12 @@ GRAPHQL,
             Printer::doPrint($ast),
         );
     }
+
+    /** @see it('prints schema coordinates') */
+    public function testPrintsSchemaCoordinates(): void
+    {
+        foreach (['Name', 'Name.field', 'Name.field(arg:)', '@name', '@name(arg:)', '__Type', 'Type.__metafield', 'Type.__metafield(arg:)'] as $coordinate) {
+            self::assertSame($coordinate, Printer::doPrint(Parser::parseSchemaCoordinate($coordinate)));
+        }
+    }
 }

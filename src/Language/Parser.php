@@ -3,9 +3,12 @@
 namespace GraphQL\Language;
 
 use GraphQL\Error\SyntaxError;
+use GraphQL\Language\AST\ArgumentCoordinateNode;
 use GraphQL\Language\AST\ArgumentNode;
 use GraphQL\Language\AST\BooleanValueNode;
 use GraphQL\Language\AST\DefinitionNode;
+use GraphQL\Language\AST\DirectiveArgumentCoordinateNode;
+use GraphQL\Language\AST\DirectiveCoordinateNode;
 use GraphQL\Language\AST\DirectiveDefinitionNode;
 use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\DocumentNode;
@@ -29,6 +32,7 @@ use GraphQL\Language\AST\IntValueNode;
 use GraphQL\Language\AST\ListTypeNode;
 use GraphQL\Language\AST\ListValueNode;
 use GraphQL\Language\AST\Location;
+use GraphQL\Language\AST\MemberCoordinateNode;
 use GraphQL\Language\AST\NamedTypeNode;
 use GraphQL\Language\AST\NameNode;
 use GraphQL\Language\AST\Node;
@@ -43,11 +47,13 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\OperationTypeDefinitionNode;
 use GraphQL\Language\AST\ScalarTypeDefinitionNode;
 use GraphQL\Language\AST\ScalarTypeExtensionNode;
+use GraphQL\Language\AST\SchemaCoordinateNode;
 use GraphQL\Language\AST\SchemaDefinitionNode;
 use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\SelectionNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\AST\StringValueNode;
+use GraphQL\Language\AST\TypeCoordinateNode;
 use GraphQL\Language\AST\TypeExtensionNode;
 use GraphQL\Language\AST\TypeNode;
 use GraphQL\Language\AST\TypeSystemDefinitionNode;
@@ -264,6 +270,37 @@ class Parser
         $parser->expect(Token::EOF);
 
         return $type;
+    }
+
+    /**
+     * Given a string containing a GraphQL schema coordinate (ex. `Type.field(argument:)`), parse the AST for that coordinate.
+     *
+     * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
+     *
+     * Consider providing the results to the utility function: `GraphQL\Utils\SchemaCoordinateResolver::resolveAST()`.
+     *
+     * @see https://spec.graphql.org/September2025/#sec-Schema-Coordinates
+     *
+     * @param Source|string $source
+     *
+     * @phpstan-param ParserOptions $options
+     *
+     * @throws \JsonException
+     * @throws SyntaxError
+     *
+     * @return TypeCoordinateNode|MemberCoordinateNode|ArgumentCoordinateNode|DirectiveCoordinateNode|DirectiveArgumentCoordinateNode
+     *
+     * @api
+     */
+    public static function parseSchemaCoordinate($source, array $options = []): SchemaCoordinateNode
+    {
+        $parser = new Parser($source, $options);
+        $parser->lexer = new SchemaCoordinateLexer($parser->lexer->source);
+        $parser->expect(Token::SOF);
+        $coordinate = $parser->parseCoordinate();
+        $parser->expect(Token::EOF);
+
+        return $coordinate;
     }
 
     /**
@@ -2071,5 +2108,80 @@ class Parser
         }
 
         throw $this->unexpected($start);
+    }
+
+    /**
+     * SchemaCoordinate :
+     *   - Name
+     *   - Name . Name
+     *   - Name . Name ( Name : )
+     *   - @ Name
+     *   - @ Name ( Name : ).
+     *
+     * @throws \JsonException
+     * @throws SyntaxError
+     *
+     * @return TypeCoordinateNode|MemberCoordinateNode|ArgumentCoordinateNode|DirectiveCoordinateNode|DirectiveArgumentCoordinateNode
+     */
+    protected function parseCoordinate(): SchemaCoordinateNode
+    {
+        $start = $this->lexer->token;
+
+        if ($this->skip(Token::AT)) {
+            $name = $this->parseName();
+            $argumentName = $this->parseCoordinateArgument();
+
+            return $argumentName === null
+                ? new DirectiveCoordinateNode([
+                    'name' => $name,
+                    'loc' => $this->loc($start),
+                ])
+                : new DirectiveArgumentCoordinateNode([
+                    'name' => $name,
+                    'argumentName' => $argumentName,
+                    'loc' => $this->loc($start),
+                ]);
+        }
+
+        $name = $this->parseName();
+        if (! $this->skip(Token::DOT)) {
+            return new TypeCoordinateNode([
+                'name' => $name,
+                'loc' => $this->loc($start),
+            ]);
+        }
+
+        $memberName = $this->parseName();
+        $argumentName = $this->parseCoordinateArgument();
+
+        return $argumentName === null
+            ? new MemberCoordinateNode([
+                'name' => $name,
+                'memberName' => $memberName,
+                'loc' => $this->loc($start),
+            ])
+            : new ArgumentCoordinateNode([
+                'name' => $name,
+                'fieldName' => $memberName,
+                'argumentName' => $argumentName,
+                'loc' => $this->loc($start),
+            ]);
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws SyntaxError
+     */
+    protected function parseCoordinateArgument(): ?NameNode
+    {
+        if (! $this->skip(Token::PAREN_L)) {
+            return null;
+        }
+
+        $name = $this->parseName();
+        $this->expect(Token::COLON);
+        $this->expect(Token::PAREN_R);
+
+        return $name;
     }
 }

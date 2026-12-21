@@ -73,6 +73,13 @@ class NodeKind
     // Type System Extensions
     public const SCHEMA_EXTENSION = 'SchemaExtension';
 
+    // Schema Coordinates
+    public const TYPE_COORDINATE = 'TypeCoordinate';
+    public const MEMBER_COORDINATE = 'MemberCoordinate';
+    public const ARGUMENT_COORDINATE = 'ArgumentCoordinate';
+    public const DIRECTIVE_COORDINATE = 'DirectiveCoordinate';
+    public const DIRECTIVE_ARGUMENT_COORDINATE = 'DirectiveArgumentCoordinate';
+
     public const CLASS_MAP = [
         self::NAME => NameNode::class,
 
@@ -134,5 +141,12 @@ class NodeKind
 
         // Directive Definitions
         self::DIRECTIVE_DEFINITION => DirectiveDefinitionNode::class,
+
+        // Schema Coordinates
+        self::TYPE_COORDINATE => TypeCoordinateNode::class,
+        self::MEMBER_COORDINATE => MemberCoordinateNode::class,
+        self::ARGUMENT_COORDINATE => ArgumentCoordinateNode::class,
+        self::DIRECTIVE_COORDINATE => DirectiveCoordinateNode::class,
+        self::DIRECTIVE_ARGUMENT_COORDINATE => DirectiveArgumentCoordinateNode::class,
     ];
 }

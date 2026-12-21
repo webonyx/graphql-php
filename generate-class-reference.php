@@ -39,6 +39,7 @@ const ENTRIES = [
     GraphQL\Utils\BuildSchema::class => [],
     GraphQL\Utils\AST::class => [],
     GraphQL\Utils\SchemaPrinter::class => [],
+    GraphQL\Utils\SchemaCoordinateResolver::class => [],
 ];
 
 function wrapPhpstanTypes(?string $docs): ?string
