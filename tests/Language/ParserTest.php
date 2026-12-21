@@ -889,4 +889,93 @@ GRAPHQL
         Parser::parse('{ ' . str_repeat('a ', 10000) . '}');
         $this->expectNotToPerformAssertions();
     }
+
+    /**
+     * @see describe('parseSchemaCoordinate', () => {
+     *
+     * @param array<string, mixed> $expected
+     *
+     * @dataProvider schemaCoordinates
+     */
+    public function testParsesSchemaCoordinate(string $coordinate, array $expected): void
+    {
+        self::assertArrayEquals($expected, Parser::parseSchemaCoordinate($coordinate)->toArray());
+        self::assertArrayEquals($expected, Parser::parseSchemaCoordinate(new Source($coordinate))->toArray());
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function schemaCoordinates(): iterable
+    {
+        $name = static fn (string $value, int $start): array => [
+            'kind' => NodeKind::NAME,
+            'loc' => ['start' => $start, 'end' => $start + strlen($value)],
+            'value' => $value,
+        ];
+
+        yield 'Name' => ['MyType', [
+            'kind' => NodeKind::TYPE_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 6],
+            'name' => $name('MyType', 0),
+        ]];
+        yield 'Name . Name' => ['MyType.field', [
+            'kind' => NodeKind::MEMBER_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 12],
+            'name' => $name('MyType', 0),
+            'memberName' => $name('field', 7),
+        ]];
+        yield 'Name . Name ( Name : )' => ['MyType.field(arg:)', [
+            'kind' => NodeKind::ARGUMENT_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 18],
+            'name' => $name('MyType', 0),
+            'fieldName' => $name('field', 7),
+            'argumentName' => $name('arg', 13),
+        ]];
+        yield '@ Name' => ['@myDirective', [
+            'kind' => NodeKind::DIRECTIVE_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 12],
+            'name' => $name('myDirective', 1),
+        ]];
+        yield '@ Name ( Name : )' => ['@myDirective(arg:)', [
+            'kind' => NodeKind::DIRECTIVE_ARGUMENT_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 18],
+            'name' => $name('myDirective', 1),
+            'argumentName' => $name('arg', 13),
+        ]];
+        yield '__Type' => ['__Type', [
+            'kind' => NodeKind::TYPE_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 6],
+            'name' => $name('__Type', 0),
+        ]];
+        yield 'Type.__metafield(arg:)' => ['Type.__metafield(arg:)', [
+            'kind' => NodeKind::ARGUMENT_COORDINATE,
+            'loc' => ['start' => 0, 'end' => 22],
+            'name' => $name('Type', 0),
+            'fieldName' => $name('__metafield', 5),
+            'argumentName' => $name('arg', 17),
+        ]];
+    }
+
+    /** @dataProvider invalidSchemaCoordinates */
+    public function testRejectsInvalidSchemaCoordinate(string $coordinate, string $message, int $column): void
+    {
+        try {
+            Parser::parseSchemaCoordinate($coordinate);
+            self::fail('Expected a syntax error.');
+        } catch (SyntaxError $error) {
+            self::assertSame("Syntax Error: {$message}", $error->getMessage());
+            self::assertEquals([$this->loc(1, $column)], $error->getLocations());
+        }
+    }
+
+    /** @return iterable<string, array{string, string, int}> */
+    public static function invalidSchemaCoordinates(): iterable
+    {
+        yield 'empty' => ['', 'Expected Name, found <EOF>', 1];
+        yield 'Name .' => ['MyType.', 'Expected Name, found <EOF>', 8];
+        yield 'Name . Name . Name' => ['MyType.field.deep', 'Expected <EOF>, found .', 13];
+        yield 'Name . Name ( Name : Name )' => ['MyType.field(arg: value)', 'Cannot parse the unexpected character " ".', 18];
+        yield 'Name . Name ( Name )' => ['MyType.field(arg)', 'Expected :, found )', 17];
+        yield 'Name ( Name : )' => ['MyType(arg:)', 'Expected <EOF>, found (', 7];
+        yield '@ Name . Name' => ['@myDirective.field', 'Expected <EOF>, found .', 13];
+    }
 }

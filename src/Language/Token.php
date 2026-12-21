@@ -30,6 +30,7 @@ class Token
     public const AMP = '&';
     public const PAREN_L = '(';
     public const PAREN_R = ')';
+    public const DOT = '.';
     public const SPREAD = '...';
     public const COLON = ':';
     public const EQUALS = '=';

@@ -1432,6 +1432,30 @@ static function parseValue($source, array $options = [])
 static function parseType($source, array $options = [])
 ```
 
+```php
+/**
+ * Given a string containing a GraphQL schema coordinate (ex. `Type.field(argument:)`), parse the AST for that coordinate.
+ *
+ * Throws `GraphQL\Error\SyntaxError` if a syntax error is encountered.
+ *
+ * Consider providing the results to the utility function: `GraphQL\Utils\SchemaCoordinateResolver::resolveAST()`.
+ *
+ * @see https://spec.graphql.org/September2025/#sec-Schema-Coordinates
+ *
+ * @param Source|string $source
+ *
+ * @phpstan-param ParserOptions $options
+ *
+ * @throws \JsonException
+ * @throws SyntaxError
+ *
+ * @return TypeCoordinateNode|MemberCoordinateNode|ArgumentCoordinateNode|DirectiveCoordinateNode|DirectiveArgumentCoordinateNode
+ *
+ * @api
+ */
+static function parseSchemaCoordinate($source, array $options = []): GraphQL\Language\AST\SchemaCoordinateNode
+```
+
 ## GraphQL\Language\Printer
 
 Prints AST to string.
@@ -1696,6 +1720,11 @@ const ENUM_TYPE_EXTENSION = 'EnumTypeExtension';
 const INPUT_OBJECT_TYPE_EXTENSION = 'InputObjectTypeExtension';
 const DIRECTIVE_DEFINITION = 'DirectiveDefinition';
 const SCHEMA_EXTENSION = 'SchemaExtension';
+const TYPE_COORDINATE = 'TypeCoordinate';
+const MEMBER_COORDINATE = 'MemberCoordinate';
+const ARGUMENT_COORDINATE = 'ArgumentCoordinate';
+const DIRECTIVE_COORDINATE = 'DirectiveCoordinate';
+const DIRECTIVE_ARGUMENT_COORDINATE = 'DirectiveArgumentCoordinate';
 const CLASS_MAP = [
     'Name' => 'GraphQL\\Language\\AST\\NameNode',
     'Document' => 'GraphQL\\Language\\AST\\DocumentNode',
@@ -1739,6 +1768,11 @@ const CLASS_MAP = [
     'EnumTypeExtension' => 'GraphQL\\Language\\AST\\EnumTypeExtensionNode',
     'InputObjectTypeExtension' => 'GraphQL\\Language\\AST\\InputObjectTypeExtensionNode',
     'DirectiveDefinition' => 'GraphQL\\Language\\AST\\DirectiveDefinitionNode',
+    'TypeCoordinate' => 'GraphQL\\Language\\AST\\TypeCoordinateNode',
+    'MemberCoordinate' => 'GraphQL\\Language\\AST\\MemberCoordinateNode',
+    'ArgumentCoordinate' => 'GraphQL\\Language\\AST\\ArgumentCoordinateNode',
+    'DirectiveCoordinate' => 'GraphQL\\Language\\AST\\DirectiveCoordinateNode',
+    'DirectiveArgumentCoordinate' => 'GraphQL\\Language\\AST\\DirectiveArgumentCoordinateNode',
 ];
 ```
 
@@ -3298,4 +3332,67 @@ static function doPrint(GraphQL\Type\Schema $schema, array $options = []): strin
  * @throws SerializationError
  */
 static function printIntrospectionSchema(GraphQL\Type\Schema $schema, array $options = []): string
+```
+
+## GraphQL\Utils\SchemaCoordinateResolver
+
+Finds the element of a schema that a schema coordinate refers to.
+
+Schema coordinates are a standard notation for tools, docs and logs to refer to the elements of a schema:
+
+| Coordinate              | Resolves to                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `Type`                  | GraphQL\Type\Definition\Type                                                                     |
+| `Type.field`            | GraphQL\Type\Definition\FieldDefinition, or GraphQL\Type\Definition\InputObjectField of an input |
+| `Enum.VALUE`            | GraphQL\Type\Definition\EnumValueDefinition                                                      |
+| `Type.field(argument:)` | GraphQL\Type\Definition\Argument                                                                 |
+| `@directive`            | GraphQL\Type\Definition\Directive                                                                |
+| `@directive(argument:)` | GraphQL\Type\Definition\Argument                                                                 |
+
+```php
+$field = GraphQL\Utils\SchemaCoordinateResolver::resolve($schema, 'User.name');
+```
+
+@see https://spec.graphql.org/September2025/#sec-Schema-Coordinates
+@see \GraphQL\Tests\Utils\SchemaCoordinateResolverTest
+
+### GraphQL\Utils\SchemaCoordinateResolver Methods
+
+```php
+/**
+ * Resolves a schema coordinate such as `Type.field(argument:)`.
+ *
+ * Returns `null` if the element itself does not exist.
+ * Throws if an element that contains it does not exist or can not contain it.
+ *
+ * @param Source|string $coordinate
+ *
+ * @throws \JsonException
+ * @throws InvariantViolation
+ * @throws SyntaxError
+ *
+ * @return (Type&\GraphQL\Type\Definition\NamedType)|FieldDefinition|InputObjectField|EnumValueDefinition|Argument|Directive|null
+ *
+ * @api
+ */
+static function resolve(GraphQL\Type\Schema $schema, $coordinate): ?object
+```
+
+```php
+/**
+ * Resolves a schema coordinate parsed with `GraphQL\Language\Parser::parseSchemaCoordinate()`.
+ *
+ * Returns `null` if the element itself does not exist.
+ * Throws if an element that contains it does not exist or can not contain it.
+ *
+ * @throws InvariantViolation
+ *
+ * @return (Type&\GraphQL\Type\Definition\NamedType)|FieldDefinition|InputObjectField|EnumValueDefinition|Argument|Directive|null
+ *
+ * @api
+ */
+static function resolveAST(
+    GraphQL\Type\Schema $schema,
+    GraphQL\Language\AST\SchemaCoordinateNode $coordinate
+): ?object
 ```
