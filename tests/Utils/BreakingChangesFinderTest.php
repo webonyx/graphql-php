@@ -2,12 +2,15 @@
 
 namespace GraphQL\Tests\Utils;
 
+use GraphQL\Language\AST\Node;
 use GraphQL\Language\DirectiveLocation;
+use GraphQL\Type\Definition\CustomScalarType;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
 use GraphQL\Type\Schema;
@@ -145,6 +148,82 @@ final class BreakingChangesFinderTest extends TestCase
 
         self::assertEmpty(BreakingChangesFinder::findTypesThatChangedKind($schemaA, $schemaB));
         self::assertEmpty(BreakingChangesFinder::findTypesThatChangedKind($schemaB, $schemaA));
+    }
+
+    public function testShouldNotMarkScalarsWithDifferentClassesAsChanged(): void
+    {
+        $scalarFromSDL = new CustomScalarType(['name' => 'Email', 'serialize' => static fn ($value) => $value]);
+        $localScalar = new class(['name' => 'Email']) extends ScalarType {
+            public function serialize($value)
+            {
+                return $value;
+            }
+
+            public function parseValue($value)
+            {
+                return $value;
+            }
+
+            public function parseLiteral(Node $valueNode, ?array $variables = null)
+            {
+                return null;
+            }
+        };
+
+        $schemaA = new Schema([
+            'query' => $this->queryType,
+            'types' => [$scalarFromSDL],
+        ]);
+
+        $schemaB = new Schema([
+            'query' => $this->queryType,
+            'types' => [$localScalar],
+        ]);
+
+        self::assertSame([], BreakingChangesFinder::findTypesThatChangedKind($schemaA, $schemaB));
+        self::assertSame([], BreakingChangesFinder::findTypesThatChangedKind($schemaB, $schemaA));
+    }
+
+    public function testShouldDetectFieldAndArgChangesOnTypesWithInheritedClasses(): void
+    {
+        $localObjectType = new class(['name' => 'User', 'fields' => ['id' => ['type' => Type::id()], 'email' => ['type' => Type::string()], 'posts' => ['type' => Type::string(), 'args' => ['first' => ['type' => Type::int()]]]]]) extends ObjectType {};
+
+        $objectTypeFromSDL = new ObjectType([
+            'name' => 'User',
+            'fields' => [
+                'id' => ['type' => Type::id()],
+                'posts' => ['type' => Type::string()],
+            ],
+        ]);
+
+        $oldSchema = new Schema([
+            'query' => $this->queryType,
+            'types' => [$localObjectType],
+        ]);
+
+        $newSchema = new Schema([
+            'query' => $this->queryType,
+            'types' => [$objectTypeFromSDL],
+        ]);
+
+        self::assertSame(
+            [
+                [
+                    'type' => BreakingChangesFinder::BREAKING_CHANGE_FIELD_REMOVED,
+                    'description' => 'User.email was removed.',
+                ],
+            ],
+            BreakingChangesFinder::findFieldsThatChangedTypeOnObjectOrInterfaceTypes($oldSchema, $newSchema)
+        );
+        self::assertSame(
+            [
+                [
+                    'type' => BreakingChangesFinder::BREAKING_CHANGE_ARG_REMOVED,
+                    'description' => 'User.posts arg first was removed',
+                ],
+            ],
+            BreakingChangesFinder::findArgChanges($oldSchema, $newSchema)['breakingChanges']
+        );
     }
 
     /** @see it('should detect if a field on a type was deleted or changed type') */
