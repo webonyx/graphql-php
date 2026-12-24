@@ -29,6 +29,12 @@ final class SerializationTest extends TestCase
         self::assertNodesAreEqual($parsedAst, AST::fromArray($serializedAst));
     }
 
+    public function testUnserializesSchemaExtension(): void
+    {
+        $parsedAst = Parser::parse('extend schema @foo { mutation: SomeMutation }');
+        self::assertNodesAreEqual($parsedAst, AST::fromArray(AST::toArray($parsedAst)));
+    }
+
     /**
      * Compares two nodes by actually iterating over all NodeLists, properly comparing locations (ignoring tokens), etc.
      *

@@ -134,5 +134,8 @@ class NodeKind
 
         // Directive Definitions
         self::DIRECTIVE_DEFINITION => DirectiveDefinitionNode::class,
+
+        // Type System Extensions
+        self::SCHEMA_EXTENSION => SchemaExtensionNode::class,
     ];
 }
