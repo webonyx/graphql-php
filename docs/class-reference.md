@@ -1739,6 +1739,7 @@ const CLASS_MAP = [
     'EnumTypeExtension' => 'GraphQL\\Language\\AST\\EnumTypeExtensionNode',
     'InputObjectTypeExtension' => 'GraphQL\\Language\\AST\\InputObjectTypeExtensionNode',
     'DirectiveDefinition' => 'GraphQL\\Language\\AST\\DirectiveDefinitionNode',
+    'SchemaExtension' => 'GraphQL\\Language\\AST\\SchemaExtensionNode',
 ];
 ```
 
