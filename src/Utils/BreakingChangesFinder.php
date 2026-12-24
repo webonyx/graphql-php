@@ -128,16 +128,12 @@ class BreakingChangesFinder
             }
 
             $schemaBType = $schemaBTypeMap[$typeName];
-            if ($schemaAType instanceof $schemaBType) {
-                continue;
-            }
-
-            if ($schemaBType instanceof $schemaAType) {
-                continue;
-            }
-
             $schemaATypeKindName = self::typeKindName($schemaAType);
             $schemaBTypeKindName = self::typeKindName($schemaBType);
+            if ($schemaATypeKindName === $schemaBTypeKindName) {
+                continue;
+            }
+
             $breakingChanges[] = [
                 'type' => self::BREAKING_CHANGE_TYPE_CHANGED_KIND,
                 'description' => "{$typeName} changed from {$schemaATypeKindName} to {$schemaBTypeKindName}.",
@@ -199,7 +195,7 @@ class BreakingChangesFinder
             if (
                 ! $oldType instanceof ObjectType && ! $oldType instanceof InterfaceType
                 || ! $newType instanceof ObjectType && ! $newType instanceof InterfaceType
-                || ! ($newType instanceof $oldType)
+                || self::typeKindName($oldType) !== self::typeKindName($newType)
             ) {
                 continue;
             }
@@ -481,7 +477,7 @@ class BreakingChangesFinder
             if (
                 ! $oldType instanceof ObjectType && ! $oldType instanceof InterfaceType
                 || ! $newType instanceof ObjectType && ! $newType instanceof InterfaceType
-                || ! ($newType instanceof $oldType)
+                || self::typeKindName($oldType) !== self::typeKindName($newType)
             ) {
                 continue;
             }
