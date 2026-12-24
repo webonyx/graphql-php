@@ -120,7 +120,9 @@ class Utils
             return pack('N', $ord);
         }
 
-        return mb_convert_encoding(self::chr($ord, 'UCS-4BE'), $encoding, 'UCS-4BE');
+        // With self::, the function JIT of PHP 8.5 prints a debug message to stderr when compiling this call.
+        // See https://github.com/php/php-src/issues/25037
+        return mb_convert_encoding(static::chr($ord, 'UCS-4BE'), $encoding, 'UCS-4BE');
     }
 
     /** UTF-8 compatible ord(). */
