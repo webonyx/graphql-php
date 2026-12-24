@@ -40,6 +40,24 @@ final class UtilsTest extends TestCase
         ];
     }
 
+    /** @see https://github.com/webonyx/graphql-php/issues/1998 */
+    public function testFunctionJitCompilesUtilsWithoutOutput(): void
+    {
+        $command = [
+            PHP_BINARY,
+            '-n', // extensions such as pcov can disable the JIT
+            '-d', 'opcache.enable_cli=1',
+            '-d', 'opcache.jit=1205',
+            '-d', 'opcache.jit_buffer_size=32M',
+            '-d', 'opcache.file_update_protection=0', // OPcache skips files modified within the last 2 seconds by default
+            __DIR__ . '/../src/Utils/Utils.php',
+        ];
+        exec(implode(' ', array_map('escapeshellarg', $command)) . ' 2>&1', $output, $exitCode);
+
+        self::assertSame([], $output);
+        self::assertSame(0, $exitCode);
+    }
+
     /**
      * @dataProvider printSafeJsonDataProvider
      *
