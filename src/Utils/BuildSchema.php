@@ -9,6 +9,7 @@ use GraphQL\Language\AST\DirectiveDefinitionNode;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\SchemaDefinitionNode;
+use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Language\AST\TypeDefinitionNode;
 use GraphQL\Language\AST\TypeExtensionNode;
 use GraphQL\Language\Parser;
@@ -175,6 +176,9 @@ class BuildSchema
 
         $schemaDef = null;
 
+        /** @var array<int, SchemaExtensionNode> $schemaExtensions */
+        $schemaExtensions = [];
+
         /** @var array<string, Node&TypeDefinitionNode> */
         $typeDefinitionsMap = [];
 
@@ -188,6 +192,9 @@ class BuildSchema
             switch (true) {
                 case $definition instanceof SchemaDefinitionNode:
                     $schemaDef = $definition;
+                    break;
+                case $definition instanceof SchemaExtensionNode:
+                    $schemaExtensions[] = $definition;
                     break;
                 case $definition instanceof TypeDefinitionNode:
                     $name = $definition->getName()->value;
@@ -203,13 +210,14 @@ class BuildSchema
             }
         }
 
-        $operationTypes = $schemaDef !== null
-            ? $this->getOperationTypes($schemaDef)
-            : [
-                'query' => 'Query',
-                'mutation' => 'Mutation',
-                'subscription' => 'Subscription',
-            ];
+        $operationTypes = $this->getOperationTypes(array_filter([$schemaDef, ...$schemaExtensions]));
+        if ($schemaDef === null) {
+            foreach (['query' => 'Query', 'mutation' => 'Mutation', 'subscription' => 'Subscription'] as $operation => $typeName) {
+                if (isset($typeDefinitionsMap[$typeName])) {
+                    $operationTypes[$operation] = $typeName;
+                }
+            }
+        }
 
         /** @var array<string, Type&NamedType> $typeOverrides */
         $typeOverrides = [];
@@ -291,6 +299,7 @@ class BuildSchema
                     ?? ($extraTypesMap[$name] ?? null))
                 ->setDirectives($directives)
                 ->setAstNode($schemaDef)
+                ->setExtensionASTNodes($schemaExtensions)
                 ->setTypes(fn (): array => array_merge(
                     array_map(
                         static fn (TypeDefinitionNode $def): Type => $definitionBuilder->buildType($def->getName()->value),
@@ -301,13 +310,19 @@ class BuildSchema
         );
     }
 
-    /** @return array<string, string> */
-    protected function getOperationTypes(SchemaDefinitionNode $schemaDef): array
+    /**
+     * @param array<SchemaDefinitionNode|SchemaExtensionNode> $nodes
+     *
+     * @return array<string, string>
+     */
+    protected function getOperationTypes(array $nodes): array
     {
         /** @var array<string, string> $operationTypes */
         $operationTypes = [];
-        foreach ($schemaDef->operationTypes as $operationType) {
-            $operationTypes[$operationType->operation] = $operationType->type->name->value;
+        foreach ($nodes as $node) {
+            foreach ($node->operationTypes as $operationType) {
+                $operationTypes[$operationType->operation] = $operationType->type->name->value;
+            }
         }
 
         return $operationTypes;
