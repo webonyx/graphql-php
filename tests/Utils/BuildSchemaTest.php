@@ -1154,6 +1154,72 @@ final class BuildSchemaTest extends TestCaseBase
         self::assertSame($inputSDL, $this->printAllASTNodes($someInput));
     }
 
+    public function testCorrectlyExtendSchema(): void
+    {
+        $ast = Parser::parse('
+            schema {
+              query: SomeQuery
+            }
+
+            extend schema {
+              mutation: SomeMutation
+            }
+
+            extend schema @foo
+
+            extend schema {
+              subscription: SomeSubscription
+            }
+
+            directive @foo on SCHEMA
+
+            type SomeQuery
+            type SomeMutation
+            type SomeSubscription
+        ');
+
+        $schema = BuildSchema::buildAST($ast);
+
+        $query = $schema->getQueryType();
+        self::assertInstanceOf(ObjectType::class, $query);
+        self::assertSame('SomeQuery', $query->name);
+
+        $mutation = $schema->getMutationType();
+        self::assertInstanceOf(ObjectType::class, $mutation);
+        self::assertSame('SomeMutation', $mutation->name);
+
+        $subscription = $schema->getSubscriptionType();
+        self::assertInstanceOf(ObjectType::class, $subscription);
+        self::assertSame('SomeSubscription', $subscription->name);
+
+        self::assertSame([$ast->definitions[1], $ast->definitions[2], $ast->definitions[3]], $schema->extensionASTNodes);
+    }
+
+    public function testCorrectlyExtendSchemaWithDefaultRootOperationTypeNames(): void
+    {
+        $schema = BuildSchema::build('
+            type Query
+            type SomeQuery
+            type SomeMutation
+
+            extend schema {
+              query: SomeQuery
+              mutation: SomeMutation
+            }
+        ');
+
+        // As in graphql-js, a type with the default name takes precedence.
+        $query = $schema->getQueryType();
+        self::assertInstanceOf(ObjectType::class, $query);
+        self::assertSame('Query', $query->name);
+
+        $mutation = $schema->getMutationType();
+        self::assertInstanceOf(ObjectType::class, $mutation);
+        self::assertSame('SomeMutation', $mutation->name);
+
+        self::assertNull($schema->getSubscriptionType());
+    }
+
     /** @see it('Correctly assign AST nodes') */
     public function testCorrectlyAssignASTNodes(): void
     {
