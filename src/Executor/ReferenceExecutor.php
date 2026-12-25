@@ -541,9 +541,11 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function executeFieldsSerially(ObjectType $parentType, $rootValue, array $path, array $unaliasedPath, \ArrayObject $fields, $contextValue)
     {
+        $isScopedContext = $contextValue instanceof ScopedContext;
+
         $result = $this->promiseReduce(
             array_keys($fields->getArrayCopy()),
-            function ($results, $responseName) use ($contextValue, $path, $unaliasedPath, $parentType, $rootValue, $fields) {
+            function ($results, $responseName) use ($contextValue, $isScopedContext, $path, $unaliasedPath, $parentType, $rootValue, $fields) {
                 $fieldNodes = $fields[$responseName];
                 assert($fieldNodes instanceof \ArrayObject, 'The keys of $fields populate $responseName');
 
@@ -554,7 +556,7 @@ class ReferenceExecutor implements ExecutorImplementation
                     $responseName,
                     $path,
                     $unaliasedPath,
-                    $this->maybeScopeContext($contextValue)
+                    $isScopedContext ? $contextValue->clone() : $contextValue
                 );
                 if ($result === static::$UNDEFINED) {
                     return $results;
@@ -1361,7 +1363,9 @@ class ReferenceExecutor implements ExecutorImplementation
     protected function executeFields(ObjectType $parentType, $rootValue, array $path, array $unaliasedPath, \ArrayObject $fields, $contextValue)
     {
         $containsPromise = false;
+        $isScopedContext = $contextValue instanceof ScopedContext;
         $results = [];
+
         try {
             foreach ($fields as $responseName => $fieldNodes) {
                 $result = $this->resolveField(
@@ -1371,7 +1375,7 @@ class ReferenceExecutor implements ExecutorImplementation
                     $responseName,
                     $path,
                     $unaliasedPath,
-                    $this->maybeScopeContext($contextValue)
+                    $isScopedContext ? $contextValue->clone() : $contextValue
                 );
                 if ($result === static::$UNDEFINED) {
                     continue;
@@ -1484,19 +1488,5 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         return $runtimeType;
-    }
-
-    /**
-     * @param mixed $contextValue
-     *
-     * @return mixed
-     */
-    protected function maybeScopeContext($contextValue)
-    {
-        if ($contextValue instanceof ScopedContext) {
-            return $contextValue->clone();
-        }
-
-        return $contextValue;
     }
 }
