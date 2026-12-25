@@ -938,8 +938,9 @@ class ReferenceExecutor implements ExecutorImplementation
     /** @param mixed $value */
     protected function isPromise($value): bool
     {
-        return $value instanceof Promise
-            || $this->exeContext->promiseAdapter->isThenable($value);
+        return is_object($value) && (
+            $value instanceof Promise || $this->exeContext->promiseAdapter->isThenable($value)
+        );
     }
 
     /**
