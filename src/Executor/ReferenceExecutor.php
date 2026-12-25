@@ -631,7 +631,6 @@ class ReferenceExecutor implements ExecutorImplementation
         $path[] = $responseName;
         $unaliasedPath[] = $fieldName;
 
-        $returnType = $fieldDef->getType();
         // The resolve function's optional 3rd argument is a context value that is provided to every resolve function within an execution.
         // It is commonly used to represent an authenticated user, or request-specific caches.
         // The resolve function's optional 4th argument is a collection of information about the current execution state.
@@ -670,7 +669,7 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         return $this->completeValueCatchingError(
-            $returnType,
+            $info->returnType,
             $fieldNodes,
             $info,
             $path,
