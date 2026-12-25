@@ -783,15 +783,21 @@ class ReferenceExecutor implements ExecutorImplementation
     ) {
         // Otherwise, error protection is applied, logging the error and resolving a null value for this field if one is encountered.
         try {
-            $promise = $this->getPromise($result);
-            if ($promise !== null) {
+            if ($this->isPromise($result)) {
+                $promise = $this->getPromise($result);
+
+                assert($promise !== null);
+
                 $completed = $promise->then(fn (&$resolved) => $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $resolved, $contextValue));
             } else {
                 $completed = $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $result, $contextValue);
             }
 
-            $promise = $this->getPromise($completed);
-            if ($promise !== null) {
+            if ($this->isPromise($completed)) {
+                $promise = $this->getPromise($completed);
+
+                assert($promise !== null);
+
                 return $promise->then(null, function ($error) use ($fieldNodes, $path, $unaliasedPath, $returnType): void {
                     $this->handleFieldError($error, $fieldNodes, $path, $unaliasedPath, $returnType);
                 });
@@ -1025,7 +1031,7 @@ class ReferenceExecutor implements ExecutorImplementation
 
             $completedItem = $this->completeValueCatchingError($itemType, $fieldNodes, $info, $itemPath, $itemUnaliasedPath, $item, $contextValue);
 
-            if (! $containsPromise && $this->getPromise($completedItem) !== null) {
+            if (! $containsPromise && $this->isPromise($completedItem)) {
                 $containsPromise = true;
             }
 
