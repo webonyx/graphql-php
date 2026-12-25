@@ -689,6 +689,10 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function getFieldDef(Schema $schema, ObjectType $parentType, string $fieldName): ?FieldDefinition
     {
+        if (strncmp($fieldName, '__', 2) !== 0) {
+            return $parentType->findField($fieldName);
+        }
+
         $this->schemaMetaFieldDef ??= Introspection::schemaMetaFieldDef();
         $this->typeMetaFieldDef ??= Introspection::typeMetaFieldDef();
         $this->typeNameMetaFieldDef ??= Introspection::typeNameMetaFieldDef();
