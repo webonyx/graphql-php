@@ -921,13 +921,11 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         if ($returnType instanceof LeafType) {
-            if (! isset($this->schemaLeafTypes[$returnType])) {
-                $this->schemaLeafTypes[$returnType] = $returnType instanceof ScalarType
-                    ? $this->exeContext->schema->resolveScalar($returnType)
-                    : $returnType;
-            }
+            $schemaLeafType = $this->schemaLeafTypes[$returnType] ??= $returnType instanceof ScalarType
+                ? $this->exeContext->schema->resolveScalar($returnType)
+                : $returnType;
 
-            return $this->completeLeafValue($this->schemaLeafTypes[$returnType], $result);
+            return $this->completeLeafValue($schemaLeafType, $result);
         }
 
         if ($returnType instanceof AbstractType) {
