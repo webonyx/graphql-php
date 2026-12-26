@@ -27,6 +27,7 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ResolveInfo;
+use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Introspection;
 use GraphQL\Type\Schema;
@@ -70,6 +71,9 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected \SplObjectStorage $fieldArgsCache;
 
+    /** @var \SplObjectStorage<LeafType, LeafType> */
+    protected \SplObjectStorage $schemaLeafTypes;
+
     protected FieldDefinition $schemaMetaFieldDef;
 
     protected FieldDefinition $typeMetaFieldDef;
@@ -85,6 +89,7 @@ class ReferenceExecutor implements ExecutorImplementation
         $this->exeContext = $context;
         $this->subFieldCache = new \SplObjectStorage();
         $this->fieldArgsCache = new \SplObjectStorage();
+        $this->schemaLeafTypes = new \SplObjectStorage();
     }
 
     /**
@@ -904,13 +909,13 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         if ($returnType instanceof LeafType) {
-            if (Type::isBuiltInScalar($returnType)) {
-                $schemaType = $this->exeContext->schema->getType($returnType->name);
-                assert($schemaType instanceof LeafType, "Schema must provide a LeafType for built-in scalar \"{$returnType->name}\".");
-                $returnType = $schemaType;
+            if (! isset($this->schemaLeafTypes[$returnType])) {
+                $this->schemaLeafTypes[$returnType] = $returnType instanceof ScalarType
+                    ? $this->exeContext->schema->resolveScalar($returnType)
+                    : $returnType;
             }
 
-            return $this->completeLeafValue($returnType, $result);
+            return $this->completeLeafValue($this->schemaLeafTypes[$returnType], $result);
         }
 
         if ($returnType instanceof AbstractType) {
@@ -1346,25 +1351,39 @@ class ReferenceExecutor implements ExecutorImplementation
     {
         $containsPromise = false;
         $results = [];
-        foreach ($fields as $responseName => $fieldNodes) {
-            $result = $this->resolveField(
-                $parentType,
-                $rootValue,
-                $fieldNodes,
-                $responseName,
-                $path,
-                $unaliasedPath,
-                $this->maybeScopeContext($contextValue)
-            );
-            if ($result === static::$UNDEFINED) {
-                continue;
+        try {
+            foreach ($fields as $responseName => $fieldNodes) {
+                $result = $this->resolveField(
+                    $parentType,
+                    $rootValue,
+                    $fieldNodes,
+                    $responseName,
+                    $path,
+                    $unaliasedPath,
+                    $this->maybeScopeContext($contextValue)
+                );
+                if ($result === static::$UNDEFINED) {
+                    continue;
+                }
+
+                if (! $containsPromise && $this->isPromise($result)) {
+                    $containsPromise = true;
+                }
+
+                $results[$responseName] = $result;
+            }
+        } catch (Error $error) {
+            if (! $containsPromise) {
+                throw $error;
             }
 
-            if (! $containsPromise && $this->isPromise($result)) {
-                $containsPromise = true;
-            }
+            // Ensure that any promises returned by other fields are handled, as they may also reject.
+            $rethrow = static function () use ($error): void {
+                throw $error;
+            };
 
-            $results[$responseName] = $result;
+            return $this->promiseForAssocArray($results)
+                ->then($rethrow, $rethrow);
         }
 
         // If there are no promises, we can just return the object

@@ -51,7 +51,7 @@ Every entry in `fields` is an array with following entries:
 | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | name              | `string` | **Required.** Name of the input field. When not set - inferred from **fields** array key                                                                                   |
 | type              | `Type`   | **Required.** Instance of one of [Input Types](inputs.md) (**Scalar**, **Enum**, **InputObjectType** + any combination of those with **nonNull** and **listOf** modifiers) |
-| defaultValue      | `scalar` | Default value of this input field. Use the internal value if specifying a default for an **enum** type                                                                     |
+| defaultValue      | `mixed`  | Default value of this input field. Use the internal value if specifying a default for an **enum** type. Every use shares the objects in a default, so do not mutate them   |
 | description       | `string` | Plain-text description of this input field for clients (e.g. used by [GraphiQL](https://github.com/graphql/graphiql) for auto-generated documentation)                     |
 | deprecationReason | `string` | Plain-test reason for why this input field is deprecated.                                                                                                                  |
 
@@ -118,6 +118,10 @@ query ($filters: StoryFiltersInput!) {
 ```
 
 **graphql-php** will validate the input against your InputObjectType definition and pass it to your resolver as `$args['filters']`.
+
+PHP copies an array **defaultValue** for each use, but every use shares an object **defaultValue** and the objects inside an array **defaultValue**.
+This includes a **defaultValue** that `parseValue` turns into an object once, as when building a schema from SDL.
+Treat such objects as read-only, for example by making them immutable.
 
 ## Converting Input Array to Value Object
 

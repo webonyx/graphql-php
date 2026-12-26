@@ -186,6 +186,7 @@ final class ValueFromAstTest extends TestCase
         $this->runTestCaseWithVars([], Type::boolean(), '$var', Utils::undefined());
         $this->runTestCaseWithVars(['var' => true], Type::boolean(), '$var', true);
         $this->runTestCaseWithVars(['var' => null], Type::boolean(), '$var', null);
+        $this->runTestCaseWithVars(['var' => null], Type::nonNull(Type::boolean()), '$var', Utils::undefined());
     }
 
     /**

@@ -191,6 +191,7 @@ class Visitor
         $index = -1;
         $edits = [];
         $parent = null;
+        /** @var list<int|string> $path */
         $path = [];
         $ancestors = [];
 

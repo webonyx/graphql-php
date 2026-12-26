@@ -57,12 +57,8 @@ class Value
             return self::ofValue(null);
         }
 
-        // Account for type loader returning a different scalar instance than the built-in singleton used in field definitions.
-        // Resolve the actual type from the schema to ensure the correct parseValue() is called.
-        if ($schema !== null && Type::isBuiltInScalar($type)) {
-            $schemaType = $schema->getType($type->name);
-            assert($schemaType instanceof ScalarType, "Schema must provide a ScalarType for built-in scalar \"{$type->name}\".");
-            $type = $schemaType;
+        if ($schema !== null && $type instanceof ScalarType) {
+            $type = $schema->resolveScalar($type);
         }
 
         if ($type instanceof ScalarType || $type instanceof EnumType) {
@@ -77,7 +73,12 @@ class Value
             $itemType = $type->getWrappedType();
             assert($itemType instanceof InputType, 'known through schema validation');
 
-            if (is_iterable($value)) {
+            // An array with string keys is an input object, so it is coerced as a list of one below.
+            if (
+                is_array($value)
+                    ? ! is_string(array_key_first($value))
+                    : $value instanceof \Traversable
+            ) {
                 $errors = [];
                 $coercedValue = [];
                 foreach ($value as $index => $itemValue) {
@@ -105,7 +106,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, null, $schema, $maxErrors);
+            $coercedItem = self::coerceInputValue($value, $itemType, $path, $schema, $maxErrors);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
@@ -118,7 +119,7 @@ class Value
             // Cast objects to associative array before checking the fields.
             // Note that the coerced value will be an array.
             $value = (array) $value;
-        } elseif (! is_array($value)) {
+        } elseif (! is_array($value) || static::isNonEmptyList($value)) {
             return self::ofErrors([
                 CoercionError::make("Expected type \"{$type->name}\" to be an object.", $path, $value),
             ]);
@@ -270,5 +271,29 @@ class Value
             : [$errorOrErrors];
 
         return array_merge($errors, $moreErrors);
+    }
+
+    /**
+     * Check if the given array is a non-empty list.
+     *
+     * Empty arrays are accepted as empty objects because json_decode() with associative arrays decodes {} as [].
+     *
+     * @param array<mixed> $value
+     */
+    protected static function isNonEmptyList(array $value): bool
+    {
+        if (array_key_first($value) !== 0) {
+            return false;
+        }
+
+        $expectedKey = 0;
+        foreach ($value as $key => $_) {
+            if ($key !== $expectedKey) {
+                return false;
+            }
+            ++$expectedKey;
+        }
+
+        return true;
     }
 }

@@ -11,6 +11,7 @@ use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Executor;
 use GraphQL\Executor\Promise\Adapter\ReactPromiseAdapter;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
+use GraphQL\Executor\Promise\Adapter\SyncPromiseQueue;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Tests\Executor\TestClasses\NotSpecial;
@@ -24,6 +25,7 @@ use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
 use PHPUnit\Framework\TestCase;
+use React\Promise\Deferred as ReactDeferred;
 
 use function Safe\json_encode;
 
@@ -33,6 +35,7 @@ final class ExecutorTest extends TestCase
 
     public function tearDown(): void
     {
+        SyncPromiseQueue::run();
         Executor::setDefaultPromiseAdapter();
     }
 
@@ -1590,5 +1593,165 @@ final class ExecutorTest extends TestCase
             ],
             $result->toArray()
         );
+    }
+
+    /** @see it('handles sync errors combined with rejections') */
+    public function testHandlesSyncErrorsCombinedWithRejections(): void
+    {
+        $isAsyncResolverFinished = false;
+
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'syncNullError' => [
+                        'type' => Type::nonNull(Type::string()),
+                        'resolve' => static fn () => null,
+                    ],
+                    'asyncNullError' => [
+                        'type' => Type::nonNull(Type::string()),
+                        'resolve' => static function () use (&$isAsyncResolverFinished): Deferred {
+                            return new Deferred(static function () use (&$isAsyncResolverFinished) {
+                                $isAsyncResolverFinished = true;
+
+                                return null;
+                            });
+                        },
+                    ],
+                ],
+            ]),
+        ]);
+
+        // Order is important here, as the promise has to be created before the synchronous error is thrown.
+        $document = Parser::parse('
+            {
+                asyncNullError
+                syncNullError
+            }
+        ');
+
+        $result = Executor::execute($schema, $document);
+
+        self::assertNull($result->data);
+        self::assertCount(1, $result->errors);
+        self::assertSame(['syncNullError'], $result->errors[0]->getPath());
+        self::assertSame(0, SyncPromiseQueue::count());
+        self::assertTrue($isAsyncResolverFinished);
+    }
+
+    public function testHandlesSyncErrorsCombinedWithRejectionsInNestedObject(): void
+    {
+        $isAsyncResolverFinished = false;
+
+        $nestedType = new ObjectType([
+            'name' => 'Nested',
+            'fields' => [
+                'asyncNullError' => [
+                    'type' => Type::nonNull(Type::string()),
+                    'resolve' => static function () use (&$isAsyncResolverFinished): Deferred {
+                        return new Deferred(static function () use (&$isAsyncResolverFinished) {
+                            $isAsyncResolverFinished = true;
+
+                            return null;
+                        });
+                    },
+                ],
+                'syncNullError' => [
+                    'type' => Type::nonNull(Type::string()),
+                    'resolve' => static fn () => null,
+                ],
+            ],
+        ]);
+
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'nested' => [
+                        'type' => $nestedType,
+                        'resolve' => static fn (): array => [],
+                    ],
+                    'sibling' => [
+                        'type' => Type::string(),
+                        'resolve' => static fn (): string => 'ok',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $document = Parser::parse('
+            {
+                nested {
+                    asyncNullError
+                    syncNullError
+                }
+                sibling
+            }
+        ');
+
+        $result = Executor::execute($schema, $document);
+
+        self::assertSame(['nested' => null, 'sibling' => 'ok'], $result->data);
+        self::assertCount(1, $result->errors);
+        self::assertSame(['nested', 'syncNullError'], $result->errors[0]->getPath());
+        self::assertSame(0, SyncPromiseQueue::count());
+        self::assertTrue($isAsyncResolverFinished);
+    }
+
+    public function testHandlesSyncErrorsCombinedWithReactPromiseRejection(): void
+    {
+        $deferred = new ReactDeferred();
+
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'asyncNullError' => [
+                        'type' => Type::nonNull(Type::string()),
+                        'resolve' => static fn () => $deferred->promise(),
+                    ],
+                    'syncNullError' => [
+                        'type' => Type::nonNull(Type::string()),
+                        'resolve' => static fn () => null,
+                    ],
+                ],
+            ]),
+        ]);
+
+        $document = Parser::parse('
+            {
+                asyncNullError
+                syncNullError
+            }
+        ');
+
+        $unhandledRejections = [];
+        $hasRejectionHandler = function_exists('React\Promise\set_rejection_handler');
+        $previousHandler = $hasRejectionHandler
+            ? \React\Promise\set_rejection_handler(static function (\Throwable $reason) use (&$unhandledRejections): void {
+                $unhandledRejections[] = $reason;
+            })
+            : null;
+
+        try {
+            $executionResult = null;
+            Executor::promiseToExecute(new ReactPromiseAdapter(), $schema, $document)
+                ->then(static function (ExecutionResult $result) use (&$executionResult): void {
+                    $executionResult = $result;
+                });
+
+            $deferred->resolve(null);
+            unset($deferred);
+        } finally {
+            if ($hasRejectionHandler) {
+                \React\Promise\set_rejection_handler($previousHandler);
+            }
+        }
+
+        self::assertSame([], $unhandledRejections);
+        self::assertInstanceOf(ExecutionResult::class, $executionResult);
+        self::assertNull($executionResult->data);
+        self::assertCount(1, $executionResult->errors);
+        self::assertSame(['syncNullError'], $executionResult->errors[0]->getPath());
     }
 }

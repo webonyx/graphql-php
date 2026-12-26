@@ -232,7 +232,7 @@ class Printer
                     . static::p($node->name)
                     . ($noIndent
                         ? static::wrap('(', static::join($argStrings, ', '), ')')
-                        : static::wrap("(\n", static::indent(static::join($argStrings, "\n")), "\n"))
+                        : static::wrap("(\n", static::indent(static::join($argStrings, "\n")), "\n)"))
                     . ($node->repeatable
                         ? ' repeatable'
                         : '')

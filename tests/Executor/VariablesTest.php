@@ -618,6 +618,48 @@ final class VariablesTest extends TestCase
         self::assertSame($expected, $result->toArray());
     }
 
+    public function testDoesNotAllowNullableVariablesSetToNullInNonNullInputFields(): void
+    {
+        $doc = '
+        query ($c: String = "default") {
+          fieldWithObjectInput(input: {c: $c})
+        }
+        ';
+        $result = $this->executeQuery($doc, ['c' => null]);
+        $expected = [
+            'errors' => [
+                [
+                    'message' => 'Argument "input" has invalid value { c: $c }.',
+                    'locations' => [['line' => 3, 'column' => 39]],
+                    'path' => ['fieldWithObjectInput'],
+                ],
+            ],
+            'data' => ['fieldWithObjectInput' => null],
+        ];
+        self::assertSame($expected, $result->toArray());
+    }
+
+    public function testDoesNotAllowNullableVariablesSetToNullInNonNullListItems(): void
+    {
+        $doc = '
+        query ($c: String = "default") {
+          listNN(input: [$c])
+        }
+        ';
+        $result = $this->executeQuery($doc, ['c' => null]);
+        $expected = [
+            'errors' => [
+                [
+                    'message' => 'Argument "input" has invalid value [$c].',
+                    'locations' => [['line' => 3, 'column' => 25]],
+                    'path' => ['listNN'],
+                ],
+            ],
+            'data' => ['listNN' => null],
+        ];
+        self::assertSame($expected, $result->toArray());
+    }
+
     /** @see it('allows non-nullable inputs to be set to a value in a variable') */
     public function testAllowsNonNullableInputsToBeSetToAValueInAVariable(): void
     {

@@ -32,6 +32,8 @@ $ast = Parser::parse($source, ['recursionLimit' => 0]);
 ```
 
 The limit is shared across all recursive entry points (`parseSelectionSet`, `parseValueLiteral`, `parseTypeReference`).
+A fragment spread counts like a field whose selection set is the selection set of the fragment.
+This also protects validation and execution, which recurse once per fragment spread.
 When exceeded, the parser throws a `SyntaxError` before the PHP stack overflows.
 `GraphQL::executeQuery()` and `StandardServer` accept `recursionLimit` as a [request option](executing-queries.md#request-options) too.
 

@@ -4,6 +4,7 @@ namespace GraphQL\Tests\Utils;
 
 use GraphQL\Error\InvariantViolation;
 use GraphQL\GraphQL;
+use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\EnumValueDefinition;
 use GraphQL\Type\Definition\InputObjectType;
@@ -541,6 +542,31 @@ SDL;
             noDefault(intArg: Int): String
           }
         ');
+    }
+
+    public function testOmitsDefaultValuesThatDoNotMatchTheType(): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            type Query {
+              field(arg: Int = 1): String
+            }
+
+            GRAPHQL);
+        $introspection = Introspection::fromSchema($schema);
+        foreach ($introspection['__schema']['types'] as &$type) {
+            if ($type['name'] === 'Query') {
+                $type['fields'][0]['args'][0]['defaultValue'] = '"one"';
+            }
+        }
+        unset($type);
+
+        $clientSchema = BuildClientSchema::build($introspection);
+
+        $query = $clientSchema->getQueryType();
+        self::assertInstanceOf(ObjectType::class, $query);
+        $arg = $query->getField('field')->getArg('arg');
+        self::assertInstanceOf(Argument::class, $arg);
+        self::assertFalse($arg->defaultValueExists());
     }
 
     /** it('builds a schema with custom directives', () => {. */
