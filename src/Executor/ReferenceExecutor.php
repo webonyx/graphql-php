@@ -480,6 +480,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $variableValues,
             $schema,
         );
+
         if (isset($skip['if']) && $skip['if'] === true) {
             return false;
         }
@@ -789,7 +790,7 @@ class ReferenceExecutor implements ExecutorImplementation
 
                 assert($promise !== null);
 
-                $completed = $promise->then(fn (&$resolved) => $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $resolved, $contextValue));
+                $completed = $promise->then(fn ($resolved) => $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $resolved, $contextValue));
             } else {
                 $completed = $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $result, $contextValue);
             }
