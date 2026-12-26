@@ -555,6 +555,17 @@ GRAPHQL
         }
     }
 
+    public function testDescriptionOnAShortHandQueryInPartialParsing(): void
+    {
+        try {
+            Parser::operationDefinition('"desc" { a }');
+            self::fail('Expected a syntax error.');
+        } catch (SyntaxError $error) {
+            self::assertSame('Syntax Error: Unexpected description, descriptions are not supported on shorthand queries.', $error->getMessage());
+            self::assertEquals([new SourceLocation(1, 1)], $error->getLocations());
+        }
+    }
+
     /** @see it('parses variable definition with description, default value, and directives') */
     public function testParsesVariableDefinitionWithDescriptionDefaultValueAndDirectives(): void
     {

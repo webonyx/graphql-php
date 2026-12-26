@@ -639,17 +639,12 @@ class Parser
      */
     protected function parseExecutableDefinition(): ExecutableDefinitionNode
     {
-        if ($this->peek(Token::BRACE_L)) {
-            return $this->parseOperationDefinition();
-        }
-
-        $hasDescription = $this->peekDescription();
-        $keywordToken = $hasDescription
+        $keywordToken = $this->peekDescription()
             ? $this->lexer->lookahead()
             : $this->lexer->token;
 
-        if ($hasDescription && $keywordToken->kind === Token::BRACE_L) {
-            throw new SyntaxError($this->lexer->source, $this->lexer->token->start, 'Unexpected description, descriptions are not supported on shorthand queries.');
+        if ($keywordToken->kind === Token::BRACE_L) {
+            return $this->parseOperationDefinition();
         }
 
         if ($keywordToken->kind === Token::NAME) {
@@ -676,7 +671,13 @@ class Parser
     protected function parseOperationDefinition(): OperationDefinitionNode
     {
         $start = $this->lexer->token;
+        $description = $this->parseDescription();
+
         if ($this->peek(Token::BRACE_L)) {
+            if ($description !== null) {
+                throw new SyntaxError($this->lexer->source, $start->start, 'Unexpected description, descriptions are not supported on shorthand queries.');
+            }
+
             return new OperationDefinitionNode([
                 'name' => null,
                 'operation' => 'query',
@@ -687,7 +688,6 @@ class Parser
             ]);
         }
 
-        $description = $this->parseDescription();
         $operation = $this->parseOperationType();
 
         $name = null;
