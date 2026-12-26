@@ -480,6 +480,7 @@ class ReferenceExecutor implements ExecutorImplementation
             $variableValues,
             $schema,
         );
+
         if (isset($skip['if']) && $skip['if'] === true) {
             return false;
         }
@@ -541,9 +542,11 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function executeFieldsSerially(ObjectType $parentType, $rootValue, array $path, array $unaliasedPath, \ArrayObject $fields, $contextValue)
     {
+        $isScopedContext = $contextValue instanceof ScopedContext;
+
         $result = $this->promiseReduce(
             array_keys($fields->getArrayCopy()),
-            function ($results, $responseName) use ($contextValue, $path, $unaliasedPath, $parentType, $rootValue, $fields) {
+            function ($results, $responseName) use ($contextValue, $isScopedContext, $path, $unaliasedPath, $parentType, $rootValue, $fields) {
                 $fieldNodes = $fields[$responseName];
                 assert($fieldNodes instanceof \ArrayObject, 'The keys of $fields populate $responseName');
 
@@ -554,7 +557,7 @@ class ReferenceExecutor implements ExecutorImplementation
                     $responseName,
                     $path,
                     $unaliasedPath,
-                    $this->maybeScopeContext($contextValue)
+                    $isScopedContext ? $contextValue->clone() : $contextValue
                 );
                 if ($result === static::$UNDEFINED) {
                     return $results;
@@ -629,7 +632,6 @@ class ReferenceExecutor implements ExecutorImplementation
         $path[] = $responseName;
         $unaliasedPath[] = $fieldName;
 
-        $returnType = $fieldDef->getType();
         // The resolve function's optional 3rd argument is a context value that is provided to every resolve function within an execution.
         // It is commonly used to represent an authenticated user, or request-specific caches.
         // The resolve function's optional 4th argument is a collection of information about the current execution state.
@@ -668,7 +670,7 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         return $this->completeValueCatchingError(
-            $returnType,
+            $info->returnType,
             $fieldNodes,
             $info,
             $path,
@@ -689,6 +691,10 @@ class ReferenceExecutor implements ExecutorImplementation
      */
     protected function getFieldDef(Schema $schema, ObjectType $parentType, string $fieldName): ?FieldDefinition
     {
+        if (strncmp($fieldName, '__', 2) !== 0) {
+            return $parentType->findField($fieldName);
+        }
+
         $this->schemaMetaFieldDef ??= Introspection::schemaMetaFieldDef();
         $this->typeMetaFieldDef ??= Introspection::typeMetaFieldDef();
         $this->typeNameMetaFieldDef ??= Introspection::typeNameMetaFieldDef();
@@ -779,15 +785,21 @@ class ReferenceExecutor implements ExecutorImplementation
     ) {
         // Otherwise, error protection is applied, logging the error and resolving a null value for this field if one is encountered.
         try {
-            $promise = $this->getPromise($result);
-            if ($promise !== null) {
-                $completed = $promise->then(fn (&$resolved) => $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $resolved, $contextValue));
+            if ($this->isPromise($result)) {
+                $promise = $this->getPromise($result);
+
+                assert($promise !== null);
+
+                $completed = $promise->then(fn ($resolved) => $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $resolved, $contextValue));
             } else {
                 $completed = $this->completeValue($returnType, $fieldNodes, $info, $path, $unaliasedPath, $result, $contextValue);
             }
 
-            $promise = $this->getPromise($completed);
-            if ($promise !== null) {
+            if ($this->isPromise($completed)) {
+                $promise = $this->getPromise($completed);
+
+                assert($promise !== null);
+
                 return $promise->then(null, function ($error) use ($fieldNodes, $path, $unaliasedPath, $returnType): void {
                     $this->handleFieldError($error, $fieldNodes, $path, $unaliasedPath, $returnType);
                 });
@@ -909,13 +921,11 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         if ($returnType instanceof LeafType) {
-            if (! isset($this->schemaLeafTypes[$returnType])) {
-                $this->schemaLeafTypes[$returnType] = $returnType instanceof ScalarType
-                    ? $this->exeContext->schema->resolveScalar($returnType)
-                    : $returnType;
-            }
+            $schemaLeafType = $this->schemaLeafTypes[$returnType] ??= $returnType instanceof ScalarType
+                ? $this->exeContext->schema->resolveScalar($returnType)
+                : $returnType;
 
-            return $this->completeLeafValue($this->schemaLeafTypes[$returnType], $result);
+            return $this->completeLeafValue($schemaLeafType, $result);
         }
 
         if ($returnType instanceof AbstractType) {
@@ -934,8 +944,9 @@ class ReferenceExecutor implements ExecutorImplementation
     /** @param mixed $value */
     protected function isPromise($value): bool
     {
-        return $value instanceof Promise
-            || $this->exeContext->promiseAdapter->isThenable($value);
+        return is_object($value) && (
+            $value instanceof Promise || $this->exeContext->promiseAdapter->isThenable($value)
+        );
     }
 
     /**
@@ -1020,7 +1031,7 @@ class ReferenceExecutor implements ExecutorImplementation
 
             $completedItem = $this->completeValueCatchingError($itemType, $fieldNodes, $info, $itemPath, $itemUnaliasedPath, $item, $contextValue);
 
-            if (! $containsPromise && $this->getPromise($completedItem) !== null) {
+            if (! $containsPromise && $this->isPromise($completedItem)) {
                 $containsPromise = true;
             }
 
@@ -1350,7 +1361,9 @@ class ReferenceExecutor implements ExecutorImplementation
     protected function executeFields(ObjectType $parentType, $rootValue, array $path, array $unaliasedPath, \ArrayObject $fields, $contextValue)
     {
         $containsPromise = false;
+        $isScopedContext = $contextValue instanceof ScopedContext;
         $results = [];
+
         try {
             foreach ($fields as $responseName => $fieldNodes) {
                 $result = $this->resolveField(
@@ -1360,7 +1373,7 @@ class ReferenceExecutor implements ExecutorImplementation
                     $responseName,
                     $path,
                     $unaliasedPath,
-                    $this->maybeScopeContext($contextValue)
+                    $isScopedContext ? $contextValue->clone() : $contextValue
                 );
                 if ($result === static::$UNDEFINED) {
                     continue;
@@ -1473,19 +1486,5 @@ class ReferenceExecutor implements ExecutorImplementation
         );
 
         return $runtimeType;
-    }
-
-    /**
-     * @param mixed $contextValue
-     *
-     * @return mixed
-     */
-    protected function maybeScopeContext($contextValue)
-    {
-        if ($contextValue instanceof ScopedContext) {
-            return $contextValue->clone();
-        }
-
-        return $contextValue;
     }
 }
