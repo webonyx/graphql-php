@@ -108,6 +108,9 @@ class DocumentValidator
 
     protected static bool $initRules = false;
 
+    /** @var array<string, array<int, string>> */
+    protected static array $visitorKeysWithoutDescriptions;
+
     /**
      * Validate a GraphQL query against a schema.
      *
@@ -148,13 +151,29 @@ class DocumentValidator
                 Visitor::visitWithTypeInfo(
                     $typeInfo,
                     Visitor::visitInParallel($visitors)
-                )
+                ),
+                static::visitorKeysWithoutDescriptions()
             );
         } catch (ValidationAborted $e) {
             // The context already holds the abort error.
         }
 
         return $context->getErrors();
+    }
+
+    /**
+     * Descriptions are string values, but must not affect the validation of a query.
+     *
+     * @see https://spec.graphql.org/September2025/#sec-Descriptions
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected static function visitorKeysWithoutDescriptions(): array
+    {
+        return static::$visitorKeysWithoutDescriptions ??= array_map(
+            static fn (array $keys): array => array_values(array_diff($keys, ['description'])),
+            Visitor::VISITOR_KEYS
+        );
     }
 
     /**

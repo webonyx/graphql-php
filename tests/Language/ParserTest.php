@@ -5,13 +5,17 @@ namespace GraphQL\Tests\Language;
 use GraphQL\Error\SyntaxError;
 use GraphQL\Language\AST\ArgumentNode;
 use GraphQL\Language\AST\FieldNode;
+use GraphQL\Language\AST\FragmentDefinitionNode;
+use GraphQL\Language\AST\IntValueNode;
 use GraphQL\Language\AST\Location;
 use GraphQL\Language\AST\NameNode;
+use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\AST\NodeList;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\AST\StringValueNode;
+use GraphQL\Language\AST\VariableDefinitionNode;
 use GraphQL\Language\AST\VariableNode;
 use GraphQL\Language\Parser;
 use GraphQL\Language\Source;
@@ -475,6 +479,124 @@ GRAPHQL
         ];
 
         self::assertArrayEquals($expected, $result->toArray());
+    }
+
+    private static function assertLocation(int $start, int $end, Node $node): void
+    {
+        self::assertInstanceOf(Location::class, $node->loc);
+        self::assertSame(['start' => $start, 'end' => $end], $node->loc->toArray());
+    }
+
+    /** @see it('creates ast from nameless query with description') */
+    public function testCreatesAstFromNamelessQueryWithDescription(): void
+    {
+        $operation = Parser::parse(<<<'GRAPHQL'
+            "Description"
+            query {
+              node {
+                id
+              }
+            }
+            GRAPHQL)->definitions[0];
+
+        self::assertInstanceOf(OperationDefinitionNode::class, $operation);
+        self::assertNull($operation->name);
+        self::assertLocation(0, 43, $operation);
+
+        self::assertInstanceOf(StringValueNode::class, $operation->description);
+        self::assertSame('Description', $operation->description->value);
+        self::assertFalse($operation->description->block);
+        self::assertLocation(0, 13, $operation->description);
+    }
+
+    /** @see it('parses operation with description and variable descriptions') */
+    public function testParsesOperationWithDescriptionAndVariableDescriptions(): void
+    {
+        $operation = Parser::operationDefinition(<<<'GRAPHQL'
+            "Operation description"
+            query myQuery(
+              "Variable a description"
+              $a: Int,
+              """Variable b
+            multiline description"""
+              $b: String
+              $c: Boolean
+            ) {
+              field(a: $a, b: $b, c: $c)
+            }
+            GRAPHQL);
+
+        self::assertInstanceOf(StringValueNode::class, $operation->description);
+        self::assertSame('Operation description', $operation->description->value);
+
+        [$a, $b, $c] = iterator_to_array($operation->variableDefinitions);
+
+        self::assertInstanceOf(StringValueNode::class, $a->description);
+        self::assertSame('Variable a description', $a->description->value);
+        self::assertLocation(41, 75, $a);
+        self::assertSame('a', $a->variable->name->value);
+
+        self::assertInstanceOf(StringValueNode::class, $b->description);
+        self::assertSame("Variable b\nmultiline description", $b->description->value);
+        self::assertTrue($b->description->block);
+
+        self::assertNull($c->description);
+    }
+
+    /** @see it('descriptions on a short-hand query produce a sensible error') */
+    public function testDescriptionsOnAShortHandQueryProduceASensibleError(): void
+    {
+        try {
+            Parser::parse('{ a } """Invalid""" { __typename }');
+            self::fail('Expected a syntax error.');
+        } catch (SyntaxError $error) {
+            self::assertSame('Syntax Error: Unexpected description, descriptions are not supported on shorthand queries.', $error->getMessage());
+            self::assertEquals([new SourceLocation(1, 7)], $error->getLocations());
+        }
+    }
+
+    public function testDescriptionOnAShortHandQueryInPartialParsing(): void
+    {
+        try {
+            Parser::operationDefinition('"desc" { a }');
+            self::fail('Expected a syntax error.');
+        } catch (SyntaxError $error) {
+            self::assertSame('Syntax Error: Unexpected description, descriptions are not supported on shorthand queries.', $error->getMessage());
+            self::assertEquals([new SourceLocation(1, 1)], $error->getLocations());
+        }
+    }
+
+    /** @see it('parses variable definition with description, default value, and directives') */
+    public function testParsesVariableDefinitionWithDescriptionDefaultValueAndDirectives(): void
+    {
+        $variable = Parser::variableDefinition('"desc" $foo: Int = 42 @dir');
+
+        self::assertInstanceOf(StringValueNode::class, $variable->description);
+        self::assertSame('desc', $variable->description->value);
+        self::assertSame('foo', $variable->variable->name->value);
+        self::assertInstanceOf(IntValueNode::class, $variable->defaultValue);
+        self::assertCount(1, $variable->directives);
+    }
+
+    public function testParsesFragmentWithDescription(): void
+    {
+        $fragment = Parser::parse('"Fragment description" fragment Foo on Bar { baz }')->definitions[0];
+
+        self::assertInstanceOf(FragmentDefinitionNode::class, $fragment);
+        self::assertInstanceOf(StringValueNode::class, $fragment->description);
+        self::assertSame('Fragment description', $fragment->description->value);
+        self::assertLocation(0, 50, $fragment);
+    }
+
+    /** @see it('parses fragment with variable description (legacy)') */
+    public function testParsesFragmentWithVariableDescription(): void
+    {
+        $fragment = Parser::fragmentDefinition('fragment Foo("desc" $foo: Int) on Bar { baz }', ['experimentalFragmentVariables' => true]);
+
+        $variable = $fragment->variableDefinitions[0] ?? null;
+        self::assertInstanceOf(VariableDefinitionNode::class, $variable);
+        self::assertInstanceOf(StringValueNode::class, $variable->description);
+        self::assertSame('desc', $variable->description->value);
     }
 
     /** @see it('allows parsing without source location information') */
