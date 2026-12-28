@@ -143,7 +143,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'fido',
-                        'name and nickname are different fields'
+                        '"name" and "nickname" are different fields'
                     ),
                     [new SourceLocation(3, 9), new SourceLocation(4, 9)]
                 ),
@@ -185,7 +185,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'name',
-                        'nickname and name are different fields'
+                        '"nickname" and "name" are different fields'
                     ),
                     [new SourceLocation(3, 9), new SourceLocation(4, 9)]
                 ),
@@ -239,7 +239,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
-    /** @see it('conflicting args') */
+    /** @see it('conflicting arg values') */
     public function testConflictingArgs(): void
     {
         $this->expectFailsRule(
@@ -300,7 +300,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         ',
             [
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"a" and "b" are different fields'),
                     [new SourceLocation(7, 9), new SourceLocation(10, 9)]
                 ),
             ]
@@ -337,15 +337,15 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     ',
             [
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"a" and "b" are different fields'),
                     [new SourceLocation(18, 9), new SourceLocation(21, 9)]
                 ),
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'c and a are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"c" and "a" are different fields'),
                     [new SourceLocation(14, 11), new SourceLocation(18, 9)]
                 ),
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'c and b are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"c" and "b" are different fields'),
                     [new SourceLocation(14, 11), new SourceLocation(21, 9)]
                 ),
             ]
@@ -368,7 +368,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     ',
             [
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"a" and "b" are different fields'),
                     [new SourceLocation(5, 13), new SourceLocation(6, 13)]
                 ),
             ]
@@ -391,7 +391,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
     ',
             [
                 ErrorHelper::create(
-                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields'),
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"a" and "b" are different fields'),
                     [new SourceLocation(5, 13), new SourceLocation(6, 13)]
                 ),
             ]
@@ -417,7 +417,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'field',
-                        [['x', 'a and b are different fields']]
+                        [['x', '"a" and "b" are different fields']]
                     ),
                     [
                         new SourceLocation(3, 9),
@@ -452,8 +452,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'field',
                         [
-                            ['x', 'a and b are different fields'],
-                            ['y', 'c and d are different fields'],
+                            ['x', '"a" and "b" are different fields'],
+                            ['y', '"c" and "d" are different fields'],
                         ]
                     ),
                     [
@@ -464,6 +464,74 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                         new SourceLocation(8, 11),
                         new SourceLocation(9, 11),
                     ]
+                ),
+            ]
+        );
+    }
+
+    /** @see it('does not compare subfields of incompatible parent calls') */
+    public function testDoesNotCompareSubfieldsOfIncompatibleParentCalls(): void
+    {
+        $schema = BuildSchema::build('type Query { dog: Dog } type Dog { name: String, mother: Dog, father: Dog }');
+
+        $this->expectFailsRuleWithSchema(
+            $schema,
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            fragment incompatibleParents on Dog {
+              parent: mother {
+                value: name
+              }
+              parent: father {
+                value: mother { name }
+              }
+            }
+            GRAPHQL,
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('parent', '"mother" and "father" are different fields'),
+                    [new SourceLocation(2, 3), new SourceLocation(5, 3)]
+                ),
+            ]
+        );
+    }
+
+    /** @see it('still compares subfields of each compatible parent-call group') */
+    public function testStillComparesSubfieldsOfEachCompatibleParentCallGroup(): void
+    {
+        $schema = BuildSchema::build('type Query { dog: Dog } type Dog { name: String, mother: Dog, father: Dog }');
+
+        $this->expectFailsRuleWithSchema(
+            $schema,
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            fragment mixedParents on Dog {
+              parent: mother {
+                value: name
+              }
+              parent: mother {
+                value: mother { name }
+              }
+              parent: father { name }
+            }
+            GRAPHQL,
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('parent', [['value', '"name" and "mother" are different fields']]),
+                    [
+                        new SourceLocation(2, 3),
+                        new SourceLocation(3, 5),
+                        new SourceLocation(5, 3),
+                        new SourceLocation(6, 5),
+                    ]
+                ),
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('parent', '"mother" and "father" are different fields'),
+                    [new SourceLocation(2, 3), new SourceLocation(8, 3)]
+                ),
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('parent', '"mother" and "father" are different fields'),
+                    [new SourceLocation(5, 3), new SourceLocation(8, 3)]
                 ),
             ]
         );
@@ -492,7 +560,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'field',
-                        [['deepField', [['x', 'a and b are different fields']]]]
+                        [['deepField', [['x', '"a" and "b" are different fields']]]]
                     ),
                     [
                         new SourceLocation(3, 9),
@@ -533,7 +601,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'deepField',
-                        [['x', 'a and b are different fields']]
+                        [['x', '"a" and "b" are different fields']]
                     ),
                     [
                         new SourceLocation(4, 11),
@@ -580,7 +648,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'deeperField',
-                        [['x', 'a and b are different fields']]
+                        [['x', '"a" and "b" are different fields']]
                     ),
                     [
                         new SourceLocation(12, 11),
@@ -627,8 +695,8 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'field',
                         [
-                            ['x', 'a and b are different fields'],
-                            ['y', 'c and d are different fields'],
+                            ['x', '"a" and "b" are different fields'],
+                            ['y', '"c" and "d" are different fields'],
                         ]
                     ),
                     [
@@ -639,6 +707,35 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                         new SourceLocation(22, 9),
                         new SourceLocation(18, 9),
                     ]
+                ),
+            ]
+        );
+    }
+
+    /** @see it('reports deep conflict after nested fragments') */
+    public function testReportsDeepConflictAfterNestedFragments(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            fragment F on T {
+              ...G
+            }
+            fragment G on T {
+              ...H
+            }
+            fragment H on T {
+              x: a
+            }
+            {
+              x: b
+              ...F
+            }
+            GRAPHQL,
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"b" and "a" are different fields'),
+                    [new SourceLocation(11, 3), new SourceLocation(8, 3)]
                 ),
             ]
         );
@@ -691,7 +788,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'scalar',
-                        'they return conflicting types Int and String!'
+                        'they return conflicting types "Int" and "String!"'
                     ),
                     [
                         new SourceLocation(5, 15),
@@ -865,12 +962,47 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'scalar',
-                        'they return conflicting types Int and String'
+                        'they return conflicting types "Int" and "String"'
                     ),
                     [
                         new SourceLocation(5, 15),
                         new SourceLocation(8, 15),
                     ]
+                ),
+            ]
+        );
+    }
+
+    /** @see it('does not compare subfields after a response-type conflict') */
+    public function testDoesNotCompareSubfieldsAfterAResponseTypeConflict(): void
+    {
+        $schema = BuildSchema::build(<<<'GRAPHQL'
+        type Query { someBox: SomeBox }
+        union SomeBox = StringBox | IntBox
+        type StringBox { listNode: [Node] }
+        type IntBox { node: Node }
+        type Node { id: ID, name: String }
+        GRAPHQL);
+
+        $this->expectFailsRuleWithSchema(
+            $schema,
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            {
+              someBox {
+                ... on StringBox {
+                  parent: listNode { value: name }
+                }
+                ... on IntBox {
+                  parent: node { value: id }
+                }
+              }
+            }
+            GRAPHQL,
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('parent', 'they return conflicting types "[Node]" and "Node"'),
+                    [new SourceLocation(4, 7), new SourceLocation(7, 7)]
                 ),
             ]
         );
@@ -930,7 +1062,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'other',
-                        [['scalar', 'scalar and unrelatedField are different fields']]
+                        [['scalar', '"scalar" and "unrelatedField" are different fields']]
                     ),
                     [
                         new SourceLocation(31, 11),
@@ -965,7 +1097,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'scalar',
-                        'they return conflicting types String! and String'
+                        'they return conflicting types "String!" and "String"'
                     ),
                     [
                         new SourceLocation(5, 15),
@@ -1002,7 +1134,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'box',
-                        'they return conflicting types [StringBox] and StringBox'
+                        'they return conflicting types "[StringBox]" and "StringBox"'
                     ),
                     [
                         new SourceLocation(5, 15),
@@ -1035,7 +1167,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'box',
-                        'they return conflicting types StringBox and [StringBox]'
+                        'they return conflicting types "StringBox" and "[StringBox]"'
                     ),
                     [
                         new SourceLocation(5, 15),
@@ -1046,6 +1178,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
+    /** @see it('disallows differing subfields') */
     public function testDisallowsDifferingSubfields(): void
     {
         $this->expectFailsRuleWithSchema(
@@ -1072,7 +1205,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'val',
-                        'scalar and unrelatedField are different fields'
+                        '"scalar" and "unrelatedField" are different fields'
                     ),
                     [
                         new SourceLocation(6, 17),
@@ -1109,7 +1242,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'box',
-                        [['scalar', 'they return conflicting types String and Int']]
+                        [['scalar', 'they return conflicting types "String" and "Int"']]
                     ),
                     [
                         new SourceLocation(5, 15),
@@ -1164,7 +1297,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
-    /** @see it('allows inline typeless fragments') */
+    /** @see it('allows inline fragments without type condition') */
     public function testAllowsInlineTypelessFragments(): void
     {
         $this->expectPassesRuleWithSchema(
@@ -1211,7 +1344,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'edges',
-                        [['node', [['id', 'name and id are different fields']]]]
+                        [['node', [['id', '"name" and "id" are different fields']]]]
                     ),
                     [
                         new SourceLocation(5, 13),
@@ -1247,11 +1380,18 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
-    /** @see it('error message contains hint for alias conflict') */
+    /** @see it('works for field names that are JS keywords') */
+    public function testWorksForFieldNamesThatAreJsKeywords(): void
+    {
+        $schema = BuildSchema::build('type Foo { constructor: String } type Query { foo: Foo }');
+
+        $this->expectPassesRuleWithSchema($schema, new OverlappingFieldsCanBeMerged(), '{ foo { constructor } }');
+    }
+
     public function testErrorMessageContainsHintForAliasConflict(): void
     {
         // The error template should end with a hint for the user to try using different aliases.
-        $error = OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', 'a and b are different fields');
+        $error = OverlappingFieldsCanBeMerged::fieldsConflictMessage('x', '"a" and "b" are different fields');
         $hint = 'Use different aliases on the fields to fetch both if this was intentional.';
 
         self::assertStringEndsWith($hint, $error);
@@ -1279,6 +1419,46 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         );
     }
 
+    /** @see it('does not infinite loop on recursive fragment with a field named after fragment') */
+    public function testDoesNotInfiniteLoopOnRecursiveFragmentWithAFieldNamedAfterFragment(): void
+    {
+        $this->expectPassesRule(
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            {
+              ...fragA
+              fragA
+            }
+
+            fragment fragA on Query { ...fragA }
+            GRAPHQL
+        );
+    }
+
+    /** @see it('finds invalid cases even with field named after fragment') */
+    public function testFindsInvalidCasesEvenWithFieldNamedAfterFragment(): void
+    {
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            {
+              fragA
+              ...fragA
+            }
+
+            fragment fragA on Type {
+              fragA: b
+            }
+            GRAPHQL,
+            [
+                ErrorHelper::create(
+                    OverlappingFieldsCanBeMerged::fieldsConflictMessage('fragA', '"fragA" and "b" are different fields'),
+                    [new SourceLocation(2, 3), new SourceLocation(7, 3)]
+                ),
+            ]
+        );
+    }
+
     /** @see it('does not infinite loop on transitively recursive fragment') */
     public function testDoesNotInfiniteLoopOnTransitivelyRecursiveFragment(): void
     {
@@ -1289,6 +1469,77 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         fragment fragB on Human { name, ...fragC }
         fragment fragC on Human { name, ...fragA }
         '
+        );
+    }
+
+    /** @see it('does not infinite loop on recursive fragments separated by fields') */
+    public function testDoesNotInfiniteLoopOnRecursiveFragmentsSeparatedByFields(): void
+    {
+        // graphql-js accepts this and leaves the cycle to NoFragmentCycles.
+        // This rule compares deeper and deeper until it reaches the depth limit.
+        $this->expectFailsRule(
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            {
+              ...fragA
+              ...fragB
+            }
+
+            fragment fragA on T {
+              x {
+                ...fragA
+                x {
+                  ...fragA
+                }
+              }
+            }
+
+            fragment fragB on T {
+              x {
+                ...fragB
+                x {
+                  ...fragB
+                }
+              }
+            }
+            GRAPHQL,
+            [ErrorHelper::create('Field comparison depth limit reached. Validation aborted.')]
+        );
+    }
+
+    /** @see it('rechecks field-to-fragment comparisons when parents can overlap') */
+    public function testRechecksFieldToFragmentComparisonsWhenParentsCanOverlap(): void
+    {
+        $schema = BuildSchema::build(<<<'GRAPHQL'
+        type Query { item: Item }
+        interface Item { child: Leaf }
+        type A implements Item { child: Leaf }
+        type B implements Item { child: Leaf }
+        type Leaf { first: Int second: Int }
+        GRAPHQL);
+
+        $document = Parser::parse(<<<'GRAPHQL'
+        {
+          item {
+            ...Left
+            ... on B { child { ...Right ...RightAgain } }
+          }
+          other: item {
+            ...Left
+            ... on A { child { ...Right } }
+          }
+        }
+        fragment Left on A { child { value: first } }
+        fragment Right on Leaf { value: second }
+        fragment RightAgain on Leaf { ...Right }
+        GRAPHQL);
+
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertSame(
+            'Fields "child" conflict because subfields "value" conflict because "first" and "second" are different fields. Use different aliases on the fields to fetch both if this was intentional.',
+            $errors[0]->getMessage()
         );
     }
 
@@ -1321,7 +1572,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
 
         self::assertNotEmpty($errors);
         self::assertStringContainsString(
-            'name and nickname are different fields',
+            '"name" and "nickname" are different fields',
             $errors[0]->getMessage(),
         );
     }
@@ -1675,7 +1926,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         self::assertSame([], $errors);
     }
 
-    /** @see it('find invalid case even with immediately recursive fragment') */
+    /** @see it('finds invalid case even with immediately recursive fragment') */
     public function testFindInvalidCaseEvenWithImmediatelyRecursiveFragment(): void
     {
         $this->expectFailsRule(
@@ -1691,7 +1942,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
                 ErrorHelper::create(
                     OverlappingFieldsCanBeMerged::fieldsConflictMessage(
                         'fido',
-                        'name and nickname are different fields'
+                        '"name" and "nickname" are different fields'
                     ),
                     [
                         new SourceLocation(4, 9),
@@ -1749,6 +2000,23 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         self::assertSame([], $errors);
     }
 
+    /** @see it('allows different order of input object fields in arg values') */
+    public function testAllowsDifferentOrderOfInputObjectFieldsInArgValues(): void
+    {
+        $schema = BuildSchema::build('input SomeInput { a: String, b: String } type Query { someField(arg: SomeInput): String }');
+
+        $this->expectPassesRuleWithSchema(
+            $schema,
+            new OverlappingFieldsCanBeMerged(),
+            <<<'GRAPHQL'
+            {
+              someField(arg: { a: null, b: null })
+              someField(arg: { b: null, a: null })
+            }
+            GRAPHQL
+        );
+    }
+
     /** @see it('accepts several overlapping fields with identical values') */
     public function testAcceptsSeveralOverlappingFieldsWithIdenticalValues(): void
     {
@@ -1766,10 +2034,11 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
 
         $errors = DocumentValidator::validate($schema, Parser::parse('{ result { ... on A { value value } ... on B { value value } } }'), [new OverlappingFieldsCanBeMerged()]);
 
-        // graphql-js reports this conflict 4 times, once per field pair; repeated fields deduplicate here.
+        // graphql-js reports four conflicts, one per pair of occurrences.
+        // PHP keeps the first occurrence on each type before comparing fields.
         self::assertCount(1, $errors);
         self::assertSame(
-            'Fields "value" conflict because they return conflicting types [Int!]! and [String!]!. Use different aliases on the fields to fetch both if this was intentional.',
+            'Fields "value" conflict because they return conflicting types "[Int!]!" and "[String!]!". Use different aliases on the fields to fetch both if this was intentional.',
             $errors[0]->getMessage(),
         );
     }
@@ -1791,6 +2060,21 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         self::assertCount(2, self::fieldNodesWithAlias($errors[0]->getNodes(), 'cause'));
     }
 
+    /** @see it('retains leaf locations when abbreviating a long conflict path') */
+    public function testRetainsLeafLocationsWhenAbbreviatingALongConflictPath(): void
+    {
+        $schema = BuildSchema::build('type Query { child: Query, left: Int, right: Int }');
+
+        $nesting = str_repeat('child { ', 21);
+        $closing = str_repeat(' }', 21);
+        $document = Parser::parse("{ {$nesting} same: left {$closing} {$nesting} same: right {$closing} }");
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertCount(40, $errors[0]->getLocations());
+        self::assertCount(2, self::fieldNodesWithAlias($errors[0]->getNodes(), 'same'));
+    }
+
     /** @see it('retains small nested descriptions and conflict locations') */
     public function testRetainsSmallNestedDescriptionsAndConflictLocations(): void
     {
@@ -1801,7 +2085,7 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         $errors = DocumentValidator::validate($schema, Parser::parse("{ {$nesting} same: left {$closing} {$nesting} same: right {$closing} }"), [new OverlappingFieldsCanBeMerged()]);
 
         self::assertCount(1, $errors);
-        self::assertStringContainsString('left and right are different fields', $errors[0]->getMessage());
+        self::assertStringContainsString('"left" and "right" are different fields', $errors[0]->getMessage());
         self::assertCount(16, $errors[0]->getLocations());
         self::assertCount(2, self::fieldNodesWithAlias($errors[0]->getNodes(), 'same'));
     }
@@ -1833,6 +2117,32 @@ final class OverlappingFieldsCanBeMergedTest extends ValidatorTestCase
         self::assertStringContainsString(str_repeat('name', 250) . '...', $errors[0]->getMessage());
         self::assertStringNotContainsString($name, $errors[0]->getMessage());
         self::assertCount(2, $errors[0]->getLocations());
+        // PHP caps the complete leaf reason, while graphql-js abbreviates individual field names.
+        self::assertStringContainsString(' conflict because "' . substr($name, 0, 999) . '.... Use different aliases', $errors[0]->getMessage());
+    }
+
+    /** @see it('abbreviates long lists of nested reasons') */
+    public function testAbbreviatesLongListsOfNestedReasons(): void
+    {
+        $schema = BuildSchema::build('type Query { child: Query, left: Int, right: Int }');
+
+        $left = [];
+        $right = [];
+        for ($i = 0; $i < 5; ++$i) {
+            $name = "field{$i}_" . str_repeat('detail', 40);
+            $left[] = "{$name}: left";
+            $right[] = "{$name}: right";
+        }
+
+        $first = implode(' ', $left);
+        $second = implode(' ', $right);
+        $document = Parser::parse("{ child { {$first} } child { {$second} } }");
+        $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('...', $errors[0]->getMessage());
+        self::assertLessThan(1200, strlen($errors[0]->getMessage()));
+        self::assertCount(12, $errors[0]->getLocations());
     }
 
     /**
@@ -1895,8 +2205,8 @@ second line""", children: [{ text: "value", children: [] }, {}] })
 second line""" })
         }'), [new OverlappingFieldsCanBeMerged()]);
 
-        // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
-        self::assertCount(1, $errors);
+        // Input object fields are unordered, including inside lists.
+        self::assertSame([], $errors);
     }
 
     /** @see it('compares object fields without changing the source AST') */
@@ -1911,8 +2221,8 @@ second line""" })
 
         $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
 
-        // graphql-js accepts this, since input object fields are unordered; this rule compares printed values.
-        self::assertCount(1, $errors);
+        // Sorting input object fields preserves the relative order of duplicate names.
+        self::assertSame([], $errors);
         self::assertSame($printedDocument, Printer::doPrint($document));
     }
 
@@ -1939,7 +2249,7 @@ second line""" })
         $errors = DocumentValidator::validate($schema, $document, [new OverlappingFieldsCanBeMerged()]);
 
         self::assertSame(
-            [OverlappingFieldsCanBeMerged::fieldsConflictMessage('value', 'they return conflicting types Int and String')],
+            [OverlappingFieldsCanBeMerged::fieldsConflictMessage('value', 'they return conflicting types "Int" and "String"')],
             array_map(static fn (Error $error): string => $error->getMessage(), $errors)
         );
     }
