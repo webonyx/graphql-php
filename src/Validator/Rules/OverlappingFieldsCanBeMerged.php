@@ -8,9 +8,12 @@ use GraphQL\Language\AST\FieldNode;
 use GraphQL\Language\AST\FragmentDefinitionNode;
 use GraphQL\Language\AST\FragmentSpreadNode;
 use GraphQL\Language\AST\InlineFragmentNode;
+use GraphQL\Language\AST\ListValueNode;
 use GraphQL\Language\AST\Node;
 use GraphQL\Language\AST\NodeKind;
 use GraphQL\Language\AST\NodeList;
+use GraphQL\Language\AST\ObjectFieldNode;
+use GraphQL\Language\AST\ObjectValueNode;
 use GraphQL\Language\AST\SelectionSetNode;
 use GraphQL\Language\Printer;
 use GraphQL\Type\Definition\FieldDefinition;
@@ -361,6 +364,9 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     }
 
     /**
+     * Keep the first field for each fingerprint within a response name to bound comparison work.
+     * graphql-js compares repeated occurrences separately, so it can report more conflicts for the same selections.
+     *
      * @phpstan-param array<int, FieldInfo> $fields
      *
      * @throws \JsonException
@@ -498,7 +504,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             $name1 = $ast1->name->value;
             $name2 = $ast2->name->value;
             if ($name1 !== $name2) {
-                return $this->leafConflict($context, $responseName, "{$name1} and {$name2} are different fields", $ast1, $ast2);
+                return $this->leafConflict($context, $responseName, "\"{$name1}\" and \"{$name2}\" are different fields", $ast1, $ast2);
             }
 
             if (! $this->fieldsHaveSameArguments($context, $ast1, $ast2)) {
@@ -511,7 +517,7 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
             && $type2 !== null
             && $this->doTypesConflict($context, $type1, $type2)
         ) {
-            return $this->leafConflict($context, $responseName, "they return conflicting types {$type1} and {$type2}", $ast1, $ast2);
+            return $this->leafConflict($context, $responseName, "they return conflicting types \"{$type1}\" and \"{$type2}\"", $ast1, $ast2);
         }
 
         // Collect and compare sub-fields.
@@ -614,7 +620,43 @@ class OverlappingFieldsCanBeMerged extends ValidationRule
     /** @throws \JsonException */
     protected function printedValue(Node $value): string
     {
-        return $this->printedValues[$value] ??= Printer::doPrint($value);
+        return $this->printedValues[$value] ??= Printer::doPrint($this->sortInputObjectFields($value));
+    }
+
+    /**
+     * Sort input object fields on copies, preserving list order and the order of duplicate field names.
+     *
+     * @template T of Node
+     *
+     * @param T $value
+     *
+     * @return T
+     */
+    protected function sortInputObjectFields(Node $value): Node
+    {
+        if ($value instanceof ObjectValueNode) {
+            $fieldsByName = [];
+            foreach ($value->fields as $field) {
+                $fieldsByName[$field->name->value][] = $this->sortInputObjectFields($field);
+            }
+
+            ksort($fieldsByName, SORT_STRING);
+            $value = clone $value;
+            $value->fields = new NodeList(array_merge(...array_values($fieldsByName)));
+        } elseif ($value instanceof ListValueNode) {
+            $values = [];
+            foreach ($value->values as $item) {
+                $values[] = $this->sortInputObjectFields($item);
+            }
+
+            $value = clone $value;
+            $value->values = new NodeList($values);
+        } elseif ($value instanceof ObjectFieldNode) {
+            $value = clone $value;
+            $value->value = $this->sortInputObjectFields($value->value);
+        }
+
+        return $value;
     }
 
     /**
