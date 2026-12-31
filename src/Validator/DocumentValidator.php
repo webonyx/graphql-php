@@ -15,6 +15,7 @@ use GraphQL\Validator\Rules\KnownArgumentNames;
 use GraphQL\Validator\Rules\KnownArgumentNamesOnDirectives;
 use GraphQL\Validator\Rules\KnownDirectives;
 use GraphQL\Validator\Rules\KnownFragmentNames;
+use GraphQL\Validator\Rules\KnownOperationTypes;
 use GraphQL\Validator\Rules\KnownTypeNames;
 use GraphQL\Validator\Rules\LoneAnonymousOperation;
 use GraphQL\Validator\Rules\LoneSchemaDefinition;
@@ -185,6 +186,7 @@ class DocumentValidator
     {
         return self::$defaultRules ??= [
             ExecutableDefinitions::class => new ExecutableDefinitions(),
+            KnownOperationTypes::class => new KnownOperationTypes(),
             UniqueOperationNames::class => new UniqueOperationNames(),
             LoneAnonymousOperation::class => new LoneAnonymousOperation(),
             SingleFieldSubscription::class => new SingleFieldSubscription(),

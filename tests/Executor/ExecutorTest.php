@@ -23,7 +23,6 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
-use GraphQL\Validator\DocumentValidator;
 use PHPUnit\Framework\TestCase;
 use React\Promise\Deferred as ReactDeferred;
 
@@ -1059,7 +1058,6 @@ final class ExecutorTest extends TestCase
 
         if ($operation !== 'query') {
             $schema->assertValid();
-            self::assertSame([], DocumentValidator::validate($schema, $document));
         }
 
         self::assertSame([
