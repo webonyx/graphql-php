@@ -2746,6 +2746,16 @@ function setQueryBatching(bool $enableBatching): self
 
 ```php
 /**
+ * Enable GraphQL-over-HTTP handling.
+ * Disabled by default for compatibility.
+ *
+ * @api
+ */
+function setGraphQLOverHttp(bool $enabled): self
+```
+
+```php
+/**
  * Options for parsing, validation and execution, see RequestOptions in GraphQL.
  *
  * @phpstan-param RequestOptions $executionOptions
