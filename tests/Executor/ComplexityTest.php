@@ -9,6 +9,7 @@ use GraphQL\Tests\Validator\QuerySecuritySchema;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Schema;
+use GraphQL\Utils\BuildSchema;
 use PHPUnit\Framework\TestCase;
 
 final class ComplexityTest extends TestCase
@@ -50,6 +51,17 @@ final class ComplexityTest extends TestCase
 
         self::assertSame(['Variable "$withDogs" of required type "Boolean!" was not provided.'], array_map(static fn (Error $error): string => $error->getMessage(), $errors));
         self::assertSame(0, $complexity);
+    }
+
+    public function testInputObjectCoercionUsesTheVariableEncoding(): void
+    {
+        $schema = BuildSchema::build('input Filter { tag: String } type Query { search(filter: Filter): Int }');
+        $document = Parser::parse('query ($f: Filter) { search(filter: $f) @include(if: true) }');
+        $variables = ['f' => []];
+
+        self::assertSame([[], 1], Complexity::calculate($schema, $document, $variables));
+        [$errors] = Complexity::calculate($schema, $document, $variables, null, ['requireObjectInputs' => true]);
+        self::assertSame('Variable "$f" got invalid value []; Expected type "Filter" to be an object.', $errors[0]->getMessage());
     }
 
     public function testReturnsMoreCoercionErrorsThanTheValidationErrorLimit(): void

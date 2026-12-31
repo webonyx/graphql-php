@@ -20,6 +20,7 @@ use GraphQL\Utils\Utils;
  * @phpstan-type FieldResolver callable(mixed, array<string, mixed>, mixed, ResolveInfo): mixed
  * @phpstan-type ExecutionOptions array{
  *   maxCoercionErrors?: int,
+ *   requireObjectInputs?: bool,
  *   maxLookAheadFields?: int,
  *   maxQueryComplexity?: int,
  * }
@@ -28,6 +29,9 @@ use GraphQL\Utils\Utils;
  * - **maxCoercionErrors**:
  *   Variable coercion aborts with an additional error once it finds more errors than this.
  *   Defaults to 50.
+ * - **requireObjectInputs**:
+ *   Require `stdClass` for input objects in variables when JSON decoding preserves the distinction between objects and lists.
+ *   Defaults to false so callers that decode objects as associative arrays can pass `[]` for `{}`.
  * - **maxLookAheadFields**:
  *   `ResolveInfo::getFieldSelection()`, `getFieldSelectionWithAliases()` and `lookAhead()` throw once they visit more fields, fragments and merged keys than this.
  *   Defaults to `ResolveInfo::MAX_LOOK_AHEAD_FIELDS`.

@@ -65,6 +65,7 @@ class Complexity
         };
         $rule->setRawVariableValues($variableValues);
         $rule->setMaxCoercionErrors($maxCoercionErrors);
+        $rule->setRequireObjectInputs($options['requireObjectInputs'] ?? false);
 
         $errors = DocumentValidator::validate($schema, $document, [$rule], null, ['maxErrors' => PHP_INT_MAX]);
 

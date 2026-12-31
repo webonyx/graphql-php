@@ -258,7 +258,11 @@ class Helper
                 throw new BatchedQueriesAreNotSupported('Batched queries are not supported by this server');
             }
 
-            $errors = $this->validateOperationParams($op);
+            // Only the HTTP parser has checked the original JSON shapes.
+            // Pre-parsed parameters still need validation, even in HTTP mode.
+            $errors = $op instanceof HttpOperationParams
+                ? []
+                : $this->validateOperationParams($op);
 
             if ($errors !== []) {
                 $locatedErrors = array_map(
@@ -290,6 +294,11 @@ class Helper
                 throw new GetMethodSupportsOnlyQueryOperation('GET supports only query operation');
             }
 
+            $options = $config->getExecutionOptions();
+            if ($op instanceof HttpOperationParams) {
+                $options['requireObjectInputs'] = true;
+            }
+
             $result = GraphQL::promiseToExecute(
                 $promiseAdapter,
                 $config->getSchema(),
@@ -300,7 +309,7 @@ class Helper
                 $op->operation,
                 $config->getFieldResolver(),
                 $this->resolveValidationRules($config, $op, $doc, $operationType),
-                $config->getExecutionOptions()
+                $options
             );
         } catch (RequestError $e) {
             $result = $promiseAdapter->createFulfilled(

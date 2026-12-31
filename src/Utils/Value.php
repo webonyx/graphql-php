@@ -39,8 +39,14 @@ class Value
      *
      * @phpstan-return CoercedValue|CoercedErrors
      */
-    public static function coerceInputValue($value, InputType $type, ?array $path, ?Schema $schema, int $maxErrors): array
-    {
+    public static function coerceInputValue(
+        $value,
+        InputType $type,
+        ?array $path,
+        ?Schema $schema,
+        int $maxErrors,
+        bool $requireObjectInputs = false
+    ): array {
         if ($type instanceof NonNull) {
             if ($value === null) {
                 return self::ofErrors([
@@ -49,7 +55,7 @@ class Value
             }
 
             // @phpstan-ignore-next-line wrapped type is known to be input type after schema validation
-            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors);
+            return self::coerceInputValue($value, $type->getWrappedType(), $path, $schema, $maxErrors, $requireObjectInputs);
         }
 
         if ($value === null) {
@@ -88,6 +94,7 @@ class Value
                         [...$path ?? [], $index],
                         $schema,
                         $maxErrors - count($errors),
+                        $requireObjectInputs,
                     );
 
                     if (isset($coercedItem['errors'])) {
@@ -106,7 +113,7 @@ class Value
             }
 
             // Lists accept a non-list value as a list of one.
-            $coercedItem = self::coerceInputValue($value, $itemType, $path, $schema, $maxErrors);
+            $coercedItem = self::coerceInputValue($value, $itemType, $path, $schema, $maxErrors, $requireObjectInputs);
 
             return isset($coercedItem['errors'])
                 ? $coercedItem
@@ -119,7 +126,7 @@ class Value
             // Cast objects to associative array before checking the fields.
             // Note that the coerced value will be an array.
             $value = (array) $value;
-        } elseif (! is_array($value) || static::isNonEmptyList($value)) {
+        } elseif ($requireObjectInputs || ! is_array($value) || static::isNonEmptyList($value)) {
             return self::ofErrors([
                 CoercionError::make("Expected type \"{$type->name}\" to be an object.", $path, $value),
             ]);
@@ -141,6 +148,7 @@ class Value
                     [...$path ?? [], $fieldName],
                     $schema,
                     $maxErrors - count($errors),
+                    $requireObjectInputs,
                 );
 
                 if (isset($coercedField['errors'])) {
