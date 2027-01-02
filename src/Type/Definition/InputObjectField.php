@@ -5,7 +5,10 @@ namespace GraphQL\Type\Definition;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\InputValueDefinitionNode;
+use GraphQL\Language\AST\Node;
+use GraphQL\Language\AST\ValueNode;
 use GraphQL\Type\Schema;
+use GraphQL\Utils\AST;
 use GraphQL\Utils\Utils;
 
 /**
@@ -14,6 +17,7 @@ use GraphQL\Utils\Utils;
  *   name: string,
  *   type: ArgumentType,
  *   defaultValue?: mixed,
+ *   defaultValueNode?: ValueNode&Node,
  *   description?: string|null,
  *   deprecationReason?: string|null,
  *   directives?: array<DirectiveNode>|null,
@@ -23,11 +27,14 @@ use GraphQL\Utils\Utils;
  *   name?: string,
  *   type: ArgumentType,
  *   defaultValue?: mixed,
+ *   defaultValueNode?: ValueNode&Node,
  *   description?: string|null,
  *   deprecationReason?: string|null,
  *   directives?: array<DirectiveNode>|null,
  *   astNode?: InputValueDefinitionNode|null
  * }
+ *
+ * The option `defaultValueNode` is internal.
  */
 class InputObjectField
 {
@@ -59,6 +66,10 @@ class InputObjectField
         $this->astNode = $config['astNode'] ?? null;
 
         $this->config = $config;
+
+        if ($this->defaultValue instanceof UnresolvedDefaultValue) {
+            $this->defaultValue = null;
+        }
     }
 
     /** @return Type&InputType */
@@ -69,7 +80,31 @@ class InputObjectField
 
     public function defaultValueExists(): bool
     {
+        if (isset($this->config['defaultValue']) && $this->config['defaultValue'] instanceof UnresolvedDefaultValue) {
+            $this->resolveDefaultValue($this->config['defaultValue']);
+        }
+
         return array_key_exists('defaultValue', $this->config);
+    }
+
+    protected function resolveDefaultValue(UnresolvedDefaultValue $unresolvedDefaultValue): void
+    {
+        // Must happen before the evaluation, because an invalid default value may reference this field again
+        unset($this->config['defaultValue']);
+
+        try {
+            $defaultValue = AST::valueFromAST($unresolvedDefaultValue->valueNode, $this->getType());
+        } catch (\Throwable $error) {
+            $this->config['defaultValue'] = $unresolvedDefaultValue;
+
+            throw $error;
+        }
+
+        $this->config['defaultValueNode'] = $unresolvedDefaultValue->valueNode;
+        if ($defaultValue !== Utils::undefined()) {
+            $this->defaultValue = $defaultValue;
+            $this->config['defaultValue'] = $defaultValue;
+        }
     }
 
     public function isRequired(): bool

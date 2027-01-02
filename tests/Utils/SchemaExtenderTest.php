@@ -33,8 +33,10 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
+use GraphQL\Type\Introspection;
 use GraphQL\Type\Schema;
 use GraphQL\Utils\AST;
+use GraphQL\Utils\BuildClientSchema;
 use GraphQL\Utils\BuildSchema;
 use GraphQL\Utils\SchemaExtender;
 use GraphQL\Utils\SchemaPrinter;
@@ -1833,6 +1835,57 @@ GRAPHQL,
             GRAPHQL,
             SchemaPrinter::doPrint($extendedSchema)
         );
+    }
+
+    public function testReportsCircularDefaultValueIntroducedThroughExtension(): void
+    {
+        $schema = BuildSchema::build(/** @lang GraphQL */ '
+          type Query {
+            field(arg: A): String
+          }
+
+          input A {
+            y: Int
+          }
+        ');
+
+        $extendedSchema = SchemaExtender::extend($schema, Parser::parse(/** @lang GraphQL */ '
+          extend input A {
+            x: A = {}
+          }
+        '));
+
+        $errors = $extendedSchema->validate();
+        self::assertCount(1, $errors);
+        self::assertSame('Invalid circular reference. The default value of Input Object field A.x references itself.', $errors[0]->getMessage());
+    }
+
+    /** @dataProvider circularDefaultValueInClientSchema */
+    public function testReportsCircularDefaultValueAfterExtendingClientSchema(string $sdl, string $extensionSdl, string $expectedMessage): void
+    {
+        $schema = BuildSchema::build("type Query { field(arg: A): String } {$sdl}");
+        $clientSchema = BuildClientSchema::build(Introspection::fromSchema($schema));
+
+        $extendedSchema = SchemaExtender::extend($clientSchema, Parser::parse($extensionSdl));
+
+        $errors = $extendedSchema->validate();
+        self::assertCount(1, $errors);
+        self::assertSame($expectedMessage, $errors[0]->getMessage());
+    }
+
+    /** @return iterable<array{string, string, string}> */
+    public static function circularDefaultValueInClientSchema(): iterable
+    {
+        yield 'existing cycle' => [
+            'input A { x: A = {} }',
+            'type Z { a: Int }',
+            'Invalid circular reference. The default value of Input Object field A.x references itself.',
+        ];
+        yield 'cycle completed by extension' => [
+            'input A { x: B = {} } input B { y: Int }',
+            'extend input B { a: A = {} }',
+            'Invalid circular reference. The default value of Input Object field A.x references itself via the default values of: B.a.',
+        ];
     }
 
     /** @see https://github.com/webonyx/graphql-php/pull/929 */

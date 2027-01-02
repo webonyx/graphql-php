@@ -675,6 +675,193 @@ final class BuildSchemaTest extends TestCaseBase
         self::assertFalse($filter->getField('status')->defaultValueExists());
     }
 
+    public function testInputFieldDefaultValueReferencingItsOwnType(): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            input A {
+              x: A = {x: null}
+              y: Int = 5
+            }
+
+            GRAPHQL);
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        self::assertSame(['x' => null, 'y' => 5], $a->getField('x')->defaultValue);
+    }
+
+    /**
+     * @param array<string, string> $readOrder
+     *
+     * @dataProvider mutuallyReferencingDefaultValuesReadOrder
+     */
+    public function testInputFieldDefaultValuesReferencingEachOthersTypes(array $readOrder): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            input A {
+              x: B = {z: null}
+            }
+
+            input B {
+              z: A = {}
+            }
+
+            GRAPHQL);
+
+        $defaultValues = [];
+        foreach ($readOrder as $typeName => $fieldName) {
+            $type = $schema->getType($typeName);
+            self::assertInstanceOf(InputObjectType::class, $type);
+            $defaultValues[$typeName] = $type->getField($fieldName)->defaultValue;
+        }
+
+        self::assertSame(['z' => null], $defaultValues['A']);
+        self::assertSame(['x' => ['z' => null]], $defaultValues['B']);
+    }
+
+    /** @return iterable<array{array<string, string>}> */
+    public static function mutuallyReferencingDefaultValuesReadOrder(): iterable
+    {
+        yield [['A' => 'x', 'B' => 'z']];
+        yield [['B' => 'z', 'A' => 'x']];
+    }
+
+    public function testDirectiveArgumentDefaultValueWithCircularInputFieldDefaultValue(): void
+    {
+        $sdl = <<<GRAPHQL
+            directive @test(i: A = {}) on FIELD
+
+            input A {
+              x: A = {}
+            }
+
+            GRAPHQL;
+        $schema = BuildSchema::build($sdl);
+
+        self::assertInstanceOf(Directive::class, $schema->getDirective('test'));
+    }
+
+    public function testInputFieldDefaultValueCanBeOverwritten(): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            input A {
+              x: A = {x: null}
+              y: Int = 5
+            }
+
+            GRAPHQL);
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        $field = $a->getField('x');
+
+        $field->defaultValue['y'] = 6;
+        self::assertTrue($field->defaultValueExists());
+        self::assertSame(['x' => null, 'y' => 6], $a->getField('x')->defaultValue);
+
+        $field->defaultValue = null;
+        self::assertTrue($field->defaultValueExists());
+        self::assertNull($a->getField('x')->defaultValue);
+    }
+
+    public function testInputFieldDefaultValueOfInputObjectTypeThatDoesNotMatchTheType(): void
+    {
+        $schema = BuildSchema::build(<<<GRAPHQL
+            input A {
+              x: B = 3
+            }
+
+            input B {
+              y: Int
+            }
+
+            GRAPHQL);
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        self::assertFalse($a->getField('x')->defaultValueExists());
+        self::assertNull($a->getField('x')->defaultValue);
+    }
+
+    public function testInputFieldDefaultValueWithTypeConfigDecoratorThatCopiesKnownFieldOptions(): void
+    {
+        $schema = BuildSchema::build(
+            <<<GRAPHQL
+            input A {
+              b: B = {n: 1}
+            }
+
+            input B {
+              n: Int
+              m: Int = 2
+            }
+
+            GRAPHQL,
+            static function (array $config): array {
+                if ($config['name'] === 'A') {
+                    $fields = $config['fields'];
+                    $config['fields'] = static fn (): array => array_map(
+                        static fn (array $fieldConfig): array => [
+                            'type' => $fieldConfig['type'],
+                            'description' => $fieldConfig['description'],
+                            'defaultValue' => $fieldConfig['defaultValue'],
+                            'astNode' => $fieldConfig['astNode'],
+                        ],
+                        $fields()
+                    );
+                }
+
+                return $config;
+            }
+        );
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        self::assertSame(['n' => 1, 'm' => 2], $a->getField('b')->defaultValue);
+    }
+
+    public function testThrowsOnEveryAccessWhenInputFieldDefaultValueCanNotBeParsed(): void
+    {
+        $schema = BuildSchema::build(
+            <<<GRAPHQL
+            input A {
+              x: B = {}
+            }
+
+            input B {
+              y: Int = 1
+            }
+
+            GRAPHQL,
+            static function (array $config): array {
+                if ($config['name'] === 'B') {
+                    $config['parseValue'] = static function (): void {
+                        throw new \RuntimeException('can not parse');
+                    };
+                }
+
+                return $config;
+            }
+        );
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        $b = $schema->getType('B');
+        self::assertInstanceOf(InputObjectType::class, $b);
+
+        $messages = [];
+        foreach ([[$a, 'getFields'], [$a, 'getFields'], [$a, 'assertValid']] as $access) {
+            try {
+                $access();
+            } catch (\RuntimeException $exception) {
+                $messages[] = $exception->getMessage();
+            }
+        }
+
+        self::assertSame(['can not parse', 'can not parse', 'can not parse'], $messages);
+        self::assertSame(1, $b->getField('y')->defaultValue);
+    }
+
     /** @see it('Simple type with mutation') */
     public function testSimpleTypeWithMutation(): void
     {

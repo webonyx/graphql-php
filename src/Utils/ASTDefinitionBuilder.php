@@ -43,6 +43,7 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
+use GraphQL\Type\Definition\UnresolvedDefaultValue;
 
 /**
  * @see FieldDefinition, InputObjectField
@@ -142,12 +143,12 @@ class ASTDefinitionBuilder
      *
      * @return array<string, InputObjectFieldConfig>
      */
-    protected function makeInputValues(NodeList $values): array
+    protected function makeInputValues(NodeList $values, bool $lazyDefaultValue = false): array
     {
         /** @var array<string, InputObjectFieldConfig> $map */
         $map = [];
         foreach ($values as $value) {
-            $map[$value->name->value] = $this->buildInputField($value);
+            $map[$value->name->value] = $this->buildInputField($value, $lazyDefaultValue);
         }
 
         return $map;
@@ -168,7 +169,7 @@ class ASTDefinitionBuilder
             array_push($fields, ...$node->fields);
         }
 
-        return $this->makeInputValues(new NodeList($fields));
+        return $this->makeInputValues(new NodeList($fields), true);
     }
 
     /**
@@ -630,7 +631,7 @@ class ASTDefinitionBuilder
      *
      * @return InputObjectFieldConfig
      */
-    public function buildInputField(InputValueDefinitionNode $value): array
+    public function buildInputField(InputValueDefinitionNode $value, bool $lazyDefaultValue = false): array
     {
         // Note: This could make assertions to get the correctly typed value.
         // That would throw immediately, while type system validation with validateSchema() will produce more actionable results.
@@ -645,7 +646,9 @@ class ASTDefinitionBuilder
             'astNode' => $value,
         ];
 
-        if ($value->defaultValue !== null) {
+        if ($lazyDefaultValue && $value->defaultValue !== null && Type::getNamedType($type) instanceof InputObjectType) {
+            $config['defaultValue'] = new UnresolvedDefaultValue($value->defaultValue);
+        } elseif ($value->defaultValue !== null) {
             $defaultValue = AST::valueFromAST($value->defaultValue, $type);
             if ($defaultValue !== Utils::undefined()) {
                 $config['defaultValue'] = $defaultValue;

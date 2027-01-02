@@ -355,6 +355,9 @@ class SchemaExtender
             if ($field->defaultValueExists()) {
                 $newFieldConfig['defaultValue'] = $field->defaultValue;
             }
+            if (isset($field->config['defaultValueNode'])) {
+                $newFieldConfig['defaultValueNode'] = $field->config['defaultValueNode'];
+            }
 
             $newFieldMap[$fieldName] = $newFieldConfig;
         }
@@ -364,7 +367,7 @@ class SchemaExtender
                 assert($extension instanceof InputObjectTypeExtensionNode, 'proven by schema validation');
 
                 foreach ($extension->fields as $field) {
-                    $newFieldMap[$field->name->value] = $this->astBuilder->buildInputField($field);
+                    $newFieldMap[$field->name->value] = $this->astBuilder->buildInputField($field, true);
                 }
             }
         }

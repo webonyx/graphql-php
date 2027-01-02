@@ -40,6 +40,13 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
      */
     protected array $fields;
 
+    /**
+     * Fields with a default value that is yet to be resolved.
+     *
+     * @var array<int, InputObjectField>
+     */
+    protected array $unresolvedFields = [];
+
     /** @var ParseValueFn|null */
     protected $parseValue;
 
@@ -87,6 +94,9 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         if (! isset($this->fields)) {
             $this->initializeFields();
         }
+        if ($this->unresolvedFields !== []) {
+            $this->resolveDefaultValues();
+        }
 
         return $this->fields[$name] ?? null;
     }
@@ -117,8 +127,41 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         if (! isset($this->fields)) {
             $this->initializeFields();
         }
+        if ($this->unresolvedFields !== []) {
+            $this->resolveDefaultValues();
+        }
 
         return $this->fields;
+    }
+
+    /**
+     * Allows evaluating default values that reference the type they are defined in.
+     *
+     * @internal
+     *
+     * @throws InvariantViolation
+     *
+     * @return array<string, InputObjectField>
+     */
+    public function getFieldsWithUnresolvedDefaultValues(): array
+    {
+        if (! isset($this->fields)) {
+            $this->initializeFields();
+        }
+
+        // Subclasses may override getFields()
+        return $this->unresolvedFields === []
+            ? $this->getFields()
+            : $this->fields;
+    }
+
+    protected function resolveDefaultValues(): void
+    {
+        foreach ($this->unresolvedFields as $field) {
+            $field->defaultValueExists();
+        }
+
+        $this->unresolvedFields = [];
     }
 
     /** @throws InvariantViolation */
@@ -166,6 +209,9 @@ class InputObjectType extends Type implements InputType, NullableType, NamedType
         assert($field instanceof InputObjectField); // @phpstan-ignore-line TODO remove when using actual union types
 
         $this->fields[$field->name] = $field;
+        if (isset($field->config['defaultValue']) && $field->config['defaultValue'] instanceof UnresolvedDefaultValue) {
+            $this->unresolvedFields[] = $field;
+        }
     }
 
     /**
