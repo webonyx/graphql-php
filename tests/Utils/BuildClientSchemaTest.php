@@ -569,6 +569,23 @@ SDL;
         self::assertFalse($arg->defaultValueExists());
     }
 
+    public function testReportsCircularInputFieldDefaultValue(): void
+    {
+        $clientSchema = self::clientSchemaFromSDL('
+          type Query {
+            field(arg: A): String
+          }
+
+          input A {
+            x: A = {}
+          }
+        ');
+
+        $errors = $clientSchema->validate();
+        self::assertCount(1, $errors);
+        self::assertSame('Invalid circular reference. The default value of Input Object field A.x references itself.', $errors[0]->getMessage());
+    }
+
     /** it('builds a schema with custom directives', () => {. */
     public function testBuildsASchemaWithCustomDirectives(): void
     {

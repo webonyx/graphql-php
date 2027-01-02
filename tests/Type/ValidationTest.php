@@ -1001,6 +1001,227 @@ final class ValidationTest extends TestCaseBase
         );
     }
 
+    /** @see it('accepts Input Objects with default values without circular references (SDL)') */
+    public function testAcceptsInputObjectsWithDefaultValuesWithoutCircularReferencesSDL(): void
+    {
+        $schema = BuildSchema::build('
+      type Query {
+        field(arg1: A, arg2: B): String
+      }
+
+      input A {
+        x: A = null
+        y: A = { x: null, y: null }
+        z: [A] = []
+      }
+
+      input B {
+        x: B2! = {}
+        y: String = "abc"
+        z: Custom = {}
+      }
+
+      input B2 {
+        x: B3 = {}
+      }
+
+      input B3 {
+        x: B = { x: { x: null } }
+      }
+
+      scalar Custom
+        ');
+
+        self::assertSame([], $schema->validate());
+    }
+
+    public function testAcceptsACodeFirstInputObjectWithDefaultValueThatOmitsItsOwnField(): void
+    {
+        $inputType = new InputObjectType([
+            'name' => 'A',
+            'fields' => static function () use (&$inputType): array {
+                self::assertInstanceOf(InputObjectType::class, $inputType);
+
+                return [
+                    'x' => [
+                        'type' => $inputType,
+                        'defaultValue' => [],
+                    ],
+                ];
+            },
+        ]);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'field' => [
+                        'type' => Type::string(),
+                        'args' => [
+                            'arg' => $inputType,
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        self::assertSame([], $schema->validate());
+    }
+
+    public function testIgnoresDefaultValueNodesWhenTypeConfigDecoratorChangedTheDefaultValues(): void
+    {
+        $schema = BuildSchema::build(
+            '
+      type Query {
+        field(arg: A): String
+      }
+
+      input A {
+        x: A = {}
+        y: A = {}
+      }
+            ',
+            static function (array $config): array {
+                if ($config['name'] === 'A') {
+                    $fields = $config['fields'];
+                    $config['fields'] = static function () use ($fields): array {
+                        $fieldConfigs = $fields();
+                        $fieldConfigs['x']['defaultValue'] = null;
+                        unset($fieldConfigs['y']['defaultValue']);
+
+                        return $fieldConfigs;
+                    };
+                }
+
+                return $config;
+            }
+        );
+
+        foreach ($schema->validate() as $error) {
+            self::assertStringNotContainsString('circular', $error->getMessage());
+        }
+
+        $a = $schema->getType('A');
+        self::assertInstanceOf(InputObjectType::class, $a);
+        self::assertTrue($a->getField('x')->defaultValueExists());
+        self::assertFalse($a->getField('y')->defaultValueExists());
+    }
+
+    public function testIgnoresAstNodeOfCodeFirstInputFieldWithDefaultValue(): void
+    {
+        $inputType = new InputObjectType([
+            'name' => 'A',
+            'fields' => static function () use (&$inputType): array {
+                self::assertInstanceOf(InputObjectType::class, $inputType);
+
+                return [
+                    'x' => [
+                        'type' => $inputType,
+                        'defaultValue' => null,
+                        'astNode' => Parser::inputValueDefinition('x: A = {}'),
+                    ],
+                ];
+            },
+        ]);
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'fields' => [
+                    'field' => [
+                        'type' => Type::string(),
+                        'args' => [
+                            'arg' => $inputType,
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        self::assertSame([], $schema->validate());
+    }
+
+    /** @see it('rejects Input Objects with default value circular reference (SDL)') */
+    public function testRejectsInputObjectsWithDefaultValueCircularReferenceSDL(): void
+    {
+        $schema = BuildSchema::build('
+      type Query {
+        field(arg1: A, arg2: B, arg3: C, arg4: D, arg5: E): String
+      }
+
+      input A {
+        x: A = {}
+      }
+
+      input B {
+        x: B2 = {}
+      }
+
+      input B2 {
+        x: B3 = {}
+      }
+
+      input B3 {
+        x: B = {}
+      }
+
+      input C {
+        x: [C] = [{}]
+      }
+
+      input D {
+        x: D = { x: { x: {} } }
+      }
+
+      input E {
+        x: E = { x: null }
+        y: E = { y: null }
+      }
+
+      input F {
+        x: F2! = {}
+      }
+
+      input F2 {
+        x: F = { x: {} }
+      }
+        ');
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field A.x references itself.',
+                    'locations' => [['line' => 7, 'column' => 16]],
+                ],
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field B.x references itself via the default values of: B2.x, B3.x.',
+                    'locations' => [
+                        ['line' => 11, 'column' => 17],
+                        ['line' => 15, 'column' => 17],
+                        ['line' => 19, 'column' => 16],
+                    ],
+                ],
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field C.x references itself.',
+                    'locations' => [['line' => 23, 'column' => 18]],
+                ],
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field D.x references itself.',
+                    'locations' => [['line' => 27, 'column' => 16]],
+                ],
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field E.x references itself via the default values of: E.y.',
+                    'locations' => [
+                        ['line' => 31, 'column' => 16],
+                        ['line' => 32, 'column' => 16],
+                    ],
+                ],
+                [
+                    'message' => 'Invalid circular reference. The default value of Input Object field F2.x references itself.',
+                    'locations' => [['line' => 40, 'column' => 16]],
+                ],
+            ]
+        );
+    }
+
     /** @see it('rejects an Input Object type with incorrectly typed fields') */
     public function testRejectsAnInputObjectTypeWithIncorrectlyTypedFields(): void
     {

@@ -410,7 +410,7 @@ class AST
             }
 
             $coercedObj = [];
-            $fields = $type->getFields();
+            $fields = $type->getFieldsWithUnresolvedDefaultValues();
 
             $fieldNodes = [];
             foreach ($valueNode->fields as $field) {

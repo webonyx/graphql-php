@@ -21,6 +21,7 @@ use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
+use GraphQL\Type\Definition\UnresolvedDefaultValue;
 use GraphQL\Type\Introspection;
 use GraphQL\Type\Schema;
 use GraphQL\Type\SchemaConfig;
@@ -447,7 +448,7 @@ class BuildClientSchema
         return new InputObjectType([
             'name' => $inputObject['name'],
             'description' => $inputObject['description'],
-            'fields' => fn (): array => $this->buildInputValueDefMap($inputObject['inputFields']),
+            'fields' => fn (): array => $this->buildInputValueDefMap($inputObject['inputFields'], true),
             'isOneOf' => $inputObject['isOneOf'] ?? false,
         ]);
     }
@@ -494,12 +495,12 @@ class BuildClientSchema
      *
      * @return array<string, UnnamedInputObjectFieldConfig>
      */
-    protected function buildInputValueDefMap(array $inputValueIntrospections): array
+    protected function buildInputValueDefMap(array $inputValueIntrospections, bool $lazyDefaultValue = false): array
     {
         /** @var array<string, UnnamedInputObjectFieldConfig> $map */
         $map = [];
         foreach ($inputValueIntrospections as $value) {
-            $map[$value['name']] = $this->buildInputValue($value);
+            $map[$value['name']] = $this->buildInputValue($value, $lazyDefaultValue);
         }
 
         return $map;
@@ -513,7 +514,7 @@ class BuildClientSchema
      *
      * @return UnnamedInputObjectFieldConfig
      */
-    public function buildInputValue(array $inputValueIntrospection): array
+    public function buildInputValue(array $inputValueIntrospection, bool $lazyDefaultValue = false): array
     {
         $type = $this->getInputType($inputValueIntrospection['type']);
 
@@ -523,7 +524,9 @@ class BuildClientSchema
             'type' => $type,
         ];
 
-        if (isset($inputValueIntrospection['defaultValue'])) {
+        if ($lazyDefaultValue && isset($inputValueIntrospection['defaultValue']) && Type::getNamedType($type) instanceof InputObjectType) {
+            $inputValue['defaultValue'] = new UnresolvedDefaultValue(Parser::parseValue($inputValueIntrospection['defaultValue']));
+        } elseif (isset($inputValueIntrospection['defaultValue'])) {
             $defaultValue = AST::valueFromAST(
                 Parser::parseValue($inputValueIntrospection['defaultValue']),
                 $type

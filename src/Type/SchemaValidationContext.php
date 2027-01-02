@@ -42,6 +42,7 @@ use GraphQL\Type\Definition\ScalarType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\Definition\UnionType;
 use GraphQL\Type\Validation\InputObjectCircularRefs;
+use GraphQL\Type\Validation\InputObjectDefaultValueCircularRefs;
 use GraphQL\Utils\TypeComparators;
 use GraphQL\Utils\Utils;
 
@@ -54,10 +55,13 @@ class SchemaValidationContext
 
     protected InputObjectCircularRefs $inputObjectCircularRefs;
 
+    protected InputObjectDefaultValueCircularRefs $inputObjectDefaultValueCircularRefs;
+
     public function __construct(Schema $schema)
     {
         $this->schema = $schema;
         $this->inputObjectCircularRefs = new InputObjectCircularRefs($this);
+        $this->inputObjectDefaultValueCircularRefs = new InputObjectDefaultValueCircularRefs($this);
     }
 
     /** @return list<Error> */
@@ -284,6 +288,7 @@ class SchemaValidationContext
                 $this->validateInputFields($type);
                 $this->validateDirectivesAtLocation($this->getDirectives($type), DirectiveLocation::INPUT_OBJECT);
                 $this->inputObjectCircularRefs->validate($type);
+                $this->inputObjectDefaultValueCircularRefs->validate($type);
             } else {
                 assert($type instanceof ScalarType, 'only remaining option');
                 $this->validateDirectivesAtLocation($this->getDirectives($type), DirectiveLocation::SCALAR);
