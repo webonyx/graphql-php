@@ -2742,6 +2742,86 @@ final class ValidationTest extends TestCaseBase
         );
     }
 
+    /** @see it('rejects deprecated implementation field when interface field is not deprecated') */
+    public function testRejectsDeprecatedImplementationFieldWhenInterfaceFieldIsNotDeprecated(): void
+    {
+        $schema = BuildSchema::build('
+      interface Node {
+        id: ID!
+      }
+
+      type Foo implements Node {
+        id: ID! @deprecated
+      }
+
+      type Query {
+        foo: Foo
+      }
+        ');
+
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                [
+                    'message' => 'Interface field Node.id is not deprecated, so implementation field Foo.id must not be deprecated.',
+                    'locations' => [['line' => 7, 'column' => 17], ['line' => 7, 'column' => 13]],
+                ],
+            ]
+        );
+    }
+
+    public function testRejectsDeprecatedImplementationFieldWithoutASTNodes(): void
+    {
+        $node = new InterfaceType([
+            'name' => 'Node',
+            'fields' => [
+                'id' => Type::id(),
+            ],
+        ]);
+
+        $schema = new Schema([
+            'query' => new ObjectType([
+                'name' => 'Query',
+                'interfaces' => [$node],
+                'fields' => [
+                    'id' => [
+                        'type' => Type::id(),
+                        'deprecationReason' => 'Use something else',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $this->assertMatchesValidationMessage(
+            $schema->validate(),
+            [
+                ['message' => 'Interface field Node.id is not deprecated, so implementation field Query.id must not be deprecated.'],
+            ]
+        );
+    }
+
+    public function testAcceptsDeprecatedInterfaceField(): void
+    {
+        $schema = BuildSchema::build('
+      interface Node {
+        both: ID @deprecated
+        emptyReason: ID @deprecated(reason: "")
+        onlyInterface: ID @deprecated
+      }
+
+      type Query implements Node {
+        both: ID @deprecated
+        emptyReason: ID @deprecated
+        onlyInterface: ID
+      }
+        ');
+
+        self::assertSame(
+            [],
+            $schema->validate()
+        );
+    }
+
     public function testRejectsDifferentInstancesOfTheSameType(): void
     {
         // Invalid: always creates new instance vs returning one from registry

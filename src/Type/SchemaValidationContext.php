@@ -478,6 +478,21 @@ class SchemaValidationContext
         return $nodes[0] ?? null;
     }
 
+    protected function getDeprecatedDirectiveNode(?FieldDefinitionNode $fieldNode): ?DirectiveNode
+    {
+        if (! isset($fieldNode->directives)) {
+            return null;
+        }
+
+        foreach ($fieldNode->directives as $directive) {
+            if ($directive->name->value === Directive::DEPRECATED_NAME) {
+                return $directive;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * @param ObjectType|InterfaceType $type
      *
@@ -699,6 +714,16 @@ class SchemaValidationContext
                         ]
                     );
                 }
+            }
+
+            if ($typeField->deprecationReason !== null && $ifaceField->deprecationReason === null) {
+                $this->reportError(
+                    "Interface field {$iface->name}.{$fieldName} is not deprecated, so implementation field {$type->name}.{$fieldName} must not be deprecated.",
+                    [
+                        $this->getDeprecatedDirectiveNode($this->getFieldNode($type, $fieldName)),
+                        $this->getFieldTypeNode($type, $fieldName),
+                    ]
+                );
             }
         }
     }
